@@ -26,6 +26,36 @@ const pairingContext = {
 
 describe('answerCuratorDeterministicQuery', () => {
   it.each([
+    'Which whiskey have I not tried in awhile?',
+    'Suggest 1 whiskey I have not consumed in a while',
+  ])('recommends a whiskey to revisit for %s', (message) => {
+    const ago = (days) => new Date(Date.now() - days * 86400000).toISOString();
+    const result = answerCuratorDeterministicQuery(message, {
+      bottles: [
+        { id: 'recent', name: 'Recently tasted' },
+        { id: 'older', name: 'Older pour' },
+        { id: 'unlogged', name: 'Unlogged bottle' },
+        { id: 'archived', name: 'Archived bottle', is_archived: true },
+      ],
+      tastingLogs: [
+        { bottle_id: 'recent', tasting_date: ago(200) },
+        { bottle_id: 'recent', tasting_date: ago(2) },
+        { bottle_id: 'older', tasting_date: ago(90) },
+        { bottle_id: 'archived', tasting_date: ago(365) },
+      ],
+    });
+    expect(result.handled).toBe(true);
+    expect(result.reply).toContain('Revisit Older pour');
+    expect(result.reply).not.toMatch(/abv|Unlogged bottle|Archived bottle/);
+  });
+
+  it('describes an unlogged whiskey without claiming the user never tried it', () => {
+    const result = answerCuratorDeterministicQuery("Which whiskey I haven't tasted recently?", {
+      bottles: [{ id: 'unlogged', name: 'Unlogged bottle' }],
+    });
+    expect(result.reply).toContain('Unlogged bottle has no linked tasting on record');
+  });
+  it.each([
     'The nording pairing scores are fairly low with 8.8 being the highest match. Is there a better specialization for the pipe that would score higher matches?',
     'What else should I dedicate this pipe to?',
     'Suggest alternative specialisations for my Nording',
