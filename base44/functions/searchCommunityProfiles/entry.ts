@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
     const myEmail = normEmail(authUser.email);
     let filtered = allPublic.filter((p: any) => {
       const email = normEmail(p.user_email || p.created_by);
-      if (blocked.includes(email)) return false;
+      if (blocked.map(normEmail).includes(email) || (p.blocked_users || []).map(normEmail).includes(myEmail)) return false;
       if (email === myEmail) return false;
       return true;
     });
@@ -92,7 +92,14 @@ Deno.serve(async (req) => {
 
     return Response.json({
       ok: true,
-      results: pageResults,
+      results: pageResults.map((p:any) => {
+        const keys = ["id","user_email","display_name","avatar_url","profile_visibility","is_public","messaging_permission","enable_messaging","friend_requests_enabled","pipekeeper_enabled","last_seen","updated_date"];
+        if (p.profile_visibility === "public" || (!p.profile_visibility && p.is_public === true)) {
+          keys.push("bio","show_location");
+          if (p.show_location === true) keys.push("city","state_province","country");
+        }
+        return Object.fromEntries(keys.filter(k => p[k] !== undefined).map(k => [k,p[k]]));
+      }),
       total,
       cursor: nextCursor,
       hasMore: nextCursor !== null,

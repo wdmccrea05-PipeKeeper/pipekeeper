@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Only records the owner actually created can travel through a share.
-    records = records.filter((record) => !record.created_by || record.created_by === share.owner_email);
+    records = records.filter((record) => Boolean(record.created_by) && record.created_by === share.owner_email);
 
     const profileRows = await srv.entities.UserProfile.filter({ user_email: share.owner_email }).catch(() => []);
     const profile = Array.isArray(profileRows) ? profileRows[0] : null;

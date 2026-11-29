@@ -1,4 +1,4 @@
-import { communityProfileName, uniqueCommunityProfiles } from '@/components/community/profilePresentation';
+import { communityProfileName } from '@/components/community/profilePresentation';
 import React, { useState } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useNavigate } from "@/components/utils/navigation";
@@ -87,36 +87,13 @@ export default function PublicProfilePage() {
     retry: 1,
   });
 
-  const { data: profileOwner } = useQuery({
-    queryKey: ['profile-owner-user', profileEmail],
-    queryFn: async () => {
-      try {
-        const users = await base44.entities.User.filter({ email: profileEmail });
-        return Array.isArray(users) ? users[0] : null;
-      } catch (err) {
-        console.error('Profile owner load error:', err);
-        return null;
-      }
-    },
-    enabled: !!profileEmail,
-    retry: 1,
-  });
-
   const { data: profile, isLoading: profileLoading } = useQuery({
-    queryKey: ['public-profile', profileEmail],
-    queryFn: async () => {
-      try {
-        const profiles = await base44.entities.UserProfile.filter({ user_email: profileEmail });
-        return uniqueCommunityProfiles(Array.isArray(profiles) ? profiles : profiles?.items)[0] ?? null;
-      } catch (err) {
-        console.error('Profile load error:', err);
-        return null;
-      }
-    },
-    enabled: !!profileEmail,
-    retry: 1,
-    staleTime: 0,
+    queryKey: ['public-profile', currentUser?.email, profileEmail],
+    enabled: !!profileEmail && !!currentUser?.email,
+    queryFn: async () => (await base44.functions.invoke('communityAccess', { action: 'profile', email: profileEmail })).data?.profile ?? null,
+    retry: false,
   });
+  const profileOwner = null;
 
   const { data: myProfile } = useQuery({
     queryKey: ['my-profile', currentUser?.email],
@@ -162,10 +139,10 @@ export default function PublicProfilePage() {
   // profile visibility being confirmed before loading private data, and each
   // collection is only fetched when that module is shared.
   const { data: pipes = [] } = useQuery({
-    queryKey: ['public-pipes', profileEmail],
+    queryKey: ['public-pipes', currentUser?.email, profileEmail],
     queryFn: async () => {
       try {
-        const result = await base44.entities.Pipe.filter({ created_by: profileEmail });
+        const result = (await base44.functions.invoke('communityAccess', { action: 'collection', email: profileEmail, kind: 'pipes' })).data?.records;
         return Array.isArray(result) ? result : [];
       } catch (err) {
         console.error('Public pipes load error:', err);
@@ -178,10 +155,10 @@ export default function PublicProfilePage() {
   });
 
   const { data: blends = [] } = useQuery({
-    queryKey: ['public-blends', profileEmail],
+    queryKey: ['public-blends', currentUser?.email, profileEmail],
     queryFn: async () => {
       try {
-        const result = await base44.entities.TobaccoBlend.filter({ created_by: profileEmail });
+        const result = (await base44.functions.invoke('communityAccess', { action: 'collection', email: profileEmail, kind: 'blends' })).data?.records;
         return Array.isArray(result) ? result : [];
       } catch (err) {
         console.error('Public blends load error:', err);
@@ -194,10 +171,10 @@ export default function PublicProfilePage() {
   });
 
   const { data: logs = [] } = useQuery({
-    queryKey: ['public-logs', profileEmail],
+    queryKey: ['public-logs', currentUser?.email, profileEmail],
     queryFn: async () => {
       try {
-        const result = await base44.entities.SmokingLog.filter({ created_by: profileEmail }, '-date', 20);
+        const result = (await base44.functions.invoke('communityAccess', { action: 'collection', email: profileEmail, kind: 'logs' })).data?.records;
         return Array.isArray(result) ? result : [];
       } catch (err) {
         console.error('Public logs load error:', err);
@@ -210,10 +187,10 @@ export default function PublicProfilePage() {
   });
 
   const { data: bottles = [] } = useQuery({
-    queryKey: ['public-bottles', profileEmail],
+    queryKey: ['public-bottles', currentUser?.email, profileEmail],
     queryFn: async () => {
       try {
-        const result = await base44.entities.Bottle.filter({ created_by: profileEmail });
+        const result = (await base44.functions.invoke('communityAccess', { action: 'collection', email: profileEmail, kind: 'bottles' })).data?.records;
         return Array.isArray(result) ? result : [];
       } catch (err) {
         console.error('Public bottles load error:', err);
@@ -226,10 +203,10 @@ export default function PublicProfilePage() {
   });
 
   const { data: tastingLogs = [] } = useQuery({
-    queryKey: ['public-tasting-logs', profileEmail],
+    queryKey: ['public-tasting-logs', currentUser?.email, profileEmail],
     queryFn: async () => {
       try {
-        const result = await base44.entities.TastingLog.filter({ created_by: profileEmail }, '-tasting_date', 20);
+        const result = (await base44.functions.invoke('communityAccess', { action: 'collection', email: profileEmail, kind: 'tastingLogs' })).data?.records;
         return Array.isArray(result) ? result : [];
       } catch (err) {
         return [];
@@ -282,15 +259,12 @@ export default function PublicProfilePage() {
 
   const addFriendMutation = useMutation({
     mutationFn: () =>
-      base44.entities.Friendship.create({
-        requester_email: currentUser.email,
-        recipient_email: profileEmail,
-        status: 'pending',
-      }),
+      base44.functions.invoke('communityAccess', { action: 'request', email: profileEmail }),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ['profile-friendship-link', currentUser?.email, profileEmail],
       });
+      queryClient.invalidateQueries({ queryKey: ['public-profile'] });
       toast.success(t('communityPrivacy.requestSent', 'Friend request sent'));
     },
     onError: () => toast.error(t('communityPrivacy.requestFailed', 'Could not send the request')),

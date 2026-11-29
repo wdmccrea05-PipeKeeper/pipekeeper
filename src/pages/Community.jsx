@@ -151,7 +151,16 @@ function CommunityPageInner() {
   const { data: allPublicProfiles = [] } = useQuery({
     queryKey: ['all-collector-profiles', user?.email],
     enabled: Boolean(user?.email),
-    queryFn: () => fetchAllEntities(base44.entities.UserProfile, {}, '-updated_date', 5000, 200, 'Community:collectorProfiles'),
+    queryFn: async () => {
+      const profiles = [];
+      let cursor = 0;
+      do {
+        const response = await base44.functions.invoke('searchCommunityProfiles', { cursor, pageSize: 100 });
+        profiles.push(...(response.data?.results || []));
+        cursor = response.data?.cursor;
+      } while (cursor != null && profiles.length < 5000);
+      return profiles;
+    },
     staleTime: 60_000,
   });
 
@@ -209,11 +218,7 @@ function CommunityPageInner() {
   });
 
   const sendFriendRequestMutation = useMutation({
-    mutationFn: (email) => base44.entities.Friendship.create({
-      requester_email: user?.email,
-      recipient_email: email,
-      status: 'pending'
-    }),
+    mutationFn: (email) => base44.functions.invoke('communityAccess', { action: 'request', email }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['friendships', user?.email] });
     },
@@ -221,7 +226,7 @@ function CommunityPageInner() {
 
   const acceptFriendRequestMutation = useMutation({
     mutationFn: (friendshipId) =>
-      base44.entities.Friendship.update(friendshipId, { status: 'accepted' }),
+      base44.functions.invoke('communityAccess', { action: 'respond', id: friendshipId, status: 'accepted' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['friendships', user?.email] });
       queryClient.invalidateQueries({ queryKey: ['friend-requests', user?.email] });
@@ -230,7 +235,7 @@ function CommunityPageInner() {
 
   const declineFriendRequestMutation = useMutation({
     mutationFn: (friendshipId) =>
-      base44.entities.Friendship.update(friendshipId, { status: 'declined' }),
+      base44.functions.invoke('communityAccess', { action: 'respond', id: friendshipId, status: 'declined' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['friend-requests', user?.email] });
     },

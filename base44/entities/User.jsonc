@@ -5,26 +5,61 @@
     "pro_trial_started_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Start of the 7-day complimentary Pro window, stamped once at account creation and never re-stamped"
+      "description": "Start of the 7-day complimentary Pro window, stamped once at account creation and never re-stamped",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "pro_trial_ends_at": {
       "type": "string",
       "format": "date-time",
-      "description": "End of the 7-day complimentary Pro window (exactly 168 hours after the start). Authoritative expiration - never extended by client actions"
+      "description": "End of the 7-day complimentary Pro window (exactly 168 hours after the start). Authoritative expiration - never extended by client actions",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "appreciation_campaign_id": {
       "type": "string",
-      "description": "Appreciation campaign the collector redeemed, if any. Written only by backend functions."
+      "description": "Appreciation campaign the collector redeemed, if any. Written only by backend functions.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "appreciation_grant_activated_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Server-issued activation time of the appreciation grant (mirror of the grant record)"
+      "description": "Server-issued activation time of the appreciation grant (mirror of the grant record)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "appreciation_grant_expires_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Server-issued expiration of the appreciation grant, exactly 168 hours after activation (mirror of the grant record)"
+      "description": "Server-issued expiration of the appreciation grant, exactly 168 hours after activation (mirror of the grant record)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "appreciation_grant_status": {
       "type": "string",
@@ -35,7 +70,14 @@
         "none"
       ],
       "default": "none",
-      "description": "Mirror of the grant status for display; the grant record stays authoritative"
+      "description": "Mirror of the grant status for display; the grant record stays authoritative",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "preferred_language": {
       "type": "string",
@@ -98,11 +140,25 @@
         "paid"
       ],
       "default": "free",
-      "description": "User's subscription level"
+      "description": "User's subscription level",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "subscription_status": {
       "type": "string",
-      "description": "Current subscription status from Stripe"
+      "description": "Current subscription status from Stripe",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "subscription_tier": {
       "type": "string",
@@ -110,7 +166,14 @@
         "premium",
         "pro"
       ],
-      "description": "Subscription tier - premium or pro"
+      "description": "Subscription tier - premium or pro",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "subscription_provider": {
       "type": "string",
@@ -118,11 +181,25 @@
         "stripe",
         "apple"
       ],
-      "description": "Subscription provider - inferred and backfilled by system"
+      "description": "Subscription provider - inferred and backfilled by system",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "stripe_customer_id": {
       "type": "string",
-      "description": "Stripe customer ID - canonical customer for this user"
+      "description": "Stripe customer ID - canonical customer for this user",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "platform": {
       "type": "string",
@@ -136,12 +213,26 @@
     },
     "merged_into_user_id": {
       "type": "string",
-      "description": "If this user is a duplicate, ID of the canonical user it was merged into"
+      "description": "If this user is a duplicate, ID of the canonical user it was merged into",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "is_disabled": {
       "type": "boolean",
       "default": false,
-      "description": "True if this is a duplicate/shadow account that has been merged and disabled"
+      "description": "True if this is a duplicate/shadow account that has been merged and disabled",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "billing_provider": {
       "type": "string",
@@ -150,7 +241,14 @@
         "apple",
         "none"
       ],
-      "description": "Inferred billing provider for display and routing"
+      "description": "Inferred billing provider for display and routing",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "billing_source_of_truth": {
       "type": "string",
@@ -161,7 +259,14 @@
         "manual",
         "unknown"
       ],
-      "description": "Source system for billing data"
+      "description": "Source system for billing data",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "entitlement_tier": {
       "type": "string",
@@ -171,7 +276,14 @@
         "pro"
       ],
       "default": "free",
-      "description": "Computed entitlement tier"
+      "description": "Computed entitlement tier",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "entitlement_status": {
       "type": "string",
@@ -183,12 +295,26 @@
         "incomplete",
         "unknown"
       ],
-      "description": "Computed entitlement status"
+      "description": "Computed entitlement status",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "entitlement_last_synced_at": {
       "type": "string",
       "format": "date-time",
-      "description": "When entitlements were last synchronized"
+      "description": "When entitlements were last synchronized",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "entitlement_sync_state": {
       "type": "string",
@@ -198,62 +324,153 @@
         "error"
       ],
       "default": "ok",
-      "description": "Current sync state"
+      "description": "Current sync state",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "entitlement_sync_error": {
       "type": "string",
-      "description": "Last sync error message"
+      "description": "Last sync error message",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "pipekeeper_paid": {
       "type": "boolean",
       "default": false,
-      "description": "User has active PipeKeeper subscription"
+      "description": "User has active PipeKeeper subscription",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "whiskeykeeper_paid": {
       "type": "boolean",
       "default": false,
-      "description": "User has active WhiskeyKeeper subscription"
+      "description": "User has active WhiskeyKeeper subscription",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "cigarkeeper_paid": {
       "type": "boolean",
       "default": false,
-      "description": "User has active CigarKeeper subscription"
+      "description": "User has active CigarKeeper subscription",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "winekeeper_paid": {
       "type": "boolean",
       "default": false,
-      "description": "User has active WineKeeper subscription"
+      "description": "User has active WineKeeper subscription",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "has_paid_access": {
       "type": "boolean",
       "default": false,
-      "description": "User has any paid subscription across PipeKeeper, WhiskeyKeeper, CigarKeeper, or WineKeeper"
+      "description": "User has any paid subscription across PipeKeeper, WhiskeyKeeper, CigarKeeper, or WineKeeper",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "paid_modules_csv": {
       "type": "string",
-      "description": "Comma-separated list of paid modules (pipekeeper, whiskeykeeper, etc.)"
+      "description": "Comma-separated list of paid modules (pipekeeper, whiskeykeeper, etc.)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "referred_by_user_id": {
       "type": "string",
-      "description": "User ID of the referrer"
+      "description": "User ID of the referrer",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "referred_by_code": {
       "type": "string",
-      "description": "Referral code used at signup"
+      "description": "Referral code used at signup",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "referral_attributed_at": {
       "type": "string",
       "format": "date-time",
-      "description": "When referral attribution was recorded"
+      "description": "When referral attribution was recorded",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "referral_source": {
       "type": "string",
-      "description": "Channel/context of the referral (email, link, etc.)"
+      "description": "Channel/context of the referral (email, link, etc.)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "is_referral_signup": {
       "type": "boolean",
       "default": false,
-      "description": "True if user signed up via a referral link"
+      "description": "True if user signed up via a referral link",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     }
   },
   "required": []
