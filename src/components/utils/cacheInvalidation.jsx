@@ -86,11 +86,14 @@ export function invalidateProfileQueries(queryClient, userEmail = null) {
   queryClient.invalidateQueries({ queryKey: ['current-user'] });
   // Invalidate public-profile and my-profile cache entries for this user
   if (userEmail) {
-    queryClient.invalidateQueries({ queryKey: ['public-profile', userEmail] });
+    queryClient.invalidateQueries({ queryKey: ['public-profile'] });
+    for (const key of ['public-pipes','public-blends','public-logs','public-bottles','public-tasting-logs']) queryClient.invalidateQueries({ queryKey: [key] });
     queryClient.invalidateQueries({ queryKey: ['my-profile', userEmail] });
   }
   // Invalidate community discover tab profiles list
   queryClient.invalidateQueries({ queryKey: ['all-public-profiles'] });
+  queryClient.invalidateQueries({ queryKey: ['all-collector-profiles'] });
+  queryClient.invalidateQueries({ queryKey: ['community-search'] });
 }
 
 /**
