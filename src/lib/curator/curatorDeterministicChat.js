@@ -449,6 +449,9 @@ function buildInventoryReply(message, context = {}) {
 
 function formatSessionDate(value) {
   if (!value) return 'Unknown date';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
+    return new Date(value).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  }
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
   return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -463,6 +466,13 @@ function formatSessionLine(log, { pipes = [], blends = [], includePipe = false, 
   const noteText = includeNotes ? String(log?.notes || '').trim() : '';
   const heading = `• ${formatSessionDate(log?.date || log?.created_date)}${details ? ` · ${details}` : ''}`;
   return noteText ? `${heading}\n  ${noteText}` : heading;
+}
+
+export function isWinePairingRecommendation(message) {
+  const lower = norm(message);
+  return /\bwines?\b/.test(lower)
+    && /\b(?:pair|pairing|pairings|pairs|goes with)\b/.test(lower)
+    && !/\b(?:logged|history|previous|past|saved|recorded|did i|have i|last tasting)\b/.test(lower);
 }
 
 function buildOtherModuleHistoryReply(message, context = {}) {
@@ -896,7 +906,7 @@ export function resolveSpecializationPipe(message, pipes = [], entityContext = {
 }
 
 export function answerCuratorDeterministicQuery(message, context = {}, entityContext = {}, activeModules = {}) {
-  if (isPipeSpecializationQuery(message)) return { handled: false };
+  if (isPipeSpecializationQuery(message) || isWinePairingRecommendation(message)) return { handled: false };
   const handlers = [
     () => buildModuleReply(message, activeModules),
     () => buildMissingFieldReply(message, context),
