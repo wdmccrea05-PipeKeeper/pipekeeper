@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
       // Create new program with uniqueness-checked code
       const code = await generateUniqueCode(base44, userId);
       const link = `${APP_URL}?ref=${code}${module ? `&m=${module}` : ''}`;
-      program = await base44.entities.ReferralProgram.create({
+      program = await base44.asServiceRole.entities.ReferralProgram.create({
         user_id: userId,
         user_email: userEmail,
         referral_code: code,
