@@ -246,9 +246,9 @@ function buildPairingScoreReply(message, context = {}, entityContext = {}) {
 function buildMissingFieldReply(message, context = {}) {
   const lowerMessage = norm(message);
   const fields = [
-    { records: context.bottles || [], field: 'abv', label: 'whiskeys', pattern: /\bwhisk(?:e)?y|bottles?\b.*\bmissing\b.*\babv\b|\bmissing\b.*\babv\b/ },
-    { records: context.bottles || [], field: 'region', label: 'whiskeys', pattern: /\bwhisk(?:e)?y|bottles?\b.*\bmissing\b.*\bregion\b/ },
-    { records: context.bottles || [], field: 'country', label: 'whiskeys', pattern: /\bwhisk(?:e)?y|bottles?\b.*\bmissing\b.*\bcountry\b/ },
+    { records: context.bottles || [], field: 'abv', label: 'whiskeys', pattern: /\b(?:whisk(?:e)?ys?|whiskies|bottles?)\b.*\bmissing\b.*\babv\b|\bmissing\b.*\babv\b/ },
+    { records: context.bottles || [], field: 'region', label: 'whiskeys', pattern: /\b(?:whisk(?:e)?ys?|whiskies|bottles?)\b.*\bmissing\b.*\bregion\b/ },
+    { records: context.bottles || [], field: 'country', label: 'whiskeys', pattern: /\b(?:whisk(?:e)?ys?|whiskies|bottles?)\b.*\bmissing\b.*\bcountry\b/ },
     { records: context.wines || [], field: 'vintage', label: 'wines', pattern: /\bwines?\b.*\bmissing\b.*\bvintage\b|\bmissing\b.*\bvintage\b/ },
     { records: context.wines || [], field: 'producer', label: 'wines', pattern: /\bwines?\b.*\bmissing\b.*\bproducer\b/ },
     { records: context.wines || [], field: 'region', label: 'wines', pattern: /\bwines?\b.*\bmissing\b.*\bregion\b/ },
@@ -690,6 +690,34 @@ function buildSessionHistoryReply(message, context = {}) {
   };
 }
 
+function buildWhiskeyRecencyReply(message, context = {}) {
+  const lower = norm(message);
+  if (!/\b(?:whisk(?:e)?ys?|whiskies|bourbons?|scotches|scotch)\b/.test(lower)) return null;
+  if (!/\b(?:not|haven['’]?t|hasn['’]?t)\s+(?:been\s+)?(?:tried|tasted|consumed|drunk|had|poured|used)\b.*\b(?:in (?:a while|awhile|ages)|recently|lately)\b|\b(?:least recently|longest since)\b/.test(lower)) return null;
+
+  const bottles = (context.bottles || []).filter((record) => record.id && record.name && record.is_archived !== true);
+  if (!bottles.length) return { handled: true, reply: 'I don’t see any whiskey bottles in your collection.' };
+
+  const logs = context.tastingLogs || [];
+  const lastTastings = buildUsageIndex(logs, ['bottle_id', 'bottleId'], ['tasting_date', 'date', 'created_date']);
+  const candidates = bottles
+    .map((bottle) => ({ bottle, date: lastTastings.get(bottle.id) }))
+    .filter(({ date }) => daysSince(date) >= 30)
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+  const suggestion = candidates[0];
+  if (suggestion) {
+    return { handled: true, reply: 'Revisit ' + suggestion.bottle.name + '. Your last logged tasting was ' + formatSessionDate(suggestion.date) + ' (' + daysSince(suggestion.date) + ' days ago).' };
+  }
+
+  const unlogged = bottles.find((bottle) => !lastTastings.has(bottle.id));
+  return {
+    handled: true,
+    reply: unlogged
+      ? 'I couldn’t find a logged whiskey tasting from 30 or more days ago for your current bottles. ' + unlogged.name + ' has no linked tasting on record if you’d like to try it.'
+      : 'I don’t see a whiskey in your collection whose last logged tasting was 30 or more days ago.',
+  };
+}
+
 function buildUsageReply(message, context = {}) {
   const lowerMessage = norm(message);
 
@@ -872,6 +900,7 @@ export function answerCuratorDeterministicQuery(message, context = {}, entityCon
   const handlers = [
     () => buildModuleReply(message, activeModules),
     () => buildMissingFieldReply(message, context),
+    () => buildWhiskeyRecencyReply(message, context),
     () => buildImageGapReply(message, context),
     () => buildInventoryReply(message, context),
     () => buildOtherModuleHistoryReply(message, context),
