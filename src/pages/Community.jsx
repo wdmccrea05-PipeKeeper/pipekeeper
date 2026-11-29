@@ -21,7 +21,6 @@ import { useCurrentUser } from "@/components/hooks/useCurrentUser";
 import { useTranslation } from "@/components/i18n/safeTranslation";
 import { SafeText } from "@/components/ui/SafeText";
 import CommunityReferralTab from "@/components/referral/CommunityReferralTab";
-import { fetchAllEntities } from "@/lib/base44/fetchAllEntities";
 import { getCanonicalUserProfile } from "@/utils/getCanonicalUserProfile";
 import { canSendFriendRequest, normalizeCommunityPrivacy } from "@/components/utils/communityPrivacy";
 

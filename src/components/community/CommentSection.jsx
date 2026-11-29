@@ -33,19 +33,15 @@ export default function CommentSection({ entityType, entityId, entityOwnerEmail,
   });
 
   const { data: comments = [] } = useQuery({
-    queryKey: ['comments', entityType, entityId],
-    queryFn: () => base44.entities.Comment.filter({ 
-      entity_type: entityType, 
-      entity_id: entityId,
-      is_hidden: false
-    }, '-created_date'),
-    enabled: showComments,
+    queryKey: ['comments', user?.email, entityType, entityId],
+    queryFn: async () => (await base44.functions.invoke('communityAccess', { action: 'comments', email: entityOwnerEmail, entityType, entityId })).data?.records || [],
+    enabled: showComments && !!user?.email,
   });
 
   const addCommentMutation = useMutation({
-    mutationFn: (data) => base44.entities.Comment.create(data),
+    mutationFn: (data) => base44.functions.invoke('communityAccess', { action: 'comment', email: entityOwnerEmail, entityType, entityId, content: data.content }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['comments', entityType, entityId] });
+      queryClient.invalidateQueries({ queryKey: ['comments', user?.email, entityType, entityId] });
       setNewComment('');
     },
   });
@@ -53,7 +49,7 @@ export default function CommentSection({ entityType, entityId, entityOwnerEmail,
   const deleteCommentMutation = useMutation({
     mutationFn: (id) => base44.entities.Comment.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['comments', entityType, entityId] });
+      queryClient.invalidateQueries({ queryKey: ['comments', user?.email, entityType, entityId] });
     },
   });
 

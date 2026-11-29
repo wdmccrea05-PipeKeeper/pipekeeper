@@ -47,6 +47,22 @@ Deno.serve(async (req:Request) => {
       return json(200,{ok:true,record:await srv.Friendship.create({requester_email:viewer,recipient_email:owner,status:"pending"})});
     }
     const allowed = canView(profile,viewer,owner,links);
+    if (body.action === "comments" || body.action === "comment") {
+      const types:Record<string,{entity:string;module:string}> = {pipe:{entity:"Pipe",module:"pipekeeper"},blend:{entity:"TobaccoBlend",module:"tobacco"},log:{entity:"SmokingLog",module:"pipekeeper"},post:{entity:"CommunityPost",module:""}};
+      const type=body.entityType;
+      if(typeof type!=="string" || !Object.hasOwn(types,type) || typeof body.entityId!=="string") return json(400,{error:"invalid_request"});
+      const spec=types[type];
+      const record=await srv[spec.entity].get(body.entityId).catch(()=>null);
+      if(!record || norm(record.created_by || record.author_email)!==owner) return json(404,{error:"not_found"});
+      if(type==="post" ? record.is_hidden===true : (!allowed || !sharedModules(profile).includes(spec.module))) return json(403,{error:"forbidden"});
+      if(body.action==="comments") {
+        const comments=rows(await srv.Comment.filter({entity_type:type,entity_id:body.entityId,entity_owner_email:owner,is_hidden:false},"-created_date",200));
+        return json(200,{records:comments.map((r:any)=>pick(r,["id","commenter_email","commenter_name","content","created_date"]))});
+      }
+      if(profile.allow_comments===false || viewer===owner || typeof body.content!=="string" || !body.content.trim() || body.content.length>5000) return json(403,{error:"forbidden"});
+      const comment=await srv.Comment.create({entity_type:type,entity_id:body.entityId,entity_owner_email:owner,commenter_email:viewer,commenter_name:self?.display_name||"Collector",content:body.content.trim(),is_hidden:false});
+      return json(200,{ok:true,id:comment.id});
+    }
     if(body.action==="profile") {
       const publicProfile = pick(profile,profileFields);
       if(allowed) {

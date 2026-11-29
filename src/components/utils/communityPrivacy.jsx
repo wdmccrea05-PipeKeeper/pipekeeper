@@ -57,7 +57,7 @@ export function normalizeCommunityPrivacy(profile) {
     typeof profile?.friend_requests_enabled === "boolean" ? profile.friend_requests_enabled : true;
 
   const sharedModules =
-    Array.isArray(profile?.shared_modules) && profile.shared_modules.length > 0
+    Array.isArray(profile?.shared_modules)
       ? profile.shared_modules
       : ALL_MODULE_KEYS;
 
