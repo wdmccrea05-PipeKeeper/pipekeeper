@@ -1,3 +1,4 @@
+import { communityProfileName, uniqueCommunityProfiles } from '@/components/community/profilePresentation';
 import React, { useState } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useNavigate } from "@/components/utils/navigation";
@@ -106,7 +107,7 @@ export default function PublicProfilePage() {
     queryFn: async () => {
       try {
         const profiles = await base44.entities.UserProfile.filter({ user_email: profileEmail });
-        return Array.isArray(profiles) ? profiles[0] : null;
+        return uniqueCommunityProfiles(Array.isArray(profiles) ? profiles : profiles?.items)[0] ?? null;
       } catch (err) {
         console.error('Profile load error:', err);
         return null;
@@ -442,9 +443,9 @@ export default function PublicProfilePage() {
                     className="w-24 h-24 cursor-pointer hover:opacity-80 transition-opacity"
                     onClick={() => avatarSrc && setExpandedImage(avatarSrc)}
                   >
-                    <AvatarImage src={avatarSrc} />
+                    <AvatarImage src={avatarSrc} alt="" className="object-cover" />
                     <AvatarFallback className="bg-amber-200 text-amber-800 text-2xl">
-                      {profile.display_name?.[0] || profile.user_email?.[0]?.toUpperCase() || '?'}
+                      {communityProfileName(profile, '?').charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
                 );
@@ -452,7 +453,7 @@ export default function PublicProfilePage() {
               <div className="flex-1">
                 <div className="flex items-center gap-2 flex-wrap mb-2">
                   <h1 className="text-2xl font-bold text-stone-800">
-                    {profile.display_name || t("publicProfile.anonymousUser")}
+                    {communityProfileName(profile, t("publicProfile.anonymousUser"))}
                   </h1>
                   {profileOwner?.isFoundingMember && (
                     <Badge 

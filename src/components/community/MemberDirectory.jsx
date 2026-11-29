@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Lock, MapPin, UserPlus, Users } from "lucide-react";
+import { Lock, MapPin, UserPlus, Users, UserRound } from "lucide-react";
 import {
   canSendFriendRequest,
   normalizeCommunityPrivacy,
 } from "@/components/utils/communityPrivacy";
 import { createPageUrl } from "@/components/utils/createPageUrl";
 import { useTranslation } from "@/components/i18n/safeTranslation";
+import { communityProfileName, uniqueCommunityProfiles } from "./profilePresentation";
 import { SafeText } from "@/components/ui/SafeText";
 
 const INITIAL_COUNT = 6;
@@ -17,11 +18,10 @@ export default function MemberDirectory({ profiles = [], currentUser, friendship
   const { t } = useTranslation();
   const [showAll, setShowAll] = useState(false);
 
-  const members = profiles
-    .filter((profile) => profile.user_email && profile.user_email !== currentUser?.email)
-    .sort((a, b) =>
-      (a.display_name || a.user_email || '').localeCompare(b.display_name || b.user_email || '')
-    );
+  const anonymousName = t('publicProfile.anonymousUser');
+  const members = uniqueCommunityProfiles(profiles, currentUser?.email).sort((a, b) =>
+    communityProfileName(a, anonymousName).localeCompare(communityProfileName(b, anonymousName))
+  );
 
   if (members.length === 0) return null;
 
@@ -51,7 +51,7 @@ export default function MemberDirectory({ profiles = [], currentUser, friendship
         style={{ borderBottomColor: "rgba(120, 90, 65, 0.25)" }}
       >
         <Users className="w-4 h-4" style={{ color: '#D4A574' }} />
-        <h2 className="text-base font-semibold" style={{ color: "#F5F1E7", fontFamily: "'Georgia', serif" }}>
+        <h2 className="text-base font-semibold" style={{ color: "#F5F1E7", fontFamily: 'var(--ck-font-display)' }}>
           {t('communityFeed.collectors', 'Collectors')}
         </h2>
         <Badge variant="outline" className="ml-auto text-[10px] text-[#E0D8C8]/70 border-[rgba(180,140,75,0.35)]">
@@ -62,6 +62,8 @@ export default function MemberDirectory({ profiles = [], currentUser, friendship
       <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {visible.map((profile) => {
           const state = friendState(profile.user_email);
+          const name = communityProfileName(profile, anonymousName);
+          const initial = communityProfileName(profile, '').charAt(0).toUpperCase();
           // A private profile stays listed so collectors can connect, but its
           // details are only revealed to accepted friends.
           const isPrivate = normalizeCommunityPrivacy(profile).visibility === 'private';
@@ -76,21 +78,21 @@ export default function MemberDirectory({ profiles = [], currentUser, friendship
             <div
               key={profile.id}
               className="p-3 rounded-md flex flex-col gap-2"
-              style={{ background: 'rgba(35, 24, 16, 0.65)', border: '1px solid rgba(120, 90, 65, 0.24)' }}
+              style={{ background: '#34383a', border: '1px solid #575b5a' }}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <Avatar className="w-10 h-10 flex-shrink-0">
-                  <AvatarImage src={profile.avatar_url} />
+                  {detailsVisible && profile.avatar_url?.trim() && <AvatarImage src={profile.avatar_url.trim()} alt="" className="object-cover" />}
                   <AvatarFallback className="bg-[#705d39] text-[#E0D8C8] text-sm">
-                    {profile.display_name?.[0]?.toUpperCase() || profile.user_email?.[0]?.toUpperCase() || '?'}
+                    {initial || <UserRound className="h-5 w-5" aria-hidden="true" />}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
                   <SafeText as="p" className="text-sm font-semibold text-[#E0D8C8]" truncate>
-                    {profile.display_name || profile.user_email}
+                    {name}
                   </SafeText>
                   {location && (
-                    <p className="text-[11px] text-[#E0D8C8]/55 flex items-center gap-1">
+                    <p className="text-[11px] text-[#d4d3ce] flex items-center gap-1">
                       <MapPin className="w-3 h-3 flex-shrink-0" />
                       <span className="truncate">{location}</span>
                     </p>
@@ -99,13 +101,13 @@ export default function MemberDirectory({ profiles = [], currentUser, friendship
               </div>
 
               {detailsVisible && profile.bio && (
-                <SafeText as="p" className="text-xs text-[#E0D8C8]/65" lines={2}>
+                <SafeText as="p" className="text-xs text-[#d4d3ce]" lines={2}>
                   {profile.bio}
                 </SafeText>
               )}
 
               {!detailsVisible && (
-                <p className="text-[11px] text-[#E0D8C8]/50 flex items-center gap-1">
+                <p className="text-[11px] text-[#d4d3ce] flex items-center gap-1">
                   <Lock className="w-3 h-3 flex-shrink-0" />
                   {t('communityPrivacy.privateProfileShort', 'Private profile')}
                 </p>
@@ -130,7 +132,7 @@ export default function MemberDirectory({ profiles = [], currentUser, friendship
                     {t('communityFeed.requestPending', 'Pending')}
                   </Badge>
                 ) : !canRequest ? (
-                  <Badge variant="outline" className="text-[10px] text-[#E0D8C8]/50 border-[rgba(180,140,75,0.25)]">
+                  <Badge variant="outline" className="text-[10px] text-[#d4d3ce] border-[rgba(180,140,75,0.25)]">
                     {t('communityPrivacy.notAccepting', 'Closed')}
                   </Badge>
                 ) : (

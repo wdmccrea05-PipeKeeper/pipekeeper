@@ -1,3 +1,4 @@
+import { communityProfileName, uniqueCommunityProfiles } from '@/components/community/profilePresentation';
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -148,7 +149,8 @@ function CommunityPageInner() {
   // Every registered collector can use the community, so discovery lists all
   // collectors; what a private profile reveals is decided when it is opened.
   const { data: allPublicProfiles = [] } = useQuery({
-    queryKey: ['all-collector-profiles'],
+    queryKey: ['all-collector-profiles', user?.email],
+    enabled: Boolean(user?.email),
     queryFn: () => fetchAllEntities(base44.entities.UserProfile, {}, '-updated_date', 5000, 200, 'Community:collectorProfiles'),
     staleTime: 60_000,
   });
@@ -164,17 +166,18 @@ function CommunityPageInner() {
   // Server-side search: delegates filtering to the backend function so the
   // client only receives matching results — not the entire public profile set.
   const { data: searchResults = [], isLoading: searchLoading } = useQuery({
-    queryKey: ['community-search', activeSearchQuery, activeLocationFilters],
+    queryKey: ['community-search', user?.email, activeSearchQuery, activeLocationFilters],
     queryFn: async () => {
       const res = await base44.functions.invoke('searchCommunityProfiles', {
         query: activeSearchQuery,
         locationFilters: activeLocationFilters,
         pageSize: 100,
       });
-      if (!res?.ok) throw new Error(res?.error || 'Search failed');
-      return res.results || [];
+      const payload = res?.data ?? res;
+      if (!payload?.ok) throw new Error(payload?.error || 'Search failed');
+      return payload.results || [];
     },
-    enabled: hasActiveFilters,
+    enabled: Boolean(user?.email && hasActiveFilters),
     staleTime: 30_000,
   });
 
@@ -360,7 +363,7 @@ function CommunityPageInner() {
 
           <TabsContent value="discover" className="space-y-6">
             <MemberDirectory
-              profiles={allPublicProfiles}
+              profiles={uniqueCommunityProfiles(allPublicProfiles, user?.email).filter((profile) => !blocked.includes(profile.user_email))}
               currentUser={user}
               friendships={friendships}
               onAddFriend={(email) => sendFriendRequestMutation.mutate(email)}
@@ -541,13 +544,13 @@ function CommunityPageInner() {
                         <Avatar className="w-12 h-12 flex-shrink-0">
                           <AvatarImage src={profile.avatar_url} />
                           <AvatarFallback className="bg-[#705d39] text-[#E0D8C8]">
-                            {profile.display_name?.[0] || profile.user_email?.[0]?.toUpperCase() || '?'}
+                            {communityProfileName(profile, '?').charAt(0).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
                         <div className="flex-1 min-w-0">
                            <a href={createPageUrl(`PublicProfile?email=${encodeURIComponent(profile.user_email)}`)}>
                              <SafeText as="h3" className="font-semibold text-[#E0D8C8] hover:text-[#705d39]" truncate>
-                               {profile.display_name || profile.user_email}
+                               {communityProfileName(profile, t("publicProfile.anonymousUser"))}
                              </SafeText>
                            </a>
                            {profile.bio && (
@@ -735,13 +738,13 @@ function CommunityPageInner() {
                             <Avatar className="w-12 h-12 flex-shrink-0">
                               <AvatarImage src={profile?.avatar_url} />
                               <AvatarFallback className="bg-[#705d39] text-[#E0D8C8]">
-                                {profile?.display_name?.[0] || friendEmail?.[0]?.toUpperCase() || '?'}
+                                {communityProfileName(profile, '?').charAt(0).toUpperCase()}
                               </AvatarFallback>
                             </Avatar>
                             <div className="flex-1 min-w-0">
                               <a href={createPageUrl(`PublicProfile?email=${encodeURIComponent(friendEmail)}`)}>
                                 <h3 className="font-semibold text-[#E0D8C8] hover:text-[#705d39] truncate">
-                                  {profile?.display_name || friendEmail}
+                                  {communityProfileName(profile, t("publicProfile.anonymousUser"))}
                                 </h3>
                               </a>
                               {moduleTags.length > 0 && (
@@ -838,13 +841,13 @@ function CommunityPageInner() {
                             <Avatar className="w-12 h-12 flex-shrink-0">
                               <AvatarImage src={profile?.avatar_url} />
                               <AvatarFallback className="bg-[#705d39] text-[#E0D8C8]">
-                                {profile?.display_name?.[0] || request.requester_email?.[0]?.toUpperCase() || '?'}
+                                {communityProfileName(profile, '?').charAt(0).toUpperCase()}
                               </AvatarFallback>
                             </Avatar>
                             <div className="flex-1 min-w-0">
                               <a href={createPageUrl(`PublicProfile?email=${encodeURIComponent(request.requester_email)}`)}>
                                 <h3 className="font-semibold text-[#E0D8C8] hover:text-[#705d39] truncate">
-                                  {profile?.display_name || request.requester_email}
+                                  {communityProfileName(profile, t("publicProfile.anonymousUser"))}
                                 </h3>
                               </a>
                               <p className="text-xs text-[#E0D8C8]/60">{t("communityExtended.wantsToBeFriends")}</p>
@@ -920,13 +923,13 @@ function CommunityPageInner() {
                         <Avatar className="w-12 h-12 flex-shrink-0">
                           <AvatarImage src={profile?.avatar_url} />
                           <AvatarFallback className="bg-[#705d39] text-[#E0D8C8]">
-                            {profile?.display_name?.[0] || connection.following_email?.[0]?.toUpperCase() || '?'}
+                            {communityProfileName(profile, '?').charAt(0).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
                         <div className="flex-1 min-w-0">
                           <a href={createPageUrl(`PublicProfile?email=${encodeURIComponent(connection.following_email)}`)}>
                             <h3 className="font-semibold text-[#E0D8C8] hover:text-[#705d39] truncate">
-                              {profile?.display_name || connection.following_email}
+                              {communityProfileName(profile, t("publicProfile.anonymousUser"))}
                             </h3>
                           </a>
                           {profile?.bio && (
