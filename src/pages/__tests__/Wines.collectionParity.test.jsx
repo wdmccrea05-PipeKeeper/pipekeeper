@@ -29,6 +29,7 @@ const { navigateMock, invalidateQueriesMock, wineDeleteMock, sampleWines } = vi.
 }));
 
 vi.mock('react-router-dom', () => ({
+  useSearchParams: () => [new URLSearchParams(window.location.search), vi.fn()],
   useNavigate: () => navigateMock,
 }));
 
@@ -126,6 +127,16 @@ describe('Wines collection parity', () => {
     vi.clearAllMocks();
     localStorage.clear();
     window.confirm = vi.fn(() => true);
+  });
+
+  it.each(['tasting', 'log'])('opens the tasting form for action=%s', (action) => {
+    window.history.replaceState({}, '', `/Wines?action=${action}`);
+    try {
+      render(<Wines />);
+      expect(screen.getByRole('button', { name: 'save-tasting' })).toBeTruthy();
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
   });
 
   it('renders a grid/list toggle and persists list mode across refresh', async () => {

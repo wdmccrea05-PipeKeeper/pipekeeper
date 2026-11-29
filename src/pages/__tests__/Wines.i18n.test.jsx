@@ -24,6 +24,7 @@ const { sampleWines } = vi.hoisted(() => ({
 }));
 
 vi.mock('react-router-dom', () => ({
+  useSearchParams: () => [new URLSearchParams(window.location.search), vi.fn()],
   useNavigate: () => vi.fn(),
 }));
 

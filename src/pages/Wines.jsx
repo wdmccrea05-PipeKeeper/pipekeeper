@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '@/components/hooks/useCurrentUser';
 import { useTranslation } from '@/components/i18n/safeTranslation';
@@ -193,7 +193,9 @@ export default function Wines() {
   const queryClient = useQueryClient();
   const userEmail = user?.email ?? null;
 
-  const urlParams = new URLSearchParams(window.location.search);
+  const [urlParams, setUrlParams] = useSearchParams();
+  const action = urlParams.get('action');
+  const tastingRequested = action === 'tasting' || action === 'log';
   const [showAddModal, setShowAddModal] = useState(urlParams.get('action') === 'add');
   const [editingWine, setEditingWine] = useState(null);
   const [tastingWine, setTastingWine] = useState(null);
@@ -222,6 +224,15 @@ export default function Wines() {
     enabled: !!userEmail,
     staleTime: STALE_TIME.COLLECTION,
   });
+
+  const closeTasting = () => {
+    setTastingWine(null);
+    if (tastingRequested) {
+      const nextParams = new URLSearchParams(urlParams);
+      nextParams.delete('action');
+      setUrlParams(nextParams, { replace: true });
+    }
+  };
 
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.Wine.delete(id),
@@ -437,13 +448,13 @@ export default function Wines() {
         </div>
       )}
 
-      {tastingWine && (
+      {(tastingWine || (tastingRequested && userEmail && !isLoading)) && (
         <LogWineTastingModal
           wine={tastingWine}
           wines={wines}
-          isOpen={!!tastingWine}
-          onClose={() => setTastingWine(null)}
-          onSaved={() => { setTastingWine(null); invalidateWineTastingsSummary(); }}
+          isOpen
+          onClose={closeTasting}
+          onSaved={() => { closeTasting(); invalidateWineTastingsSummary(); }}
         />
       )}
 

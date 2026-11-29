@@ -577,7 +577,7 @@ export default function CollectionHub() {
         onSelectPipe={() => navigate('/PipeKeeper?action=log-smoke')}
         onSelectWhiskey={() => navigate('/Tastings?action=log')}
         onSelectCigar={() => navigate('/CigarKeeper')}
-        onSelectWine={() => navigate('/Wines?action=log')}
+        onSelectWine={() => navigate('/Wines?action=tasting')}
         onSelectCombined={handleOpenCombinedSessionFlow}
         onSelectWhiskeyCigar={handleOpenWhiskeyCigarFlow}
       />
