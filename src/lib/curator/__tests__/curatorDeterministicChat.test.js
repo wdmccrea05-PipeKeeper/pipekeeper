@@ -25,6 +25,17 @@ const pairingContext = {
 };
 
 describe('answerCuratorDeterministicQuery', () => {
+  it('leaves a wine recommendation to Curator even with logged tastings and pipe scores', () => {
+    const result = answerCuratorDeterministicQuery(
+      'suggest a wine pairing with Cowboy Coffee and Boswell Jumbo',
+      {
+        wines: [{ id: 'wine', name: 'Brut Rosé' }],
+        wineTastingLogs: [{ wine_id: 'wine', date: '2026-05-23' }],
+        pairingMatrixPairings: [{ pipe_name: 'Boswell Jumbo', recommendations: [{ tobacco_name: 'Cowboy Coffee', score: 8 }] }],
+      }
+    );
+    expect(result.handled).toBe(false);
+  });
   it.each([
     'Which whiskey have I not tried in awhile?',
     'Suggest 1 whiskey I have not consumed in a while',
