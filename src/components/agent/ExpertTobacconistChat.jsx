@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { SendHorizontal, History, Plus, Square, ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { getCigarAvailableQuantity } from '@/lib/collection/cigarSelectors.js';
 import CuratorMessageContent from '@/components/curator/CuratorMessageContent.jsx';
 import CuratorHistorySheet from '@/components/curator/CuratorHistorySheet.jsx';
 import { base44 } from '@/api/base44Client';
@@ -15,7 +16,7 @@ import {
   noDataResponses,
 } from '@/components/curator/curatorVoiceLayer';
 import { classifyDiagnosticIntent, DIAGNOSTIC_INTENT } from '@/lib/curator/curatorIntentClassifier.js';
-import { answerCuratorDeterministicQuery, isPipeSpecializationQuery, resolveSpecializationPipe } from '@/lib/curator/curatorDeterministicChat.js';
+import { answerCuratorDeterministicQuery, isWinePairingRecommendation, isPipeSpecializationQuery, resolveSpecializationPipe } from '@/lib/curator/curatorDeterministicChat.js';
 import { analyzeWineOptimizationIssues } from '@/lib/curator/wineOptimization.js';
 import { buildWineDrinkingWindowFix } from '@/lib/curator/wineDrinkingWindowFix.js';
 import CuratorActionSet from '@/components/curator/CuratorActionSet.jsx';
@@ -624,7 +625,15 @@ function buildLLMPrompt(userMessage, context = {}, history = [], entityContext =
     return [`- ${pipeName}: ${recParts.join(', ')}`];
   });
 
+  const cigarLines = (context.cigars || []).slice(0, 100).map((cigar) => {
+    const hasStockFields = [cigar.quantity, cigar.singles_equivalent].some((value) => value != null && value !== '' && Number.isFinite(Number(value)));
+    const stock = cigar.is_archived ? 'archived' : hasStockFields
+      ? getCigarAvailableQuantity(cigar) + ' sticks recorded'
+      : 'stock unrecorded';
+    return '- ' + [cigar.name, cigar.brand, cigar.strength, cigar.body, cigar.wrapper, cigar.condition, stock].filter(Boolean).join(' | ');
+  });
   const collectionSummary = [
+    cigarLines.length ? 'CIGAR INVENTORY:\n' + cigarLines.join('\n') : '',
     blendLines.length > 0 ? `TOBACCO CELLAR (${blends.length} blends):\n${blendLines.join('\n')}` : (blends.length === 0 ? 'TOBACCO CELLAR: 0 blends' : 'TOBACCO CELLAR: data unavailable'),
     pipeLines.length > 0 ? `\nPIPE COLLECTION (${pipes.length} pipes):\n${pipeLines.join('\n')}` : '',
     bottleLines.length > 0 ? `\nWHISKEY SHELF (${bottles.length} bottles):\n${bottleLines.join('\n')}` : '',
@@ -715,7 +724,9 @@ Answer the user's question with the precision of a trusted expert. You have two 
 2. DOMAIN EXPERT: Use your deep knowledge of tobacco/whiskey/wine to recommend products, explain styles, and guide purchases — even for items NOT in the collection
 
 ═══ ANSWER RULES ═══
-SIMILARITY/RECOMMENDATIONS: Always give 4-7 specific named products with WHY each matches. Use flavor profile, strength, blend type, style. Never say "I need more information."
+RECOMMENDATIONS: When asked for one suggestion, lead with one named pick and a short reason in the first paragraph. Add alternatives only when useful or requested.
+CIGAR SESSION: Prefer an owned cigar with recorded positive stock and the requested strength or body. Use the CIGAR INVENTORY stick count as authoritative. A missing condition does not invalidate recorded stock. Exclude archived and zero-stock cigars. Say when a fit is inferred. Give outside options only if asked or if no owned fit is available, and clearly label them.
+WINE PAIRING: For a request to suggest a wine pairing, preserve the named pipe and tobacco. Choose a specific wine from the recorded cellar when possible and explain how its profile complements the named blend. Treat the match as a suggestion unless a matching session was recorded. Do not substitute tasting history or pipe-to-tobacco scores for a wine recommendation.
 INVENTORY QUESTIONS: Count/list from the collection data above. Be specific — name items.
 SESSION PLANNING: Pick from owned items. Explain why this item fits tonight (recency, rarity, mood, weather).
 VALUE/RARITY: Reference purchase_price, estimated_value, production_status (DISCONTINUED = valuable). Factor scarcity.
@@ -2029,7 +2040,7 @@ export default function ExpertTobacconistChat({
         };
         setEntityContext(effectiveEntityContext);
       }
-      const useLLM = specializationQuery || needsLLM(text, intent);
+      const useLLM = specializationQuery || isWinePairingRecommendation(text) || needsLLM(text, intent);
 
       if (useLLM) {
         // Use LLM for domain-knowledge queries (similarity, external products, comparison, etc.)
