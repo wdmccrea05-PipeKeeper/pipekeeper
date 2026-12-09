@@ -30,6 +30,7 @@ describe('Curator app guidance', () => {
   it.each([
     ['How do I merge duplicate blends?', 'Review duplicate blends', '/CollectionTools?tab=duplicates&module=TobaccoBlend'],
     ['How do I import cigars from Excel?', 'Start cigars import', '/Import?type=cigarkeeper_cigars'],
+    ['Help me review the Documentation missing findings in Collection Health and choose a safe next step.', 'Review documentation missing', '/CollectionHealth?type=documentation'],
   ])('opens the requested workflow directly from the answer: %s', async (question, action, destination) => {
     render(
       <MemoryRouter initialEntries={['/Curator']}>
