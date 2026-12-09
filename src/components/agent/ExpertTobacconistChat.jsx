@@ -1642,6 +1642,7 @@ export default function ExpertTobacconistChat({
   activeModules = {},
   initialEntityContext = null,
   initialImportBatchContext = null,
+  initialCollectionHealthType = null,
   userEmail = '',
 }) {
   const [messages, setMessages] = useState([]);
@@ -1920,7 +1921,11 @@ export default function ExpertTobacconistChat({
         },
         storageLocations: storageCacheRef.current || [],
         enabledModules: activeModules || {},
-        context: { ...collectionContext, importBatchContext: initialImportBatchContext },
+        context: {
+          ...collectionContext,
+          importBatchContext: initialImportBatchContext,
+          collectionHealth: initialCollectionHealthType ? { type: initialCollectionHealthType, prompt: initialPrompt } : null,
+        },
       });
 
       if (routed.kind === 'proposal') {

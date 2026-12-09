@@ -145,6 +145,7 @@ export default function CuratorPage() {
           onSurfaceChange={setSurface}
           onCountsChange={handleCountsChange}
           initialPrompt={initialPrompt}
+          initialCollectionHealthType={new URLSearchParams(window.location.search).get('findingType')}
           initialImportBatchContext={initialImportBatchContext}
         />
 

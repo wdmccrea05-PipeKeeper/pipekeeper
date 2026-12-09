@@ -1,3 +1,28 @@
+import { FINDING_TYPES } from '../actions/collectionFindings.js';
+
+const FINDING_REVIEW_STEPS = {
+  storage: 'Open a finding and preview assigning it to a storage location you already use. Leave the finding open if the location is uncertain.',
+  classification: 'Open a finding and compare the suggested classification with the item label or your notes. Confirm a change only if they agree.',
+  documentation: 'Open one finding and check which details are missing. Add only details you can verify from the item, a photo, or your notes. Leave unknown fields blank and keep the finding open for later.',
+  valuation: 'Open the record and add a valuation only when you have a documented amount and source.',
+  condition: 'Open the record and check its current condition. Update the notes with what you can confirm.',
+  duplicate: 'Compare both records before choosing one to keep. If they are distinct items, leave them separate.',
+};
+
+function collectionHealthGuidance(question, context) {
+  const handoff = context.collectionHealth;
+  const type = FINDING_TYPES.find(({ key, label }) =>
+    (handoff?.prompt === question && handoff.type === key)
+    || (/\bcollection health\b/i.test(question) && /\b(review|findings?)\b/i.test(question)
+      && question.toLowerCase().includes(label.toLowerCase()))
+  );
+  if (!type) return null;
+  return {
+    content: FINDING_REVIEW_STEPS[type.key],
+    recordLinks: [{ to: `/CollectionHealth?type=${type.key}`, label: `Review ${type.label.toLowerCase()}` }],
+  };
+}
+
 const TYPES = [
   { pattern: /\b(blends?|tobacco)\b/i, entity: 'TobaccoBlend', module: 'pipekeeper', importType: 'pipekeeper_blends', label: 'blends' },
   { pattern: /\bpipes?\b/i, entity: 'Pipe', module: 'pipekeeper', importType: 'pipekeeper_pipes', label: 'pipes' },
@@ -8,6 +33,8 @@ const TYPES = [
 
 export function appGuidance(text, enabledModules = {}, context = {}) {
   const question = String(text || '').trim();
+  const health = collectionHealthGuidance(question, context || {});
+  if (health) return health;
   const batch = context?.importBatchContext;
   if (
     batch?.batchId
