@@ -34,6 +34,7 @@ import {
 } from '@/lib/curator/conversationState.js';
 import { classifyIntent } from '@/lib/curator/curatorChatIntent.js';
 import useCuratorRecordProposals from '@/components/curator/useCuratorRecordProposals.js';
+import { answerNamedWinePairing } from '@/lib/curator/pairingEngine.js';
 import { routeCuratorRequest } from '@/lib/curator/curatorRequestRouter.js';
 import { restoreAppGuidance } from '@/lib/curator/curatorAppGuidance.js';
 import { buildGroundingBlock } from '@/lib/curator/curatorGrounding.js';
@@ -1799,9 +1800,6 @@ export default function ExpertTobacconistChat({
     // COLLECTION_IMPACT always goes to LLM — it has named blends and needs domain reasoning
   if (intent === 'COLLECTION_IMPACT') return true;
 
-  const localIntents = new Set(['USER_CORRECTION', 'FOLLOW_UP_CONSTRAINT', 'FOLLOW_UP_NEXT_CANDIDATE', 'FOLLOW_UP']);
-    if (localIntents.has(intent)) return false;
-
     // FOLLOW_UP with a substantive query body (replacement/impact/comparison) must go to LLM.
     // The FOLLOW_UP classifier fires on "it/this/that" but replacement queries like
     // "I am replacing X with Y, what effect does it have" should NOT be handled locally.
@@ -1809,6 +1807,8 @@ export default function ExpertTobacconistChat({
       const replacementOrImpact = /replacing|replace|swap|switching|removing|adding|substitut|effect|impact|change|affect|difference/i.test(text);
       if (replacementOrImpact) return true;
     }
+
+    if (['USER_CORRECTION', 'FOLLOW_UP_CONSTRAINT', 'FOLLOW_UP_NEXT_CANDIDATE', 'FOLLOW_UP'].includes(intent)) return false;
 
     // UNKNOWN intent with collection-analysis keywords → send to LLM (not local fallback)
     if (intent === 'UNKNOWN') return true;
@@ -1820,12 +1820,12 @@ export default function ExpertTobacconistChat({
 
   // Bound remote inference so an unresponsive backend cannot lock the chat indefinitely.
   // The shared wrapper always resolves, so a timeout becomes an honest message.
-  const invokeCuratorWithTimeout = async (prompt) => {
+  const invokeCuratorWithTimeout = async (prompt, fallback) => {
     const result = await invokeCuratorRequest({
       prompt,
       invoke: (value) => base44.functions.invoke('invokeCuratorLLM', { prompt: value }),
     });
-    return { data: { result: result.ok ? result.text : describeCuratorFailure(result) } };
+    return { data: { result: result.ok ? result.text : fallback || describeCuratorFailure(result) } };
   };
 
   const sendMessage = useCallback(async (override) => {
@@ -2051,7 +2051,10 @@ export default function ExpertTobacconistChat({
       if (useLLM) {
         // Use LLM for domain-knowledge queries (similarity, external products, comparison, etc.)
         const llmPrompt = buildLLMPrompt(text, collectionContext, messages, effectiveEntityContext);
-        const response = await invokeCuratorWithTimeout(llmPrompt);
+        const fallback = isWinePairingRecommendation(text)
+          ? answerNamedWinePairing(text, { ...collectionContext, activeModules })
+          : null;
+        const response = await invokeCuratorWithTimeout(llmPrompt, fallback);
         if (cancelRef.current) return;
         const llmReply = typeof response?.data === 'string'
           ? response.data

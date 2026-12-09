@@ -21,6 +21,7 @@ import {
   formatAmbiguity,
   formatProposalSet,
 } from './curatorRecordChanges.js';
+import { buildRecordLink, storageAlternatives } from './curatorActionPresenter.js';
 import { appGuidance } from './curatorAppGuidance.js';
 
 const REASON_MESSAGES = {
@@ -37,6 +38,38 @@ const REASON_MESSAGES = {
 /**
  * @returns {{kind: 'none'|'undo'|'proposal'|'message', content?: string, proposal?: object, report?: object}}
  */
+function reviewStorage(text, collections, storageLocations, enabledModules) {
+  const request = String(text || '').match(/\bstorage (options|location) (?:for|of)\s+([^.!?;]+)/i);
+  if (!request) return null;
+  const name = request[2].replace(/\s+and\s+(?:propose|suggest|recommend)\b.*$/i, '').trim();
+  const matches = Object.entries(collections).flatMap(([entity, records]) =>
+    records.filter((record) => record.name?.toLowerCase() === name.toLowerCase())
+      .map((record) => ({ entity, record }))
+  );
+  if (matches.length !== 1) {
+    return { kind: 'message', content: matches.length ? formatAmbiguity(matches.map(({ record }) => record)) : REASON_MESSAGES.no_match };
+  }
+
+  const { entity, record } = matches[0];
+  const current = storageLocations.find(({ id }) => id === record.storage_location_id);
+  const currentDescription = current?.name || (record.storage_location_id ? 'an assigned location with no available name' : 'no assigned location');
+  const link = buildRecordLink(entity, record.id, record.name);
+  const result = { kind: 'message', content: record.name + ' has ' + currentDescription + '.', recordLinks: link ? [link] : [] };
+  if (request[1].toLowerCase() === 'location') return result;
+
+  const alternatives = storageAlternatives(entity, record.storage_location_id, storageLocations);
+  if (!alternatives.length) {
+    result.content += ' I found no other recorded storage locations for this module.';
+    return result;
+  }
+  const change = buildChangeProposal({ text: 'Move ' + record.name + ' to ' + alternatives[0].label, collections, storageLocations, enabledModules });
+  if (!change.ok) {
+    result.content += ' ' + (REASON_MESSAGES[change.reason] || REASON_MESSAGES.no_match);
+    return result;
+  }
+  return { kind: 'proposal', proposal: change.proposal, content: formatProposalSet([change.proposal]) };
+}
+
 export function routeCuratorRequest({
   text,
   collections = {},
@@ -54,6 +87,9 @@ export function routeCuratorRequest({
 
   const report = detectReportRequest(text);
   if (report) return { kind: 'message', content: buildConversationalReport(context, report), report };
+
+  const storageReview = reviewStorage(text, collections, storageLocations, enabledModules);
+  if (storageReview) return storageReview;
 
   if (!detectRecordChangeRequest(text)) return { kind: 'none' };
 

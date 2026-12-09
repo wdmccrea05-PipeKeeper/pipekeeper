@@ -1,5 +1,5 @@
 /* eslint-disable */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { resolveProTrial, PRO_TRIAL_MS, getProTrialWindow } from '@/components/utils/proTrial';
 import {
   getAccessSource,
@@ -36,6 +36,9 @@ const activeSub = {
 };
 
 describe('complimentary Pro access', () => {
+  beforeEach(() => vi.setSystemTime(NOW));
+  afterEach(() => vi.useRealTimers());
+
   it('gives a newly registered account seven days (168h)', () => {
     const user = newAccount();
     const trial = resolveProTrial(user, NOW);

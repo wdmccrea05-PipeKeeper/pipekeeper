@@ -6,7 +6,7 @@
  * duplicate protection, continued access after the campaign closes, and the
  * backend wiring that enforces the deadline (not just the UI).
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -134,9 +134,14 @@ describe('access continues after the campaign closes', () => {
   });
 
   it('Pro modules stay unlocked after the deadline', () => {
-    const decision = resolveModuleAccess(PRE_DEADLINE_COLLECTOR, 'pipekeeper', null);
-    expect(decision.has_access).toBe(true);
-    expect(decision.source_type).toBe('promotional_grant');
+    vi.setSystemTime(DEADLINE_MS + HOUR);
+    try {
+      const decision = resolveModuleAccess(PRE_DEADLINE_COLLECTOR, 'pipekeeper', null);
+      expect(decision.has_access).toBe(true);
+      expect(decision.source_type).toBe('promotional_grant');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('the grant still expires on schedule once its 168 hours run out', () => {

@@ -554,4 +554,22 @@ export function generatePairingRecommendations(context = {}) {
   return pairings;
 }
 
+// Fallback for an explicit two-item wine pairing when remote inference fails.
+export function answerNamedWinePairing(text, context) {
+  const ctx = buildPairingContext(context);
+  if (!ctx.activeModules.winekeeper || !ctx.activeModules.pipekeeper) return null;
+  const query = ' ' + text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  const isNamed = ({ name }) => !!name && query.includes(' ' + name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ');
+  const pipes = ctx.pipes.filter(isNamed);
+  const blends = ctx.blends.filter(isNamed);
+  if (pipes.length !== 1 || blends.length !== 1) return null;
+  const session = blends[0].name + ' in ' + pipes[0].name;
+  if (!ctx.wines.length) return 'I found ' + session + ', but no available wine in your cellar records to pair with it.';
+
+  const family = PAIRING_FAMILIES.find(({ key }) => key === 'wine_pipe_session');
+  const [pairing] = buildFamilyPairings({ ...ctx, pipes, blends }, family);
+  if (!pairing) return null;
+  return ['Try ' + pairing.wine.name + ' with ' + session + '.', pairing.whyItWorks].flat().join('\n\n');
+}
+
 export const pairingFamilies = PAIRING_FAMILIES;
