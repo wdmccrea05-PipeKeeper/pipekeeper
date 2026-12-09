@@ -32,3 +32,17 @@ describe('Curator app guidance', () => {
     expect(appGuidance('What is a Nording pipe?')).toBeNull();
   });
 });
+
+it('routes missing documentation to the exact findings group before troubleshooting', () => {
+  const prompt = 'Help me review the Documentation missing findings in Collection Health and choose a safe next step.';
+  const guidance = appGuidance(prompt);
+  expect(guidance.recordLinks[0].to).toBe('/CollectionHealth?type=documentation');
+  expect(guidance.content).toContain('Leave unknown fields blank');
+});
+
+it('uses the handoff group for a localized prompt without capturing unrelated prompts', () => {
+  const prompt = 'Ayúdame a revisar estos hallazgos.';
+  const context = { collectionHealth: { type: 'storage', prompt } };
+  expect(appGuidance(prompt, {}, context).recordLinks[0].to).toBe('/CollectionHealth?type=storage');
+  expect(appGuidance("Why isn't my label photo showing in inventory?", {}, context).recordLinks[0].to).toBe('/TroubleshootingFull');
+});

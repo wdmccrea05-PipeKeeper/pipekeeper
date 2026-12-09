@@ -1643,6 +1643,7 @@ export default function ExpertTobacconistChat({
   initialEntityContext = null,
   initialImportBatchContext = null,
   initialCollectionHealthType = null,
+  initialPrompt = "",
   userEmail = '',
 }) {
   const [messages, setMessages] = useState([]);
