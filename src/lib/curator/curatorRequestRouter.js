@@ -21,7 +21,7 @@ import {
   formatAmbiguity,
   formatProposalSet,
 } from './curatorRecordChanges.js';
-import { buildRecordLink, storageAlternatives } from './curatorActionPresenter.js';
+import { recordLink, storageAlternatives } from './curatorActionPresenter.js';
 import { appGuidance } from './curatorAppGuidance.js';
 
 const REASON_MESSAGES = {
@@ -53,7 +53,7 @@ function reviewStorage(text, collections, storageLocations, enabledModules) {
   const { entity, record } = matches[0];
   const current = storageLocations.find(({ id }) => id === record.storage_location_id);
   const currentDescription = current?.name || (record.storage_location_id ? 'an assigned location with no available name' : 'no assigned location');
-  const link = buildRecordLink(entity, record.id, record.name);
+  const link = recordLink(entity, record.id, record.name);
   const result = { kind: 'message', content: record.name + ' has ' + currentDescription + '.', recordLinks: link ? [link] : [] };
   if (request[1].toLowerCase() === 'location') return result;
 
