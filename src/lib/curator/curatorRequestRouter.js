@@ -57,17 +57,21 @@ function reviewStorage(text, collections, storageLocations, enabledModules) {
   const result = { kind: 'message', content: record.name + ' has ' + currentDescription + '.', recordLinks: link ? [link] : [] };
   if (request[1].toLowerCase() === 'location') return result;
 
-  const alternatives = storageAlternatives(entity, record.storage_location_id, storageLocations);
+  // Whiskey has no dedicated StorageLocation module in the current schema.
+  const eligibleLocations = entity === 'Bottle'
+    ? storageLocations.filter(({ module }) => !module || module === 'shared')
+    : storageLocations;
+  const alternatives = storageAlternatives(entity, record.storage_location_id, eligibleLocations);
   if (!alternatives.length) {
     result.content += ' I found no other recorded storage locations for this module.';
     return result;
   }
-  const change = buildChangeProposal({ text: 'Move ' + record.name + ' to ' + alternatives[0].label, collections, storageLocations, enabledModules });
+  const change = buildChangeProposal({ text: 'Move ' + record.name + ' to ' + alternatives[0].label, collections, storageLocations: eligibleLocations, enabledModules });
   if (!change.ok) {
     result.content += ' ' + (REASON_MESSAGES[change.reason] || REASON_MESSAGES.no_match);
     return result;
   }
-  return { kind: 'proposal', proposal: change.proposal, content: formatProposalSet([change.proposal]) };
+  return { kind: 'proposal', proposal: change.proposal, storageLocations: eligibleLocations, content: formatProposalSet([change.proposal]) };
 }
 
 export function routeCuratorRequest({

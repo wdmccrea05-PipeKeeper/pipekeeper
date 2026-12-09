@@ -1935,7 +1935,7 @@ export default function ExpertTobacconistChat({
         const proposals = Array.isArray(routed.proposals) && routed.proposals.length > 0
           ? routed.proposals
           : [routed.proposal];
-        const actions = buildActionsFromProposals(proposals, { storageLocations: storageCacheRef.current || [] });
+        const actions = buildActionsFromProposals(proposals, { storageLocations: routed.storageLocations || storageCacheRef.current || [] });
         setMessages((prev) => [...prev, {
           id: `assistant-${Date.now()}`,
           role: 'assistant',
