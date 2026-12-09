@@ -34,29 +34,26 @@ function formatDate(value) {
 
 function RecentTastingCard({ tasting, t }) {
   return (
-    <div
-      className="rounded-xl p-4"
-      style={{ background: 'rgba(255,255,255,0.035)', border: '1px solid rgba(139,58,58,0.28)' }}
-    >
+    <div className="ck-module-activity-card rounded-xl p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold" style={{ color: '#F5F1E7' }}>
+          <p className="text-sm font-semibold">
             {tasting.wine_name || t('wine.unnamedWine', 'Unnamed Wine')}
           </p>
-          <p className="text-xs mt-1" style={{ color: 'rgba(224,216,200,0.6)' }}>
+          <p className="text-xs mt-1 ck-module-activity-muted">
             {formatDate(tasting.date)}
             {tasting.occasion ? ` · ${tasting.occasion}` : ''}
           </p>
           {tasting.notes && (
-            <p className="text-xs mt-2 line-clamp-2" style={{ color: 'rgba(224,216,200,0.72)' }}>
+            <p className="text-sm mt-2 line-clamp-2 ck-module-activity-muted">
               {tasting.notes}
             </p>
           )}
         </div>
         {tasting.rating > 0 && (
           <div className="shrink-0 text-right">
-            <span className="text-base font-bold" style={{ color: '#8B3A3A' }}>{tasting.rating}</span>
-            <span className="text-xs" style={{ color: 'rgba(224,216,200,0.5)' }}>/5</span>
+            <span className="text-base font-bold tabular-nums" style={{ color: '#8B3A3A' }}>{tasting.rating}</span>
+            <span className="text-xs ck-module-activity-muted">/5</span>
           </div>
         )}
       </div>

@@ -18,8 +18,7 @@ export default function ModuleRecentActivitySection({ title, children }) {
   return (
     <div>
       <h2
-        className="text-xs font-semibold uppercase tracking-[0.14em] mb-4"
-        style={{ color: '#6b4c29' }}
+        className="ck-module-section-label mb-4 text-xs font-semibold uppercase tracking-wider"
       >
         {title}
       </h2>

@@ -50,26 +50,20 @@ function formatDate(value, locale) {
 
 function RecentSessionCard({ session, t, locale }) {
   return (
-    <div
-      className="rounded-xl p-4"
-      style={{
-        background: 'rgba(255,255,255,0.035)',
-        border: '1px solid rgba(140,107,63,0.28)',
-      }}
-    >
+    <div className="ck-module-activity-card rounded-xl p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold" style={{ color: '#F5F1E7' }}>
+          <p className="text-sm font-semibold">
             {session.external_cigar_name || session.cigar_name || t('cigars.unnamedCigar')}
           </p>
-          <p className="text-xs mt-1" style={{ color: 'rgba(224,216,200,0.6)' }}>
+          <p className="text-xs mt-1 ck-module-activity-muted">
             {formatDate(session.date, locale)}
             {session.occasion ? ` · ${session.occasion}` : ''}
           </p>
           {session.notes && (
             <p
-              className="text-xs mt-2 line-clamp-2"
-              style={{ color: 'rgba(224,216,200,0.72)' }}
+              className="text-sm mt-2 line-clamp-2 ck-module-activity-muted"
+             
             >
               {session.notes}
             </p>
@@ -77,10 +71,10 @@ function RecentSessionCard({ session, t, locale }) {
         </div>
         {session.overall_enjoyment > 0 && (
           <div className="shrink-0 text-right">
-            <span className="text-base font-bold" style={{ color: '#D4A574' }}>
+            <span className="text-base font-bold tabular-nums" style={{ color: '#514323' }}>
               {session.overall_enjoyment}
             </span>
-            <span className="text-xs" style={{ color: 'rgba(224,216,200,0.5)' }}>/5</span>
+            <span className="text-xs ck-module-activity-muted">/5</span>
           </div>
         )}
       </div>
@@ -101,17 +95,17 @@ function HumidorAlertCard({ humidor, onManage, t }) {
   const borderColor = isOverdue ? 'rgba(224,85,85,0.35)' : 'rgba(212,165,116,0.35)';
   const bgColor = isOverdue ? 'rgba(224,85,85,0.07)' : 'rgba(212,165,116,0.07)';
   const Icon = isOverdue ? AlertTriangle : Clock;
-  const iconColor = isOverdue ? '#E05555' : '#D4A574';
+  const iconColor = isOverdue ? '#982d2d' : 'var(--ck-paper-action)';
 
   return (
     <div
-      className="rounded-xl p-3 flex items-start gap-3"
+      className="ck-module-activity-card rounded-xl p-3 flex items-start gap-3"
       style={{ background: bgColor, border: `1px solid ${borderColor}` }}
     >
       <Icon className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: iconColor }} />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-[#F5F1E7]">{humidor.name}</p>
-        <div className="flex flex-wrap gap-3 mt-1 text-xs" style={{ color: 'rgba(224,216,200,0.6)' }}>
+        <p className="text-sm font-semibold">{humidor.name}</p>
+        <div className="flex flex-wrap gap-3 mt-1 text-xs ck-module-activity-muted" >
           {checkDays !== null && checkDays <= 3 && (
             <span className="flex items-center gap-1">
               <Droplets className="w-3 h-3" />
@@ -137,7 +131,7 @@ function HumidorAlertCard({ humidor, onManage, t }) {
         type="button"
         onClick={onManage}
         className="text-xs px-2 py-1 rounded-lg flex-shrink-0 transition-opacity hover:opacity-80"
-        style={{ background: 'rgba(180,140,75,0.15)', border: '1px solid rgba(180,140,75,0.25)', color: '#D4A574' }}
+        style={{ background: 'rgba(180,140,75,0.15)', border: '1px solid rgba(180,140,75,0.25)', color: 'var(--ck-paper-action)' }}
       >
         {t('cigars.manage')}
       </button>

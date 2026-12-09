@@ -181,6 +181,25 @@ body {
   box-shadow: 0 12px 32px rgba(37,40,42, 0.18);
 }
 
+.ck-module-section-label,
+.ck-module-activity-card {
+  font-family: var(--ck-font-ui);
+}
+
+.ck-module-section-label {
+  color: var(--ck-paper-action);
+}
+
+.ck-module-activity-card {
+  color: var(--ck-espresso);
+  background: #f8f3e7;
+  border: 1px solid rgba(167, 124, 63, 0.28);
+}
+
+.ck-module-activity-muted {
+  color: var(--ck-paper-muted);
+}
+
 .ck-paper-workspace :focus-visible {
   outline: 2px solid #8c572a;
   outline-offset: 3px;
