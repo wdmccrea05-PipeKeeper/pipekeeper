@@ -1639,6 +1639,7 @@ export default function ExpertTobacconistChat({
   preFillMessage,
   onPreFillConsumed,
   collectionContext,
+  onRecordsChanged,
   isSingleModuleMode = false,
   activeModules = {},
   initialEntityContext = null,
@@ -1665,6 +1666,7 @@ export default function ExpertTobacconistChat({
     setMessages,
     setEntityContext,
     lastActionRunRef,
+    onRecordsChanged,
   });
 
   const updateMessage = useCallback((messageId, patch) => {

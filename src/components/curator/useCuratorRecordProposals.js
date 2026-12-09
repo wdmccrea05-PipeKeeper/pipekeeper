@@ -13,7 +13,7 @@ import { executeActions, undoActionExecution } from '@/lib/actions/actionClient'
  * pressing accept twice — or replying "apply" after already applying — cannot
  * write the same change twice.
  */
-export default function useCuratorRecordProposals({ setMessages, setEntityContext, lastActionRunRef }) {
+export default function useCuratorRecordProposals({ setMessages, setEntityContext, lastActionRunRef, onRecordsChanged }) {
   const patchMessage = useCallback((messageId, patch) => {
     setMessages((prev) => prev.map((message) => {
       if (message.id !== messageId) return message;
@@ -57,6 +57,9 @@ export default function useCuratorRecordProposals({ setMessages, setEntityContex
         }));
       }
 
+      if (outcome.completed > 0) {
+        await onRecordsChanged?.().catch(() => {});
+      }
       patchMessage(message.id, {
         actionState: outcome.ok ? 'applied' : 'failed',
         actionResult: outcome,
@@ -71,7 +74,7 @@ export default function useCuratorRecordProposals({ setMessages, setEntityContex
       });
       return null;
     }
-  }, [patchMessage, setEntityContext, lastActionRunRef]);
+  }, [patchMessage, setEntityContext, lastActionRunRef, onRecordsChanged]);
 
   const runUndo = useCallback(async (messageId, runId) => {
     if (!runId) {
@@ -96,6 +99,7 @@ export default function useCuratorRecordProposals({ setMessages, setEntityContex
         return data;
       }
 
+      await onRecordsChanged?.().catch(() => {});
       if (lastActionRunRef.current === runId) lastActionRunRef.current = null;
       patchMessage(messageId, (current) => ({
         actionState: 'applied',
@@ -115,7 +119,7 @@ export default function useCuratorRecordProposals({ setMessages, setEntityContex
       });
       return null;
     }
-  }, [patchMessage, lastActionRunRef]);
+  }, [patchMessage, lastActionRunRef, onRecordsChanged]);
 
   const undoMessage = useCallback((message) => {
     const runId = message?.actionRunIds?.[0] || lastActionRunRef.current;

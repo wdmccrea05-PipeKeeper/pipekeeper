@@ -32,6 +32,7 @@ const STORAGE_MODULE_FOR_ENTITY = {
   Pipe: 'pipes',
   TobaccoBlend: 'tobacco',
   Cigar: 'cigars',
+  Bottle: 'whiskey',
   Wine: 'wine',
 };
 

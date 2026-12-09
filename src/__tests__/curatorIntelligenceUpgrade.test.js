@@ -517,8 +517,8 @@ it('turns the reported storage review into a proposal using a recorded module lo
   const collections = { Bottle: [{ id: 'dalmore', name: 'Dalmore 18' }] };
   const text = 'Show me the storage options for Dalmore 18 and propose a change for review. Do not apply it.';
   const storageLocations = [
-    { id: 'wine', name: 'Wine Rack', module: 'winekeeper' },
-    { id: 'whiskey', name: 'Whiskey Cabinet', module: 'whiskeykeeper' },
+    { id: 'wine', name: 'Wine Rack', module: 'wine' },
+    { id: 'whiskey', name: 'Whiskey Cabinet', module: 'shared' },
   ];
   const result = routeCuratorRequest({ text, collections, storageLocations });
   expect(result.kind).toBe('proposal');

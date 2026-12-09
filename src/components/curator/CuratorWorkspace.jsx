@@ -166,6 +166,7 @@ export default function CuratorWorkspace({
   const pairingsRef = useRef([]);
   const rawSectionsRef = useRef([]);
 
+  const [, setContextVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [pairingsLoading, setPairingsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -605,6 +606,12 @@ export default function CuratorWorkspace({
     );
   }
 
+  const refreshChatContext = async () => {
+    const context = await buildContext();
+    if (!mountedRef.current) return;
+    contextRef.current = context;
+    setContextVersion((version) => version + 1);
+  };
   const ctx = contextRef.current || {};
 
   const modals = (
@@ -688,7 +695,7 @@ export default function CuratorWorkspace({
 
     case 'chat':
       return (
-        <>{modals}<ExpertTobacconistChat threadId={threadId} setThreadId={setThreadId} preFillMessage={preFillMessage} onPreFillConsumed={() => setPreFillMessage('')} collectionContext={ctx} isSingleModuleMode={isSingleModuleMode} activeModules={moduleEnabled} initialEntityContext={chatEntityContext} initialImportBatchContext={initialImportBatchContext} userEmail={userEmail} /></>
+        <>{modals}<ExpertTobacconistChat threadId={threadId} setThreadId={setThreadId} preFillMessage={preFillMessage} onPreFillConsumed={() => setPreFillMessage('')} collectionContext={ctx} onRecordsChanged={refreshChatContext} isSingleModuleMode={isSingleModuleMode} activeModules={moduleEnabled} initialEntityContext={chatEntityContext} initialImportBatchContext={initialImportBatchContext} userEmail={userEmail} /></>
       );
 
     default:
