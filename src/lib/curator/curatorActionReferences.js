@@ -13,6 +13,8 @@
  * it returns `none` so the message goes on to be answered normally.
  */
 
+import { detectUndoRequest, parseChangeRequest } from './curatorRecordChanges.js';
+
 const ORDINAL_WORDS = {
   first: 1,
   second: 2,
@@ -111,14 +113,16 @@ export function resolveActionReference(text, { actions = [], selections = {}, al
 
   const value = raw.toLowerCase();
 
-  if (/\b(undo|revert|roll ?back|take that back|reverse (that|the) change)\b/.test(value)) {
+  if (parseChangeRequest(raw)) return { kind: 'none' };
+  if (detectUndoRequest(raw)) {
     return { kind: 'undo' };
   }
 
   const ordinal = parseOrdinal(value);
   const wantsExplain = /\b(explain|why|reason)\b/.test(value);
   const wantsRecords = /\baffected records?\b/.test(value)
-    || (/\b(show|list|which|what)\b/.test(value) && /\b(records?|items?)\b/.test(value));
+    || (/\b(show|list|which|what)\b/.test(value) && /\b(records?|items?)\b/.test(value)
+      && /\b(affect(?:s|ed)?|touch(?:es|ed)?|target(?:s|ed)?)\b/.test(value));
   const wantsKeep = /\b(keep|leave|retain)\b/.test(value)
     && /\b(existing|current|as (it )?is|unchanged|same)\b/.test(value);
   const wantsReject = wantsKeep

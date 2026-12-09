@@ -130,7 +130,11 @@ export function detectRecordChangeRequest(text) {
 }
 
 export function detectUndoRequest(text) {
-  return /\b(undo|revert|roll ?back|take that back|reverse (that|the) change)\b/i.test(String(text || ''));
+  const request = String(text || '').trim()
+    .replace(/^(?:(?:can|could|would|will) you\s+)?(?:please\s+)?/i, '')
+    .replace(/(?:,?\s+please)?[.!?]*$/i, '');
+  return /^(?:undo|revert|roll ?back|reverse)(?:\s+(?:it|that|this|(?:(?:the|my|your|that|this)\s+)?(?:(?:last|most recent|previous)\s+)?(?:change|edit|update|action)))?$/i.test(request)
+    || /^take that back$/i.test(request);
 }
 
 export function detectMergeRequest(text) {

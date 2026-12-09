@@ -24,6 +24,12 @@ import {
 import { recordLink, storageAlternatives } from './curatorActionPresenter.js';
 import { appGuidance } from './curatorAppGuidance.js';
 
+const TAG_READ = /^(?:please\s+)?(?:what tags(?: are(?: currently)? saved)?|which tags(?: are(?: currently)? saved)?|(?:show|list)(?: me)?(?: the)?(?: current| saved)? tags)\s+(?:for|on|of)\s+(.+?)(?:[?!.](?:\s|$)|$)/i;
+
+export function readTagRecordName(text) {
+  return String(text || '').trim().match(TAG_READ)?.[1]?.trim();
+}
+
 const REASON_MESSAGES = {
   module_locked: 'That module is not enabled on this account, so I cannot change its records. Turn it on and I will show you the change first.',
   unknown_storage: 'I could not match that to a storage location you have recorded. Tell me the exact name of the location and I will use it.',
@@ -91,6 +97,28 @@ export function routeCuratorRequest({
 
   const report = detectReportRequest(text);
   if (report) return { kind: 'message', content: buildConversationalReport(context, report), report };
+
+  const tagRecordName = readTagRecordName(text);
+  if (tagRecordName) {
+    const matches = Object.entries(collections).flatMap(([entity, records]) =>
+      records.filter((record) => record.name?.toLowerCase() === tagRecordName.toLowerCase())
+        .map((record) => ({ entity, record }))
+    );
+    if (matches.length !== 1) {
+      return { kind: 'message', content: matches.length
+        ? formatAmbiguity(matches.map(({ record }) => record))
+        : 'I could not find that record. Use its exact collection name and I can read its saved tags.' };
+    }
+
+    const { entity, record } = matches[0];
+    const tags = Array.isArray(record.tags) ? record.tags.filter(Boolean) : [];
+    const link = recordLink(entity, record.id, record.name);
+    return {
+      kind: 'message',
+      content: tags.length ? record.name + ' has these saved tags: ' + tags.join(', ') + '.' : record.name + ' has no saved tags.',
+      recordLinks: link ? [link] : [],
+    };
+  }
 
   const storageReview = reviewStorage(text, collections, storageLocations, enabledModules);
   if (storageReview) return storageReview;
