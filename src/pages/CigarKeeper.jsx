@@ -63,7 +63,7 @@ function RecentSessionCard({ session, t, locale }) {
           {session.notes && (
             <p
               className="text-sm mt-2 line-clamp-2 ck-module-activity-muted"
-             
+
             >
               {session.notes}
             </p>
