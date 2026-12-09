@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generatePairingRecommendations } from '@/lib/curator/pairingEngine';
+import { answerNamedWinePairing, generatePairingRecommendations } from '@/lib/curator/pairingEngine';
 
 function baseContext(overrides = {}) {
   const mergedActiveModules = {
@@ -145,4 +145,15 @@ describe('generatePairingRecommendations', () => {
     expect(bestMatch?.cigar?.id).toBe('c_full');
     expect(bestMatch?.bottle?.id).toBe('w_full');
   });
+});
+
+it('answers the named wine pairing with the requested pipe and blend and an available cellar wine', () => {
+  const prompt = 'Suggest a wine pairing with Cowboy Coffee and Boswell Jumbo';
+  const context = baseContext({
+    pipes: [{ id: 'jumbo', name: 'Boswell Jumbo' }],
+    blends: [{ id: 'coffee', name: 'Cowboy Coffee' }],
+    wines: [{ id: 'empty', name: 'Empty Red', quantity: 0 }, { id: 'malbec', name: 'Antigal Uno Malbec', quantity: 2 }],
+  });
+  expect(answerNamedWinePairing(prompt, context)).toContain('Antigal Uno Malbec with Cowboy Coffee in Boswell Jumbo');
+  expect(answerNamedWinePairing(prompt, { ...context, pipes: [] })).toBeNull();
 });

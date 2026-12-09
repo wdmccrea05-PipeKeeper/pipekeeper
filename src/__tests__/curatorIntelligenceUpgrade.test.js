@@ -513,3 +513,23 @@ describe('Curator — mobile surfaces', () => {
     expect(chat).toContain('CuratorActionSet');
   });
 });
+it('turns the reported storage review into a proposal using a recorded module location', () => {
+  const collections = { Bottle: [{ id: 'dalmore', name: 'Dalmore 18' }] };
+  const text = 'Show me the storage options for Dalmore 18 and propose a change for review. Do not apply it.';
+  const storageLocations = [
+    { id: 'wine', name: 'Wine Rack', module: 'winekeeper' },
+    { id: 'whiskey', name: 'Whiskey Cabinet', module: 'whiskeykeeper' },
+  ];
+  const result = routeCuratorRequest({ text, collections, storageLocations });
+  expect(result.kind).toBe('proposal');
+  expect(result.proposal).toMatchObject({
+    recordId: 'dalmore',
+    patch: { storage_location_id: 'whiskey' },
+    undoable: true,
+  });
+  expect(routeCuratorRequest({ text, collections, storageLocations: storageLocations.slice(0, 1) }))
+    .toMatchObject({ kind: 'message', content: expect.stringContaining('no other recorded storage locations') });
+  const updatedCollections = { Bottle: [{ ...collections.Bottle[0], storage_location_id: 'whiskey' }] };
+  expect(routeCuratorRequest({ text: 'What is the storage location for Dalmore 18?', collections: updatedCollections, storageLocations }))
+    .toMatchObject({ kind: 'message', content: expect.stringContaining('Whiskey Cabinet') });
+});
