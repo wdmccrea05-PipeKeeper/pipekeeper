@@ -252,6 +252,8 @@ describe('Curator → Universal Action Framework: conversational references', ()
 
   it('routes an undo request', () => {
     expect(resolveActionReference('undo the last change', { actions: [tagsAction] }).kind).toBe('undo');
+    expect(resolveActionReference('Tag Curator QA Test Bottle 1209 as undo-readback-probe', { actions: [tagsAction] }).kind).toBe('none');
+    expect(resolveActionReference('What tags are currently saved on Curator QA Test Bottle 1209? Read the current record, please.', { actions: [tagsAction] }).kind).toBe('none');
   });
 
   it('asks instead of guessing when "apply it" could mean several changes', () => {

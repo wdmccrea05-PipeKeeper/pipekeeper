@@ -1851,14 +1851,8 @@ export default function ExpertTobacconistChat({
         alternatives: pending?.actionAlternatives || {},
       });
 
-      if (reference.kind !== 'none') {
+      if (reference.kind !== 'none' && reference.kind !== 'undo') {
         const replyId = `assistant-${Date.now()}`;
-
-        if (reference.kind === 'undo') {
-          setMessages((prev) => [...prev, { id: replyId, role: 'assistant', content: 'Reversing that change now.' }]);
-          await runUndo(replyId, pending?.actionRunIds?.[0] || lastActionRunRef.current);
-          return;
-        }
 
         if (reference.kind === 'explain' || reference.kind === 'clarify') {
           setMessages((prev) => [...prev, { id: replyId, role: 'assistant', content: reference.message }]);
@@ -1949,14 +1943,18 @@ export default function ExpertTobacconistChat({
       }
 
       if (routed.kind === 'undo') {
-        const lastApplied = [...messages].reverse().find((m) => m.actionRunId);
+        const lastApplied = [...messages].reverse().find((m) => m.actionRunIds?.length);
         const undoMessageId = `assistant-${Date.now()}`;
         setMessages((prev) => [...prev, {
           id: undoMessageId,
           role: 'assistant',
-          content: 'Reversing that change now.',
+          content: lastApplied || lastActionRunRef.current
+            ? 'Reversing that change now.'
+            : 'There is no change from this conversation to reverse.',
         }]);
-        await runUndo(undoMessageId, lastApplied?.actionRunId || lastActionRunRef.current);
+        if (lastApplied || lastActionRunRef.current) {
+          await runUndo(lastApplied?.id || undoMessageId, lastApplied?.actionRunIds?.[0] || lastActionRunRef.current);
+        }
         return;
       }
 

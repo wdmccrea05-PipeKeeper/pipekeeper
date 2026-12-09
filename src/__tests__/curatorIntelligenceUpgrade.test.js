@@ -533,3 +533,24 @@ it('turns the reported storage review into a proposal using a recorded module lo
   expect(routeCuratorRequest({ text: 'What is the storage location for Dalmore 18?', collections: updatedCollections, storageLocations }))
     .toMatchObject({ kind: 'message', content: expect.stringContaining('Whiskey Cabinet') });
 });
+
+it('treats undo inside a tag as literal and reads the saved tags from the requested record', () => {
+  const name = 'Curator QA Test Bottle 1209';
+  const collections = { Wine: [{ id: 'qa-wine', name, tags: ['readiness-check'] }] };
+  const edit = 'Tag Curator QA Test Bottle 1209 as undo-readback-probe';
+  expect(detectUndoRequest(edit)).toBe(false);
+  expect(detectUndoRequest('Do not undo the last change')).toBe(false);
+  expect(detectUndoRequest('Could you please undo the last change?')).toBe(true);
+  expect(routeCuratorRequest({ text: edit, collections })).toMatchObject({
+    kind: 'proposal',
+    proposal: { patch: { tags: ['readiness-check', 'undo-readback-probe'] } },
+  });
+  const text = 'What tags are currently saved on Curator QA Test Bottle 1209? Read the current record, please.';
+  expect(routeCuratorRequest({ text, collections })).toMatchObject({
+    kind: 'message',
+    content: 'Curator QA Test Bottle 1209 has these saved tags: readiness-check.',
+    recordLinks: [{ to: '/WineDetail?id=qa-wine', label: 'Open ' + name }],
+  });
+  expect(routeCuratorRequest({ text, collections: { Wine: [{ id: 'qa-wine', name }] } }).content)
+    .toContain('has no saved tags');
+});

@@ -26,7 +26,7 @@ import { appGuidance } from './curatorAppGuidance.js';
 
 const TAG_READ = /^(?:please\s+)?(?:what tags(?: are(?: currently)? saved)?|which tags(?: are(?: currently)? saved)?|(?:show|list)(?: me)?(?: the)?(?: current| saved)? tags)\s+(?:for|on|of)\s+(.+?)(?:[?!.](?:\s|$)|$)/i;
 
-export function readTagRecordName(text) {
+function readTagRecordName(text) {
   return String(text || '').trim().match(TAG_READ)?.[1]?.trim();
 }
 
