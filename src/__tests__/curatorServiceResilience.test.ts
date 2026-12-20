@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { curatorServiceFailure, invokeCuratorModel } from '../../base44/shared/curatorModel.ts';
+import { createCuratorRequestGate, curatorServiceFailure, invokeCuratorModel } from '../../base44/shared/curatorModel.ts';
 import { describeCuratorFailure, invokeCuratorWithTimeout, extractCuratorReply } from '../lib/curator/curatorInvocation.js';
 
 describe('Curator production integration rejection regression', () => {
@@ -53,5 +53,42 @@ describe('Curator production integration rejection regression', () => {
     const access = await invokeCuratorWithTimeout({ prompt: 'question', invoke: async () => { throw Object.assign(new Error('Forbidden'), { status: 403, data: { error: 'CURATOR_REQUIRES_PRO' } }); } });
     expect(access).toMatchObject({ ok: false, category: 'ACCESS_REQUIRED' });
     expect(describeCuratorFailure(access)).toContain('Pro access');
+  });
+});
+
+describe('Base44 per-user limit and concurrent question protection', () => {
+  it('coalesces concurrent identical prompts without sharing between users', async () => {
+    const gate = createCuratorRequestGate();
+    const model = vi.fn().mockResolvedValue('answer');
+    const results = await Promise.all([gate.run('a', 'prompt', model), gate.run('a', 'prompt', model), gate.run('b', 'prompt', model)]);
+    expect(results).toEqual([{ value: 'answer', reused: false }, { value: 'answer', reused: true }, { value: 'answer', reused: false }]);
+    expect(model).toHaveBeenCalledTimes(2);
+  });
+  it('waits until midnight UTC for an explicit daily limit and does not affect other users', async () => {
+    let now = Date.UTC(2026, 11, 19, 23, 59);
+    const gate = createCuratorRequestGate(() => now);
+    const model = vi.fn().mockRejectedValueOnce({ status: 429, data: { message: 'Daily AI limit reached for this user of the app. It resets at midnight UTC.' } }).mockResolvedValue('answer');
+    await expect(gate.run('a', 'one', model)).rejects.toMatchObject({ message: 'CURATOR_DAILY_LIMIT', status: 429, retryAt: Date.UTC(2026, 11, 20) });
+    await expect(gate.run('a', 'two', model)).rejects.toMatchObject({ message: 'CURATOR_DAILY_LIMIT' });
+    expect(model).toHaveBeenCalledTimes(1);
+    await expect(gate.run('b', 'two', model)).resolves.toMatchObject({ value: 'answer' });
+    now = Date.UTC(2026, 11, 20);
+    await expect(gate.run('a', 'two', model)).resolves.toMatchObject({ value: 'answer' });
+  });
+  it('backs off a generic 429 and honors retry-after', async () => {
+    let now = 100_000;
+    const gate = createCuratorRequestGate(() => now);
+    const model = vi.fn().mockRejectedValueOnce({ response: { status: 429, headers: { 'retry-after': '120' } } }).mockResolvedValue('answer');
+    await expect(gate.run('a', 'one', model)).rejects.toMatchObject({ message: 'CURATOR_RATE_LIMITED', retryAt: 220_000 });
+    now = 219_999;
+    await expect(gate.run('a', 'two', model)).rejects.toMatchObject({ status: 429 });
+    expect(model).toHaveBeenCalledTimes(1);
+    now = 220_000;
+    await expect(gate.run('a', 'two', model)).resolves.toMatchObject({ value: 'answer' });
+  });
+  it('tells users when the daily limit resets without suggesting a rephrasing', async () => {
+    const result = await invokeCuratorWithTimeout({ prompt: 'question', invoke: async () => ({ data: { error: 'CURATOR_DAILY_LIMIT', error_category: 'DAILY_RATE_LIMITED', retry_at: '2026-12-20T00:00:00.000Z' } }) });
+    expect(result).toMatchObject({ ok: false, category: 'DAILY_RATE_LIMITED', retryAt: '2026-12-20T00:00:00.000Z' });
+    expect(describeCuratorFailure(result)).toContain('midnight UTC');
   });
 });
