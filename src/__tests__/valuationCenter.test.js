@@ -464,10 +464,13 @@ describe('product boundaries', () => {
 describe('authorization', () => {
   it('protects valuation entries with row-level security', () => {
     const schema = JSON.parse(read('base44/entities/ValuationRecord.jsonc'));
-    expect(schema.rls.read.$or).toBeTruthy();
-    expect(schema.rls.create.created_by).toBe('{{user.email}}');
-    expect(schema.rls.update.$or).toBeTruthy();
-    expect(schema.rls.delete.$or).toBeTruthy();
+    // Ownership is bound to the platform user ID, not a mutable email address.
+    const owner = { created_by_id: '{{user.id}}' };
+    const admin = { user_condition: { role: 'admin' } };
+    expect(schema.rls.create).toEqual(owner);
+    for (const operation of ['read', 'update', 'delete']) {
+      expect(schema.rls[operation]).toEqual({ $or: [owner, admin] });
+    }
   });
 
   it('scopes every valuation read to the signed-in collector', () => {
