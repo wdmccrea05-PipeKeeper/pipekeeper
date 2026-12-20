@@ -144,6 +144,21 @@ const CRITICAL_FALLBACKS = {
     activeAccess: 'Active Access',
     exploreCollections: 'Explore Collections',
   },
+  pairingExporter: {
+    exportCSV: 'Export CSV',
+    exportPDF: 'Export PDF',
+    title: 'Pipe & Tobacco Pairing Guide',
+    generated: 'Generated',
+    shape: 'Shape:',
+    type: 'Type:',
+    bestBlendMatches: 'Best Blend Matches:',
+    csvPipeName: 'Pipe Name',
+    csvPipeShape: 'Pipe Shape',
+    csvBlendName: 'Blend Name',
+    csvBlendType: 'Blend Type',
+    csvMatchScore: 'Match Score',
+    csvReasoning: 'Reasoning',
+  },
 };
 
 const rawLocales = { en, es, fr, de, it, 'pt-BR': ptBR, nl, pl, ja, 'zh-Hans': zhHans };

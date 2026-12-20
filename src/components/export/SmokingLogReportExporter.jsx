@@ -107,7 +107,7 @@ export default function SmokingLogReportExporter({ user }) {
       <div>
         <h3 className="font-semibold text-[#E0D8C8] mb-3">{t("usageLogReport.title")}</h3>
         <div className="flex flex-col sm:flex-row gap-3 mb-4">
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <label className="text-xs text-[#E0D8C8]/70 block mb-1">{t("usageLogReport.startDate")}</label>
             <Input
               type="date"
@@ -117,7 +117,7 @@ export default function SmokingLogReportExporter({ user }) {
               className="text-sm"
             />
           </div>
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <label className="text-xs text-[#E0D8C8]/70 block mb-1">{t("usageLogReport.endDate")}</label>
             <Input
               type="date"
@@ -128,13 +128,13 @@ export default function SmokingLogReportExporter({ user }) {
             />
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2">
           <Button
             onClick={handleExportPDF}
             disabled={loading}
             variant="secondary"
             size="sm"
-            className="flex-1"
+            className="flex-1 min-w-0"
           >
             {loading ? (
               <Loader2 className="w-4 h-4 animate-spin mr-2" />
@@ -148,7 +148,7 @@ export default function SmokingLogReportExporter({ user }) {
             disabled={loading}
             variant="secondary"
             size="sm"
-            className="flex-1"
+            className="flex-1 min-w-0"
           >
             {loading ? (
               <Loader2 className="w-4 h-4 animate-spin mr-2" />

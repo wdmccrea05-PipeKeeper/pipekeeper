@@ -817,7 +817,7 @@ export default function WineDetail() {
         <AddToWantListModal
           open={wantListOpen}
           onOpenChange={(open) => { if (!open) setWantListOpen(false); }}
-          item={{ name: wine.name, maker: wine.producer, image: photo }}
+          item={{ name: wine.name, maker: wine.producer, image: recordPhotos[0] }}
           itemType="wine"
         />
       )}

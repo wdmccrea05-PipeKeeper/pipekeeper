@@ -143,24 +143,26 @@ export default function PairingExporter({ pipes, blends }) {
   };
 
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       <Button
         variant="outline"
         size="sm"
         onClick={exportToCSV}
         disabled={loading || !pairingMatrix?.pairings}
+        className="min-w-0 max-w-full"
       >
-        <FileSpreadsheet className="w-4 h-4 mr-2" />
-        {t("pairingExporter.exportCSV")}
+        <FileSpreadsheet className="w-4 h-4 mr-2 shrink-0" />
+        <span className="min-w-0 text-left">{t("pairingExporter.exportCSV")}</span>
       </Button>
       <Button
         variant="outline"
         size="sm"
         onClick={exportToPDF}
         disabled={loading || !pairingMatrix?.pairings}
+        className="min-w-0 max-w-full"
       >
-        <FileText className="w-4 h-4 mr-2" />
-        {t("pairingExporter.exportPDF")}
+        <FileText className="w-4 h-4 mr-2 shrink-0" />
+        <span className="min-w-0 text-left">{t("pairingExporter.exportPDF")}</span>
       </Button>
     </div>
   );
