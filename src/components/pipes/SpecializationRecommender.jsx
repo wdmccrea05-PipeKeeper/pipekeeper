@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Sparkles, Target, CheckCircle2, AlertCircle, Lightbulb, TrendingUp } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
+import { curatorFailureDetails, describeCuratorFailure } from "@/lib/curator/curatorInvocation";
 import { useEntitlements } from "@/components/hooks/useEntitlements";
 import UpgradePrompt from "@/components/subscription/UpgradePrompt";
 import { useTranslation } from "@/components/i18n/safeTranslation";
@@ -42,11 +43,13 @@ export default function SpecializationRecommender({ pipe, onApplyRecommendation 
         setRecommendation(data.recommendation);
         setIsOpen(true);
       } else {
-        toast.error(t("errors.recommendationFailed"));
+        const failure = curatorFailureDetails(data);
+        toast.error(['DAILY_RATE_LIMITED', 'RATE_LIMITED', 'INTEGRATION_CREDIT_EXHAUSTED'].includes(failure.category) ? describeCuratorFailure(failure) : t("errors.recommendationFailed"));
       }
     } catch (error) {
-      console.error('Error getting recommendation:', error);
-      toast.error(t("errors.recommendationFailed"));
+      const failure = curatorFailureDetails(error);
+      console.error('Error getting recommendation:', failure.category);
+      toast.error(['DAILY_RATE_LIMITED', 'RATE_LIMITED', 'INTEGRATION_CREDIT_EXHAUSTED'].includes(failure.category) ? describeCuratorFailure(failure) : t("errors.recommendationFailed"));
     } finally {
       setIsLoading(false);
     }

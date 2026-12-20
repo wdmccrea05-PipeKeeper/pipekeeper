@@ -1,5 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import { trackedInvokeLLM } from '../../shared/integrationTelemetry.ts';
+import { createCuratorRequestGate, curatorServiceFailure } from '../../shared/curatorModel.ts';
+
+const requestGate = createCuratorRequestGate();
 
 Deno.serve(async (req) => {
   try {
@@ -213,7 +216,7 @@ Return JSON:
   "blend_coverage_gaps": string[]
 }`;
 
-    const response = await trackedInvokeLLM(base44, {
+    const { value: response } = await requestGate.run(String(user.id || user.email), prompt, () => trackedInvokeLLM(base44, {
       prompt,
       response_json_schema: {
         type: "object",
@@ -249,7 +252,7 @@ Return JSON:
         },
         required: ["recommended_specializations", "reasoning", "collection_fit"]
       }
-    }, { feature: 'pipe.specialization', module: 'pipekeeper' });
+    }, { feature: 'pipe.specialization', module: 'pipekeeper' }));
 
     return Response.json({
       success: true,
@@ -258,10 +261,13 @@ Return JSON:
     });
 
   } catch (error) {
-    console.error('Specialization recommendation error:', error);
+    const failure = curatorServiceFailure(error);
+    console.error('Specialization recommendation error:', failure.category);
     return Response.json({
-      error: error.message || 'Failed to generate recommendation',
-      details: error.toString()
-    }, { status: 500 });
+      error: failure.code,
+      error_category: failure.category,
+      retryable: failure.retryable,
+      retry_at: error?.retryAt ? new Date(error.retryAt).toISOString() : null,
+    }, { status: failure.status, headers: error?.retryAt ? { 'Retry-After': String(Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000))) } : {} });
   }
 });
