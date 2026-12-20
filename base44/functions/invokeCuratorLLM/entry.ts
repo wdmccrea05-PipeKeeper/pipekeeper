@@ -1,7 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { curatorServiceFailure, invokeCuratorModel } from '../../shared/curatorModel.ts';
+import { createCuratorRequestGate, curatorServiceFailure, invokeCuratorModel } from '../../shared/curatorModel.ts';
 import { resolveCuratorAccess } from '../../shared/curatorAccess.ts';
 
+const requestGate = createCuratorRequestGate();
 const RESPONSE_CACHE = new Map<string, { text: string; cachedAt: number }>();
 const CACHE_TTL_MS = 60 * 1000;
 const MAX_CACHE_ENTRIES = 250;
@@ -127,8 +128,8 @@ Deno.serve(async (req) => {
       actionType,
       prompt: resolvedPrompt,
     });
-    const cached = RESPONSE_CACHE.get(cacheKey);
     const userTier = await resolveUserTier(base44, user);
+    const cached = RESPONSE_CACHE.get(cacheKey);
     baseUsagePayload = {
       endpoint: 'invokeCuratorLLM',
       function_name: 'invokeCuratorLLM',
@@ -163,7 +164,9 @@ Deno.serve(async (req) => {
 
     // One authorized integration call, using the platform's supported default model.
     // Never retry a rejected paid request or bypass the workspace's credit limit.
-    const text = await invokeCuratorModel((params) => base44.asServiceRole.integrations.Core.InvokeLLM(params), resolvedPrompt);
+    // Retain the authenticated user's integration identity and provider limits.
+    const { value: text, reused } = await requestGate.run(String(user.id || user.email), cacheKey,
+      () => invokeCuratorModel((params) => base44.integrations.Core.InvokeLLM(params), resolvedPrompt));
     RESPONSE_CACHE.set(cacheKey, { text, cachedAt: Date.now() });
 
     const promptTokens = approximateTokens(resolvedPrompt);
@@ -171,15 +174,15 @@ Deno.serve(async (req) => {
     await trackUsage(base44, {
       ...baseUsagePayload,
       success: true,
-      cached: false,
+      cached: reused,
       estimated_prompt_tokens: promptTokens,
       estimated_completion_tokens: completionTokens,
       estimated_credits: approximateCredits(promptTokens, completionTokens),
-      billable_credits: approximateCredits(promptTokens, completionTokens),
+      billable_credits: reused ? 0 : approximateCredits(promptTokens, completionTokens),
       latency_ms: Date.now() - startedAt,
     });
 
-    return Response.json({ result: text, cached: false, request_id: requestId || null });
+    return Response.json({ result: text, cached: reused, request_id: requestId || null });
   } catch (error) {
     const failure = curatorServiceFailure(error);
     // Only log safe classification and correlation fields, never prompts or raw provider bodies.
@@ -207,8 +210,8 @@ Deno.serve(async (req) => {
       // Telemetry cannot mask the original failure.
     }
     return Response.json(
-      { error: failure.code, error_category: failure.category, request_id: requestId, retryable: failure.retryable },
-      { status: failure.status }
+      { error: failure.code, error_category: failure.category, request_id: requestId, retryable: failure.retryable, retry_at: error?.retryAt ? new Date(error.retryAt).toISOString() : null },
+      { status: failure.status, headers: error?.retryAt ? { 'Retry-After': String(Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000))) } : {} }
     );
   }
 });

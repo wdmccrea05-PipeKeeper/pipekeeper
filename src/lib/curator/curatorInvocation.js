@@ -78,13 +78,14 @@ export function curatorFailureDetails(error) {
   const message = error?.message || (typeof code === 'string' ? code : 'Curator request failed');
   const signal = [code, message, data?.error_category, status].filter(Boolean).join(' ');
   let category = data?.error_category || null;
-  if (/CURATOR_CAPACITY_EXHAUSTED|INTEGRATION_CREDIT_EXHAUSTED|credit limit|quota|limit of integrations/i.test(signal)) category = 'INTEGRATION_CREDIT_EXHAUSTED';
+  if (/CURATOR_DAILY_LIMIT|DAILY_RATE_LIMITED|Daily AI limit|midnight UTC/i.test(signal)) category = 'DAILY_RATE_LIMITED';
+  else if (/CURATOR_CAPACITY_EXHAUSTED|INTEGRATION_CREDIT_EXHAUSTED|credit limit|quota|limit of integrations/i.test(signal)) category = 'INTEGRATION_CREDIT_EXHAUSTED';
   else if (/CURATOR_REQUIRES_PRO|NO_ENTITLEMENT/i.test(signal) || status === 403) category = 'ACCESS_REQUIRED';
   else if (/UNAUTHENTICATED|Unauthorized/i.test(signal) || status === 401) category = 'UNAUTHENTICATED';
   else if (/RATE_LIMITED|429|rate limit/i.test(signal)) category = 'RATE_LIMITED';
   else if (/CURATOR_TIMEOUT|timed out/i.test(signal) || status === 504) category = 'TIMEOUT';
   else if (/CURATOR_CONTEXT_TOO_LARGE/i.test(signal)) category = 'CONTEXT_TOO_LARGE';
-  return { error: message, category, status, requestId: data?.request_id || null, retryable: data?.retryable !== false };
+  return { error: message, category, status, requestId: data?.request_id || null, retryAt: data?.retry_at || null, retryable: data?.retryable !== false };
 }
 
 /** Plain-language message for a failed Curator call. */
@@ -94,6 +95,9 @@ export function describeCuratorFailure(result) {
   }
   if (result?.category === 'INTEGRATION_CREDIT_EXHAUSTED') {
     return 'Curator’s AI service has temporarily reached its available capacity. Your question is valid and your collection is unchanged. Please try again once service is restored.';
+  }
+  if (result?.category === 'DAILY_RATE_LIMITED') {
+    return 'You have reached the AI service’s daily limit. Curator’s AI access resets at midnight UTC. Your question is valid and your collection is unchanged; please try again after the reset.';
   }
   if (result?.category === 'RATE_LIMITED') {
     return 'Curator’s AI service is temporarily busy or has reached a service limit. Your question is valid and your collection is unchanged. Please try again later.';

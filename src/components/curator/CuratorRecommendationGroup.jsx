@@ -173,49 +173,11 @@ function InlineReviewPanel({ rec, onApply, onCancel }) {
 
 // ─── Action rows by type / category ──────────────────────────────────────────
 
-function RecordOptimizationActions({ rec, onAction }) {
-  const [applying, setApplying] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  // Map of itemId -> { age: number } for looked-up results
-  const [searchResults, setSearchResults] = useState({});
-  const [committingAll, setCommittingAll] = useState(false);
-  const [allDone, setAllDone] = useState(false);
-
-  const actionableItems = (rec.items || []).filter(
-    (item) => item?.proposedChange?.payload && Object.keys(item.proposedChange.payload).length > 0
-  );
-
-  const hasAutoFix = rec.actionType === ACTION_TYPE.AUTO_FIX && actionableItems.length > 0;
-  const hasReviewableDiffs = rec.actionType === ACTION_TYPE.REVIEW_REQUIRED && actionableItems.length > 0;
-  const hasNoDiffs = actionableItems.length === 0;
-
-  const handleApplyFix = async () => {
-    setApplying(true);
-    try { await onAction('apply_fix', rec); }
-    finally { setApplying(false); }
-  };
-
-  const handleCommitAll = async () => {
-    const entries = Object.entries(searchResults);
-    if (!entries.length) return;
-    setCommittingAll(true);
-    try {
-      await Promise.all(entries.map(([id, result]) =>
-        base44.entities.Bottle.update(id, { age: result.age })
-      ));
-      setAllDone(true);
-    } catch (err) {
-      console.error('[Curator] commit all failed', err);
-    } finally {
-      setCommittingAll(false);
-    }
-  };
-
-  // Per-item row: name + action based on confidence (Apply Fix / Review Fix / Open Record / Auto-lookup age)
-  const ItemRow = ({ item }) => {
+function RecordOptimizationItemRow({ item, rec, onAction, searchResults, setSearchResults, allDone }) {
     const [itemApplying, setItemApplying] = useState(false);
     const [done, setDone] = useState(false);
     const [searching, setSearching] = useState(false);
+    const lookingUp = React.useRef(false);
     const [searchError, setSearchError] = useState(false);
     const confidence = item?.proposedChange?.confidence || 0;
     const hasPayload = hasNonEmptyPayload(item);
@@ -228,12 +190,14 @@ function RecordOptimizationActions({ rec, onAction }) {
       (hasPayload && item.proposedChange?.payload?.age === 0);
     const searchResult = searchResults[itemId] || null;
 
-    React.useEffect(() => {
-      if (!missingAge) return;
-      let cancelled = false;
+    // Never consume AI credits just because a recommendation row mounts or rerenders.
+    const handleLookup = async () => {
+      if (!missingAge || lookingUp.current || searchResult) return;
+      lookingUp.current = true;
       setSearching(true);
+      setSearchError(false);
       const name = item.itemName || item.recordName || '';
-      trackedInvokeLLM({
+      await trackedInvokeLLM({
         prompt: `Search online for the official age statement for the whiskey "${name}". Check the manufacturer's website, major retailers (Total Wine, Master of Malt, Whisky Exchange), and whisky databases (Whiskybase, LCBO).
 
 Return a JSON object with:
@@ -254,19 +218,18 @@ Important: Many whiskies DO have age statements — e.g. Talisker Skye is NAS bu
           },
         },
       }, { feature: 'curator.recommendation', module: 'shared' }).then((res) => {
-        if (cancelled) return;
-        if (res?.age != null) {
+        if (Number.isInteger(res?.age) && res.age >= 0 && (res.age > 0 || res.is_nas === true)) {
           setSearchResults(prev => ({ ...prev, [itemId]: { age: res.age, is_nas: res.is_nas, confidence: res.confidence, source: res.source } }));
         } else {
           setSearchError(true);
         }
       }).catch(() => {
-        if (!cancelled) setSearchError(true);
+        setSearchError(true);
       }).finally(() => {
-        if (!cancelled) setSearching(false);
+        lookingUp.current = false;
+        setSearching(false);
       });
-      return () => { cancelled = true; };
-    }, [missingAge, itemId, item.itemName, item.recordName]);
+    };
 
     const proposedSummary = hasPayload
       ? item.issueType === 'reclassification'
@@ -355,6 +318,15 @@ Important: Many whiskies DO have age statements — e.g. Talisker Skye is NAS bu
                 {itemApplying ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
                 {itemApplying ? 'Saving…' : (searchResult.is_nas || searchResult.age === 0) ? 'Confirm: NAS' : `Confirm: ${searchResult.age} yr`}
               </button>
+            ) : missingAge ? (
+              <button
+                type="button"
+                onClick={handleLookup}
+                className="px-3 h-8 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                style={{ border: '1px solid rgba(255,255,255,0.12)', color: '#F5F5F7' }}
+              >
+                {searchError ? 'Retry lookup' : 'Look up age'}
+              </button>
             ) : hasPayload && confidence >= 0.85 ? (
               <button
                 type="button"
@@ -376,7 +348,7 @@ Important: Many whiskies DO have age statements — e.g. Talisker Skye is NAS bu
                 <Eye className="w-3 h-3" />
                 Review Fix
               </button>
-            ) : path && !searching && !searchError ? (
+            ) : path && !searching ? (
               <a
                 href={path}
                 className="px-3 h-8 rounded-lg text-xs font-semibold inline-flex items-center"
@@ -389,7 +361,46 @@ Important: Many whiskies DO have age statements — e.g. Talisker Skye is NAS bu
         </div>
       </div>
     );
+  }
+
+function RecordOptimizationActions({ rec, onAction }) {
+  const [applying, setApplying] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  // Map of itemId -> { age: number } for looked-up results
+  const [searchResults, setSearchResults] = useState({});
+  const [committingAll, setCommittingAll] = useState(false);
+  const [allDone, setAllDone] = useState(false);
+
+  const actionableItems = (rec.items || []).filter(
+    (item) => item?.proposedChange?.payload && Object.keys(item.proposedChange.payload).length > 0
+  );
+
+  const hasAutoFix = rec.actionType === ACTION_TYPE.AUTO_FIX && actionableItems.length > 0;
+  const hasReviewableDiffs = rec.actionType === ACTION_TYPE.REVIEW_REQUIRED && actionableItems.length > 0;
+  const hasNoDiffs = actionableItems.length === 0;
+
+  const handleApplyFix = async () => {
+    setApplying(true);
+    try { await onAction('apply_fix', rec); }
+    finally { setApplying(false); }
   };
+
+  const handleCommitAll = async () => {
+    const entries = Object.entries(searchResults);
+    if (!entries.length) return;
+    setCommittingAll(true);
+    try {
+      await Promise.all(entries.map(([id, result]) =>
+        base44.entities.Bottle.update(id, { age: result.age })
+      ));
+      setAllDone(true);
+    } catch (err) {
+      console.error('[Curator] commit all failed', err);
+    } finally {
+      setCommittingAll(false);
+    }
+  };
+
 
   const readyCount = Object.keys(searchResults).length;
 
@@ -403,7 +414,7 @@ Important: Many whiskies DO have age statements — e.g. Talisker Skye is NAS bu
             style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}
           >
             {items.slice(0, 8).map((item) => (
-              <ItemRow key={item.recordId || item.id} item={item} />
+              <RecordOptimizationItemRow key={item.recordId || item.id} item={item} rec={rec} onAction={onAction} searchResults={searchResults} setSearchResults={setSearchResults} allDone={allDone} />
             ))}
             {items.length > 8 && (
               <div className="text-xs px-3 py-1" style={{ color: '#71717A' }}>
