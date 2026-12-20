@@ -14,9 +14,7 @@ import path from 'node:path';
  *   1. Every premium function (reports, Curator actions, enrichment, image
  *      lookups, admin reporting) authenticates the caller server-side.
  *   2. Any function that imports the entitlement guard passes a request-scoped
- *      first argument. The two call sites listed below do not, which is a known
- *      defect recorded for approval — enforcing them today would take reports
- *      away from collectors who can open them now.
+ *      first argument and checks the resulting decision before protected work.
  */
 
 // globalThis keeps this static guard free of a bare Node global in the linter.
@@ -47,12 +45,7 @@ const PREMIUM_FUNCTIONS = [
   'ingestProductImage',
 ];
 
-/**
- * Call sites that import the guard but pass the SDK client instead of the
- * request, so the guard cannot resolve a caller. Fixing them enforces a Pro
- * requirement on reports, which is an entitlement change pending approval.
- */
-const KNOWN_MISUSED_GUARD_CALLS = ['generateAgingReportExcel', 'generateAgingReportPDF'];
+const REQUIRED_GUARD_CALLS = ['generateAgingReportExcel', 'generateAgingReportPDF'];
 
 function readEntry(name) {
   const file = path.join(FUNCTIONS_DIR, name, 'entry.ts');
@@ -99,13 +92,13 @@ describe('server-side authorization for premium backend functions', () => {
     expect(failures).toEqual([]);
   });
 
-  it('documents the guard call sites that cannot resolve a caller', () => {
+  it('rejects all guard call sites unable to resolve a caller', () => {
     const misused = listFunctions().filter((name) => {
       const source = readEntry(name) || '';
       if (!source.includes('requireEntitlement')) return false;
       return /requireEntitlement\(\s*(base44|client)\b/.test(source);
     });
-    expect(misused.sort()).toEqual([...KNOWN_MISUSED_GUARD_CALLS].sort());
+    expect(misused).toEqual([]);
   });
 
   it('uses the guard with a request in every other call site', () => {
@@ -113,9 +106,9 @@ describe('server-side authorization for premium backend functions', () => {
       const source = readEntry(name) || '';
       return /requireEntitlement\(\s*(req|request)\b/.test(source);
     });
-    // Nothing enforces the guard correctly yet; when a function is fixed this
-    // assertion is expected to change together with the approval.
-    expect(Array.isArray(correct)).toBe(true);
-    expect(correct.every((name) => !KNOWN_MISUSED_GUARD_CALLS.includes(name))).toBe(true);
+    for (const name of REQUIRED_GUARD_CALLS) {
+      expect(correct).toContain(name);
+      expect(readEntry(name)).toMatch(/if \(!gate\.ok\) return Response\.json/);
+    }
   });
 });

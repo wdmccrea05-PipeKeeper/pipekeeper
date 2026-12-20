@@ -456,8 +456,8 @@ async function handleCheckoutCompleted(base44: any, stripe: Stripe, session: Str
   await upsertSubscriptionFromStripe(base44, stripeSub, metadata, customerEmail || null);
 
   // ── Referral qualification: fire when a new paid subscription is created ──
-  if (customerEmail && stripeSub.status === 'active') {
-    const amountCents = stripeSub.items?.data?.[0]?.price?.unit_amount || 0;
+  if (customerEmail && stripeSub.status === 'active' && session.payment_status === 'paid' && (session.amount_total || 0) > 0) {
+    const amountCents = session.amount_total || 0;
     const interval = stripeSub.items?.data?.[0]?.price?.recurring?.interval || 'month';
     await triggerReferralQualification(base44, customerEmail, subscriptionId, amountCents, interval);
   }
@@ -479,13 +479,7 @@ async function handleSubscriptionChanged(base44: any, stripeSub: Stripe.Subscrip
     metadata: stripeSub.metadata || {},
   });
 
-  // ── Referral qualification: fire when subscription transitions to active ──
-  // customer.subscription.created covers first activation
-  if (eventType === 'customer.subscription.created' && stripeSub.status === 'active' && userEmail) {
-    const amountCents = stripeSub.items?.data?.[0]?.price?.unit_amount || 0;
-    const interval = stripeSub.items?.data?.[0]?.price?.recurring?.interval || 'month';
-    await triggerReferralQualification(base44, userEmail, stripeSub.id, amountCents, interval);
-  }
+  // A subscription creation is not proof of payment. Qualification is handled by paid Checkout/Invoicing events.
 }
 
 Deno.serve(async (req) => {
@@ -532,6 +526,16 @@ Deno.serve(async (req) => {
         const invUser = await findUserByMetadataOrEmail(base44, inv.metadata || {}, inv.customer_email || null);
         const ledger = ledgerEventFromInvoice(inv, invUser ? { user_id: invUser.id, user_email: normEmail(invUser.email) } : null, event.type);
         await writeLedgerEvent(base44, ledger);
+        if (event.type !== 'invoice.payment_failed' && inv.status === 'paid' && inv.billing_reason === 'subscription_create' && inv.amount_paid > 0) {
+          const paidSubId = typeof inv.subscription === 'string' ? inv.subscription : inv.subscription?.id;
+          const paidEmail = normEmail(invUser?.email || inv.customer_email || '');
+          if (paidSubId && paidEmail) {
+            const paidSub = await stripe.subscriptions.retrieve(paidSubId);
+            if (paidSub.status === 'active') {
+              await triggerReferralQualification(base44, paidEmail, paidSubId, inv.amount_paid, paidSub.items?.data?.[0]?.price?.recurring?.interval || 'month');
+            }
+          }
+        }
         await logEvent(base44, event.type, {
           stripe_event_id: event.id,
           user_email: normEmail(invUser?.email || inv.customer_email || ''),

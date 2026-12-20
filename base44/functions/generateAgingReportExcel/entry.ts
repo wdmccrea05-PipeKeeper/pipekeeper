@@ -1,3 +1,4 @@
+import { encodeReportBytes } from '../../shared/encodeReportBytes.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import * as XLSX from 'npm:xlsx@0.18.5';
 import { differenceInMonths } from 'npm:date-fns@3.6.0';
@@ -87,6 +88,7 @@ Deno.serve(async (req) => {
     ];
 
     const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+    if (payload.response_format === 'base64') return Response.json({ base64: encodeReportBytes(excelBuffer), mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     return new Response(new Uint8Array(excelBuffer), {
       status: 200,
       headers: {

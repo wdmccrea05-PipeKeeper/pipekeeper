@@ -1,3 +1,4 @@
+import { encodeReportBytes } from '../../shared/encodeReportBytes.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import { jsPDF } from 'npm:jspdf@2.5.1';
 import { differenceInMonths } from 'npm:date-fns@3.6.0';
@@ -105,6 +106,7 @@ Deno.serve(async (req) => {
     });
 
     const pdfBytes = doc.output('arraybuffer');
+    if (payload.response_format === 'base64') return Response.json({ base64: encodeReportBytes(pdfBytes), mime_type: 'application/pdf' });
     return new Response(pdfBytes, {
       status: 200,
       headers: {

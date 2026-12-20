@@ -336,8 +336,8 @@ Deno.serve(async (req) => {
     const appEnvironment =
       String(Deno.env.get('APP_ENV') || Deno.env.get('ENVIRONMENT') || 'production').trim().toLowerCase();
     const planKey = type === 'single'
-      ? \`\${modules[0]}_pro_\${billingPeriod}\`
-      : \`\${({ bundle_2: 'founders_bundle', bundle_3: 'three_module_bundle', bundle_4: 'four_module_bundle' })[type]}_\${billingPeriod}\`;
+      ? modules[0] + '_pro_' + billingPeriod
+      : ({ bundle_2: 'founders_bundle', bundle_3: 'three_module_bundle', bundle_4: 'four_module_bundle' })[type] + '_' + billingPeriod;
     const verifiedPlan = VERIFIED_LIVE_CATALOG[planKey];
     const priceId = resolvePriceId(type, billingPeriod, modules) || verifiedPlan?.price;
     if (!priceId || !verifiedPlan) {

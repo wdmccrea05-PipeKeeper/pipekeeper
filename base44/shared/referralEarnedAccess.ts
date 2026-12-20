@@ -1,4 +1,4 @@
-"Server-only creation of earned access from a qualified reward.";
+// Server-only creation of earned access from a qualified reward.
 export async function createReferralEarnedAccess(base44, rewardId) {
     // ─── CREATE: called from fulfillReferralReward for free users ────────────
     if (!rewardId) return Response.json({ error: 'rewardId required' }, { status: 400 });
@@ -16,6 +16,12 @@ export async function createReferralEarnedAccess(base44, rewardId) {
     });
     if (existing?.length > 0) {
       const rec = existing[0];
+      if (rec.status === 'pending_module_selection') {
+        await base44.asServiceRole.entities.ReferralReward.update(rewardId, {
+          status: 'ready_to_apply', failure_reason: null,
+          provider_reward_reference: 'referral_earned_access:' + rec.id,
+        });
+      }
       return Response.json({ ok: true, alreadyGranted: true, accessId: rec.id, status: rec.status });
     }
 

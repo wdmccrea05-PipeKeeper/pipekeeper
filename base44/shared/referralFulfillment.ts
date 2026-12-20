@@ -385,7 +385,7 @@ async function fulfillStripe(base44, reward, now) {
       try {
         const existing = await stripe.coupons.retrieve(configuredCouponId);
         // Only use pre-configured coupon if its amount_off matches our cap
-        if (existing.amount_off && existing.amount_off <= maxRewardCents) {
+        if (existing.amount_off && existing.amount_off <= cappedAmountCents) {
           couponId = configuredCouponId;
           usedConfiguredCoupon = true;
         } else {
@@ -415,7 +415,7 @@ async function fulfillStripe(base44, reward, now) {
       // Override amount_off with capped value if subscriber's plan is cheaper
       params.amount_off = cappedAmountCents;
       params.name = `${params.name} [capped:${cappedAmountCents}c]`;
-      const coupon = await stripe.coupons.create(params);
+      const coupon = await stripe.coupons.create(params, { idempotencyKey: "referral-coupon-" + reward.id });
       couponId = coupon.id;
       // Persist immediately so subsequent retries can reuse this coupon
       await base44.asServiceRole.entities.ReferralReward.update(reward.id, {
@@ -426,7 +426,7 @@ async function fulfillStripe(base44, reward, now) {
     // Apply coupon to subscription
     await stripe.subscriptions.update(stripeSubId, {
       coupon: couponId,
-    });
+    }, { idempotencyKey: "referral-apply-" + reward.id });
 
     await base44.asServiceRole.entities.ReferralReward.update(reward.id, {
       status: 'applied',

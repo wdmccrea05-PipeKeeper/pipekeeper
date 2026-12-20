@@ -1,3 +1,4 @@
+import { fetchAllEntitiesServer } from '../../shared/fetchAllEntitiesServer.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.20';
 
 const SUPPORTED_LANGUAGES = new Set([
@@ -612,17 +613,17 @@ Deno.serve(async (req) => {
 
     // Fetch only AI-eligible module data in parallel
     const [pipes, blends, bottles, logs, tastingLogs, inventoryUnits, cigars, cigarSessionsList, humidors, wines, wineTastings] = await Promise.all([
-      includePipes ? base44.entities.Pipe.filter({ created_by: user.email }, '-created_date', 500) : Promise.resolve([]),
-      includePipes ? base44.entities.TobaccoBlend.filter({ created_by: user.email }, '-created_date', 500) : Promise.resolve([]),
-      includeWhiskey ? base44.entities.Bottle.filter({ created_by: user.email }, '-created_date', 500) : Promise.resolve([]),
-      includePipes ? base44.entities.SmokingLog.filter({ created_by: user.email }, '-date', 500) : Promise.resolve([]),
-      includeWhiskey ? base44.entities.TastingLog.filter({ created_by: user.email }, '-tasting_date', 500) : Promise.resolve([]),
-      includeWhiskey ? base44.entities.WhiskeyInventoryUnit.filter({ created_by: user.email }) : Promise.resolve([]),
-      includeCigar ? base44.entities.Cigar.filter({ created_by: user.email }, '-created_date', 500) : Promise.resolve([]),
-      includeCigar ? base44.entities.CigarSession.filter({ created_by: user.email }, '-date', 500) : Promise.resolve([]),
-      includeCigar ? base44.entities.HumidorLocation.filter({ created_by: user.email }, '-updated_date', 200) : Promise.resolve([]),
-      includeWine ? base44.entities.Wine.filter({ created_by: user.email }, '-created_date', 500) : Promise.resolve([]),
-      includeWine ? base44.entities.WineTasting.filter({ created_by: user.email }, '-date', 500) : Promise.resolve([]),
+      includePipes ? fetchAllEntitiesServer(base44.entities.Pipe, { created_by: user.email }, '-created_date', 500, 200, 'collectionStory:Pipe') : Promise.resolve([]),
+      includePipes ? fetchAllEntitiesServer(base44.entities.TobaccoBlend, { created_by: user.email }, '-created_date', 500, 200, 'collectionStory:TobaccoBlend') : Promise.resolve([]),
+      includeWhiskey ? fetchAllEntitiesServer(base44.entities.Bottle, { created_by: user.email }, '-created_date', 500, 200, 'collectionStory:Bottle') : Promise.resolve([]),
+      includePipes ? fetchAllEntitiesServer(base44.entities.SmokingLog, { created_by: user.email }, '-date', 500, 200, 'collectionStory:SmokingLog') : Promise.resolve([]),
+      includeWhiskey ? fetchAllEntitiesServer(base44.entities.TastingLog, { created_by: user.email }, '-tasting_date', 500, 200, 'collectionStory:TastingLog') : Promise.resolve([]),
+      includeWhiskey ? fetchAllEntitiesServer(base44.entities.WhiskeyInventoryUnit, { created_by: user.email }, '-updated_date', 500, 200, 'collectionStory:WhiskeyInventoryUnit') : Promise.resolve([]),
+      includeCigar ? fetchAllEntitiesServer(base44.entities.Cigar, { created_by: user.email }, '-created_date', 500, 200, 'collectionStory:Cigar') : Promise.resolve([]),
+      includeCigar ? fetchAllEntitiesServer(base44.entities.CigarSession, { created_by: user.email }, '-date', 500, 200, 'collectionStory:CigarSession') : Promise.resolve([]),
+      includeCigar ? fetchAllEntitiesServer(base44.entities.HumidorLocation, { created_by: user.email }, '-updated_date', 500, 200, 'collectionStory:HumidorLocation') : Promise.resolve([]),
+      includeWine ? fetchAllEntitiesServer(base44.entities.Wine, { created_by: user.email }, '-created_date', 500, 200, 'collectionStory:Wine') : Promise.resolve([]),
+      includeWine ? fetchAllEntitiesServer(base44.entities.WineTasting, { created_by: user.email }, '-date', 500, 200, 'collectionStory:WineTasting') : Promise.resolve([]),
     ]);
 
     const pipesList = Array.isArray(pipes) ? pipes : [];
