@@ -438,6 +438,54 @@
       "type": "string",
       "format": "date-time",
       "description": "When this record was merged"
+    },
+    "ownership_status": {
+      "type": "string",
+      "description": "Ownership status"
+    },
+    "storage_status": {
+      "type": "string",
+      "description": "Storage status"
+    },
+    "image_source_type": {
+      "type": "string",
+      "description": "Image source type"
+    },
+    "image_verified_by_user": {
+      "type": "boolean",
+      "description": "Image verified by user"
+    },
+    "limited_run": {
+      "type": "boolean",
+      "description": "Limited run"
+    },
+    "production_type": {
+      "type": "string",
+      "description": "Production type"
+    },
+    "rarity_score_override": {
+      "type": "number",
+      "description": "Rarity score override"
+    },
+    "maker_status": {
+      "type": "string",
+      "description": "Maker status"
+    },
+    "artisan_tier": {
+      "type": "string",
+      "description": "Artisan tier"
+    },
+    "replacement_difficulty_override": {
+      "type": "string",
+      "description": "Replacement difficulty override"
+    },
+    "one_of_a_kind": {
+      "type": "boolean",
+      "description": "One of a kind"
+    },
+    "acquisition_price": {
+      "type": "number",
+      "description": "Acquisition price"
     }
   },
   "required": [

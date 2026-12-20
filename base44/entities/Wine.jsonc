@@ -9,7 +9,7 @@
     },
     "producer": {
       "type": "string",
-      "description": "Winery, ch\u00e2teau, or producer name"
+      "description": "Winery, château, or producer name"
     },
     "region": {
       "type": "string",
@@ -39,7 +39,7 @@
       "enum": [
         "red",
         "white",
-        "ros\u00e9",
+        "rosé",
         "sparkling",
         "dessert",
         "fortified",
@@ -120,7 +120,7 @@
     "is_archived": {
       "type": "boolean",
       "default": false,
-      "description": "Whether this wine has been archived (removed from normal collection browsing but history retained). Non-destructive \u2014 reversible via unarchive."
+      "description": "Whether this wine has been archived (removed from normal collection browsing but history retained). Non-destructive — reversible via unarchive."
     },
     "archived_at": {
       "type": "string",
@@ -238,6 +238,38 @@
     "created_by": {
       "type": "string",
       "description": "Email of the user who created this record"
+    },
+    "image_source_type": {
+      "type": "string",
+      "description": "Image source type"
+    },
+    "image_verified_by_user": {
+      "type": "boolean",
+      "description": "Image verified by user"
+    },
+    "rating": {
+      "type": "number",
+      "description": "Rating"
+    },
+    "drinking_window_start": {
+      "type": "string",
+      "description": "Drinking window start"
+    },
+    "cellar_location": {
+      "type": "string",
+      "description": "Cellar location"
+    },
+    "country": {
+      "type": "string",
+      "description": "Country"
+    },
+    "drinking_window_end": {
+      "type": "string",
+      "description": "Drinking window end"
+    },
+    "manual_valuation_enabled": {
+      "type": "boolean",
+      "description": "Manual valuation enabled"
     }
   },
   "required": [

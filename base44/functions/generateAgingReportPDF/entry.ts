@@ -13,7 +13,8 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    await requireEntitlement(base44, user, 'EXPORT_REPORTS');
+    const gate = await requireEntitlement(req, 'EXPORT_REPORTS');
+    if (!gate.ok) return Response.json({ error: gate.error || 'Export access required' }, { status: gate.status || 403 });
 
     const getAgingStatus = (months: number, potential: string): string => {
       if (potential === 'Excellent') return months >= 24 ? 'Ready' : 'Aging';
@@ -23,7 +24,10 @@ Deno.serve(async (req) => {
     };
 
     const payload = await req.json();
-    const { startDate, endDate } = payload;
+    const { startDate, endDate } = payload || {};
+    if (!startDate || !endDate || !Number.isFinite(Date.parse(startDate)) || !Number.isFinite(Date.parse(endDate)) || Date.parse(startDate) > Date.parse(endDate)) {
+      return Response.json({ error: 'Valid start and end dates are required' }, { status: 400 });
+    }
 
     const blends = await fetchAllEntitiesServer(base44.entities.TobaccoBlend, { created_by: user.email }, '-created_date', 5000, 200, 'agingReportPDF:blends');
     const cellarLogs = await fetchAllEntitiesServer(base44.entities.CellarLog, { created_by: user.email }, '-date', 5000, 200, 'agingReportPDF:cellarLogs');

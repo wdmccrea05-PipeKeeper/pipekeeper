@@ -384,6 +384,47 @@
       "type": "string",
       "format": "date-time",
       "description": "ISO timestamp when this record was last updated"
+    },
+    "market_comparable_count": {
+      "type": "number",
+      "description": "Market comparable count"
+    },
+    "market_estimated_total_value": {
+      "type": "number",
+      "description": "Market estimated total value"
+    },
+    "market_valuation_source": {
+      "type": "string",
+      "description": "Market valuation source"
+    },
+    "market_valuation_updated_at": {
+      "type": "string",
+      "description": "Market valuation updated at",
+      "format": "date-time"
+    },
+    "valuation_confidence": {
+      "type": "string",
+      "description": "Valuation confidence"
+    },
+    "market_replacement_cost_estimate": {
+      "type": "number",
+      "description": "Market replacement cost estimate"
+    },
+    "market_estimated_unit_value": {
+      "type": "number",
+      "description": "Market estimated unit value"
+    },
+    "market_valuation_confidence": {
+      "type": "string",
+      "description": "Market valuation confidence"
+    },
+    "valuation_notes": {
+      "type": "string",
+      "description": "Valuation notes"
+    },
+    "valuation_source": {
+      "type": "string",
+      "description": "Valuation source"
     }
   },
   "required": [

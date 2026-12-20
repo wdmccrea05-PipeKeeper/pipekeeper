@@ -562,7 +562,11 @@ function buildNarrative({
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch(error => {
+      const status = error?.status ?? error?.response?.status;
+      if (status === 401 || status === 403 || /authentication required|unauthorized/i.test(String(error?.message || ''))) return null;
+      throw error;
+    });
 
     if (!user?.email) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });

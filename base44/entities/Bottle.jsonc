@@ -165,7 +165,7 @@
         "Low",
         "Empty"
       ],
-      "description": "Legacy fill level \u2014 use inventory units instead"
+      "description": "Legacy fill level — use inventory units instead"
     },
     "opened_date": {
       "type": "string",
@@ -175,7 +175,7 @@
     "bottle_count": {
       "type": "number",
       "default": 0,
-      "description": "Legacy bottle count \u2014 use inventory units instead. Zero is a legitimate state (empty/finished). Do NOT default to 1."
+      "description": "Legacy bottle count — use inventory units instead. Zero is a legitimate state (empty/finished). Do NOT default to 1."
     },
     "favorite": {
       "type": "boolean",
@@ -190,7 +190,7 @@
     "is_archived": {
       "type": "boolean",
       "default": false,
-      "description": "Whether this whiskey has been archived (removed from normal collection browsing but history retained). Non-destructive \u2014 reversible via unarchive."
+      "description": "Whether this whiskey has been archived (removed from normal collection browsing but history retained). Non-destructive — reversible via unarchive."
     },
     "archived_at": {
       "type": "string",
@@ -312,6 +312,62 @@
       "type": "string",
       "format": "date-time",
       "description": "When this record was merged"
+    },
+    "image_source_type": {
+      "type": "string",
+      "description": "Image source type"
+    },
+    "image_verified_by_user": {
+      "type": "boolean",
+      "description": "Image verified by user"
+    },
+    "estimated_value": {
+      "type": "number",
+      "description": "Estimated value"
+    },
+    "production_status": {
+      "type": "string",
+      "description": "Production status"
+    },
+    "value_source_notes": {
+      "type": "string",
+      "description": "Value source notes"
+    },
+    "availability_note": {
+      "type": "string",
+      "description": "Availability note"
+    },
+    "manual_value_override": {
+      "type": "number",
+      "description": "Manual value override"
+    },
+    "valuation_notes": {
+      "type": "string",
+      "description": "Valuation notes"
+    },
+    "replacement_difficulty": {
+      "type": "string",
+      "description": "Replacement difficulty"
+    },
+    "edition": {
+      "type": "string",
+      "description": "Edition"
+    },
+    "initial_bottle_count": {
+      "type": "number",
+      "description": "Initial bottle count"
+    },
+    "allocated": {
+      "type": "boolean",
+      "description": "Allocated"
+    },
+    "discontinued": {
+      "type": "boolean",
+      "description": "Discontinued"
+    },
+    "barcode": {
+      "type": "string",
+      "description": "Barcode"
     }
   },
   "required": [

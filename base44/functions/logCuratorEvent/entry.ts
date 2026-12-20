@@ -36,12 +36,16 @@ Deno.serve(async (req) => {
       timestamp: new Date().toISOString(),
     });
 
+    // Metrics are admin-only. Scope the server role to the authenticated person's email/date.
+    // Event persistence is independent: a metrics error must not induce duplicate event retries.
+    try {
+    const metricEntities = base44.asServiceRole.entities;
+    const email = user.email.trim().toLowerCase();
     // Update daily metrics (upsert pattern)
     const today = new Date().toISOString().split('T')[0];
-    const existing = await base44.entities.DailyUserMetrics.filter({
-      created_by: user.email,
+    const existing = await metricEntities.DailyUserMetrics.filter({
       date: today,
-      user_email: user.email,
+      user_email: email,
     });
 
     const current = existing[0] || {
@@ -57,7 +61,7 @@ Deno.serve(async (req) => {
       collectible_toggles: 0,
     };
 
-    const updates = { ...current };
+    const updates = {};
 
     // Increment appropriate counter
     switch (event_type) {
@@ -95,28 +99,31 @@ Deno.serve(async (req) => {
     }
 
     // Get subscription tier
-    const subs = await base44.entities.Subscription.filter({
+    const subs = await metricEntities.Subscription.filter({
       user_email: user.email.toLowerCase(),
       status: 'active',
     });
     const tier = subs[0]?.tier || 'free';
 
     if (existing[0]) {
-      await base44.asServiceRole.entities.DailyUserMetrics.update(existing[0].id, {
+      await metricEntities.DailyUserMetrics.update(existing[0].id, {
         ...updates,
         subscription_tier: tier,
       });
     } else {
-      await base44.entities.DailyUserMetrics.create({
-        created_by: user.email,
+      await metricEntities.DailyUserMetrics.create({
         date: today,
-        user_email: user.email,
+        user_email: email,
         ...updates,
         subscription_tier: tier,
       });
     }
 
-    return Response.json({ success: true, event_id: event.id });
+    } catch (metricsError) {
+      console.error('logCuratorEvent metrics update failed:', metricsError);
+      return Response.json({ success: true, event_id: event.id, metrics_updated: false });
+    }
+    return Response.json({ success: true, event_id: event.id, metrics_updated: true });
   } catch (error) {
     console.error('logCuratorEvent error:', error);
     return Response.json({ error: error.message }, { status: 500 });
