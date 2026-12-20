@@ -5,6 +5,7 @@
 
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.6";
 import Stripe from "npm:stripe@17.6.0";
+import { VERIFIED_LIVE_CATALOG, isValidLiveSalePrice } from "../../shared/verifiedCheckoutCatalog.ts";
 
 function getRuntimeEnv(req: Request): "live" | "preview" {
   try {
@@ -20,9 +21,10 @@ function getRuntimeEnv(req: Request): "live" | "preview" {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch(() => null);
 
-    if (user?.role !== "admin") {
+    if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
+    if (user.role !== "admin") {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -35,6 +37,7 @@ Deno.serve(async (req) => {
         secret_present: false,
         stripe_init: false,
         api_connect: false,
+        catalog_verified: false,
       },
       details: {} as any,
     };
@@ -63,6 +66,18 @@ Deno.serve(async (req) => {
         results.checks.api_connect = true;
         results.details.stripe_mode = secretKey.startsWith("sk_live_") ? "live" : "test";
         results.details.price_count = prices.data.length;
+        // Verify every advertised plan with the same credentials and predicate as checkout.
+        const catalog = await Promise.all(Object.entries(VERIFIED_LIVE_CATALOG).map(async ([planKey, expected]) => {
+          try {
+            const price = await stripe.prices.retrieve(expected.price);
+            return { plan: planKey, valid: isValidLiveSalePrice(planKey, price) };
+          } catch {
+            return { plan: planKey, valid: false };
+          }
+        }));
+        results.details.catalog = catalog;
+        results.checks.catalog_verified = catalog.every(plan => plan.valid);
+        if (!results.checks.catalog_verified) results.health = "UNHEALTHY";
       } catch (apiErr: any) {
         results.checks.api_connect = false;
         results.details.api_error = apiErr.message;
