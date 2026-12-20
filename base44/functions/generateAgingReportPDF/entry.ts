@@ -13,8 +13,10 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const gate = await requireEntitlement(req, 'EXPORT_REPORTS');
-    if (!gate.ok) return Response.json({ error: gate.error || 'Export access required' }, { status: gate.status || 403 });
+    if (String(user.role || '').toLowerCase() !== 'admin') {
+      const gate = await requireEntitlement(req, 'EXPORT_REPORTS');
+      if (!gate.ok) return Response.json({ error: gate.error || 'Export access required' }, { status: gate.status || 403 });
+    }
 
     const getAgingStatus = (months: number, potential: string): string => {
       if (potential === 'Excellent') return months >= 24 ? 'Ready' : 'Aging';

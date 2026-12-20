@@ -1,3 +1,4 @@
+import { processReferralQualification } from '../../shared/referralQualification.ts';
 // Runtime guard: Enforce Deno environment
 if (typeof Deno?.serve !== "function") {
   throw new Error("FATAL: Invalid runtime - Base44 requires Deno.serve");
@@ -430,11 +431,11 @@ Deno.serve(async (req) => {
     }
 
     // ── Referral qualification ──────────────────────────────────────────────────
-    if (shouldMarkPaid && (!existingAppleSub || existingAppleSub.status !== 'active')) {
+    if (authoritativeActive && verificationStatus === 'verified' && (!existingAppleSub || existingAppleSub.status !== 'active')) {
       try {
         const referredUser = users?.[0] || null;
         if (referredUser?.referred_by_code) {
-          await base44.asServiceRole.functions.invoke('processReferralQualification', {
+          await processReferralQualification(base44, {
             referredUserId: userId,
             referredEmail: emailLower,
             subscriptionId: providerSubId,

@@ -1,3 +1,4 @@
+import { processReferralQualification } from '../../shared/referralQualification.ts';
 /**
  * Stripe webhook handler
  *
@@ -417,7 +418,7 @@ async function triggerReferralQualification(base44: any, userEmail: string, subs
     const user = users?.[0];
     if (!user || !user.referred_by_code) return; // Not a referred user
 
-    await base44.asServiceRole.functions.invoke('processReferralQualification', {
+    await processReferralQualification(base44, {
       referredUserId: user.id,
       referredEmail: normEmail(userEmail),
       subscriptionId,
