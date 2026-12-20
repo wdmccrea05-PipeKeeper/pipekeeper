@@ -6,10 +6,11 @@ import { fetchAllEntitiesServer } from "../../shared/fetchAllEntitiesServer.ts";
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch(() => null);
 
-    // Allow admin or automated calls (no user in scheduled context)
-    if (user && user.role !== "admin") {
+    // Native scheduled workflows authenticate as their admin creator.
+    if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
+    if (user.role !== "admin") {
       return Response.json({ error: "Forbidden: Admin access required" }, { status: 403 });
     }
 

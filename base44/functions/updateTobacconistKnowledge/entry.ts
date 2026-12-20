@@ -8,8 +8,9 @@ Deno.serve(async (req) => {
     // Check if this is called from automation (no user) or from admin
     const user = await base44.auth.me().catch(() => null);
     
-    // If there's a user, they must be admin. If no user, allow (automation context)
-    if (user && user.role !== 'admin') {
+    // Native scheduled workflows authenticate as their admin creator.
+    if (!user) return Response.json({ error: 'Authentication required' }, { status: 401 });
+    if (user.role !== 'admin') {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 

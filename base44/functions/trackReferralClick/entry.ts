@@ -10,7 +10,7 @@
  *   'share'  — referrer opened native share sheet
  *
  * IMPORTANT: 'link' = recipient_clicked (external, anonymous, no auth required)
- *            'copy' and 'share' = referrer action (internal, authenticated preferred)
+ *            'copy' and 'share' = referrer action (internal, authenticated owner required)
  *
  * Does NOT use ReferralEvent.status = 'clicked' for copy/share — those are
  * internal referrer actions, not funnel steps.
@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { referralCode, module: moduleKey, channel = 'link' } = body;
 
-    if (!referralCode) {
+    if (typeof referralCode !== 'string' || !/^[A-Za-z0-9_-]{3,64}$/.test(referralCode) || !['link','share','copy'].includes(channel)) {
       return Response.json({ error: 'referralCode required' }, { status: 400 });
     }
 
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
     });
     const program = programs?.[0];
 
-    if (!program) {
+    if (!program || program.is_active === false) {
       return Response.json({ ok: false, reason: 'invalid_code' });
     }
 
@@ -72,6 +72,10 @@ Deno.serve(async (req) => {
 
       return Response.json({ ok: true, tracked: !veryRecent, debounced: !!veryRecent, channel: 'link' });
     }
+
+    const caller = await base44.auth.me().catch(() => null);
+    if (!caller) return Response.json({ error: 'Authentication required' }, { status: 401 });
+    if (caller.id !== program.user_id) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
     // ─── Referrer-side share actions (copy / share) ──────────────────────────
     // These are internal actions by the referrer, NOT funnel steps.

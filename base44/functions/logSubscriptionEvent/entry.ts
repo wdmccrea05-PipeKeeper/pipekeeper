@@ -5,6 +5,10 @@ import { createClientFromRequest } from "npm:@base44/sdk@0.8.6";
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const caller = await base44.auth.me().catch(() => null);
+    if (!caller) return Response.json({ error: 'Authentication required' }, { status: 401 });
+    if (caller.role !== 'admin') return Response.json({ error: 'Admin access required' }, { status: 403 });
+
     
     const {
       event_source,

@@ -374,9 +374,10 @@ const DIAGNOSTIC_REPORT = {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch(() => null);
 
-    if (!user?.role === 'admin') {
+    if (!user) return Response.json({ error: 'Authentication required' }, { status: 401 });
+    if (user.role !== 'admin') {
       return Response.json(
         { error: 'Admin access required' },
         { status: 403 }

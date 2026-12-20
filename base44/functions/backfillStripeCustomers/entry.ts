@@ -80,7 +80,8 @@ Deno.serve(async (req) => {
       return Response.json({ ok: false, error: "BACKFILL_FAILED", where: "auth_me", message: String(e?.message || e) }, { status: 500 });
     }
 
-    if (user && user.role !== "admin") {
+    if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
+    if (user.role !== "admin") {
       return Response.json({ ok: false, error: "FORBIDDEN", where: "auth_check" }, { status: 403 });
     }
 

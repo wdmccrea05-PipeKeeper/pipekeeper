@@ -49,7 +49,7 @@ export default function PostCard({ post, currentUser, friends = [], onChanged })
     queryKey: ['post-likes', post.id, currentUser?.email],
     queryFn: async () => {
       const [total, mine] = await Promise.all([
-        base44.entities.CommunityPostLike.count({ post_id: post.id }),
+        base44.functions.invoke('getCommunityPostLikeCount', { postId: post.id }).then(res => res?.data?.total ?? 0),
         currentUser?.email
           ? base44.entities.CommunityPostLike.filter({ post_id: post.id, user_email: currentUser.email })
           : Promise.resolve([]),

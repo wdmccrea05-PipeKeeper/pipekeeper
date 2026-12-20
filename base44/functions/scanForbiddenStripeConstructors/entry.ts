@@ -1,5 +1,11 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 // Scan for forbidden Stripe constructors - callable function
-Deno.serve(async (_req) => {
+Deno.serve(async (req) => {
+    const base44 = createClientFromRequest(req);
+    const caller = await base44.auth.me().catch(() => null);
+    if (!caller) return Response.json({ error: 'Authentication required' }, { status: 401 });
+    if (caller.role !== 'admin') return Response.json({ error: 'Admin access required' }, { status: 403 });
+
   const forbidden: string[] = [];
   try {
     for await (const entry of Deno.readDir("./functions")) {

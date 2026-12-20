@@ -1,3 +1,4 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { getStripeClient } from "../../../shared/getStripeClient.ts";
 
 function json(status: number, body: any) {
@@ -9,13 +10,17 @@ function json(status: number, body: any) {
 
 Deno.serve(async (req: Request) => {
   try {
+    const base44 = createClientFromRequest(req);
+    const caller = await base44.auth.me().catch(() => null);
+    if (!caller) return Response.json({ error: 'Authentication required' }, { status: 401 });
+    if (caller.role !== 'admin') return Response.json({ error: 'Admin access required' }, { status: 403 });
     const { stripe, meta } = await getStripeClient(req);
     const balance = await stripe.balance.retrieve();
     return json(200, {
       ok: true,
       environment: meta.environment,
       source: meta.source,
-      maskedKey: meta.masked,
+      configured: true,
       apiReachable: true,
       timestamp: new Date().toISOString(),
     });

@@ -1,3 +1,4 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { getStripeSecretKey } from "../../../shared/getStripeClient.ts";
 
 function json(status: number, body: any) {
@@ -9,11 +10,15 @@ function json(status: number, body: any) {
 
 Deno.serve(async (req: Request) => {
   try {
+    const base44 = createClientFromRequest(req);
+    const caller = await base44.auth.me().catch(() => null);
+    if (!caller) return Response.json({ error: 'Authentication required' }, { status: 401 });
+    if (caller.role !== 'admin') return Response.json({ error: 'Admin access required' }, { status: 403 });
     const meta = await getStripeSecretKey(req);
     return json(200, {
       ok: true,
       source: meta.source,
-      masked: meta.masked,
+      configured: true,
       environment: meta.environment,
       timestamp: new Date().toISOString(),
     });

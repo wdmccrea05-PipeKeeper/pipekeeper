@@ -1,3 +1,4 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 /**
  * Publish Gate Regression Test Runner
  * Executes full interactive QA via browser automation
@@ -6,7 +7,7 @@
 
 import { chromium } from 'npm:playwright@1.40.0';
 
-const BASE_URL = 'https://preview-sandbox--8a55ff16cb73dd321783eefd093ae016.base44.app?hide_badge=true&base44_data_env=prod';
+const BASE_URL = 'https://preview-sandbox--694956e18d119cc497192525.base44.app';
 const TEST_TIMEOUT = 60000;
 const NAV_TIMEOUT = 10000;
 
@@ -163,6 +164,10 @@ async function runRegressionSuite() {
 // Export for Deno handler
 export async function handler(req) {
   try {
+    const base44 = createClientFromRequest(req);
+    const caller = await base44.auth.me().catch(() => null);
+    if (!caller) return Response.json({ error: 'Authentication required' }, { status: 401 });
+    if (caller.role !== 'admin') return Response.json({ error: 'Admin access required' }, { status: 403 });
     const results = await runRegressionSuite();
     
     const summary = {
