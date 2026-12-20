@@ -11,7 +11,7 @@ export const CURATOR_TIMEOUT_MS = 45000;
 /** Pull assistant text out of the shapes invokeCuratorLLM can return. */
 export function extractCuratorReply(response) {
   const data = response?.data ?? response;
-  if (!data) return '';
+  if (!data || data.error || data.ok === false || data.success === false) return '';
   if (typeof data === 'string') return data.trim();
   const candidate = data.result || data.text || data.content || data.reply || '';
   if (typeof candidate === 'string') return candidate.trim();
@@ -50,6 +50,10 @@ export async function invokeCuratorWithTimeout({
       }),
     ]);
 
+    const data = response?.data ?? response;
+    if (data?.error || data?.ok === false || data?.success === false) {
+      return { ok: false, timedOut: false, ...curatorFailureDetails(data), durationMs: Date.now() - startedAt };
+    }
     const text = extractCuratorReply(response);
     const durationMs = Date.now() - startedAt;
     if (!text) return { ok: false, timedOut: false, error: 'Empty response', durationMs };
@@ -58,7 +62,7 @@ export async function invokeCuratorWithTimeout({
     return {
       ok: false,
       timedOut: error?.code === 'CURATOR_TIMEOUT',
-      error: error?.message || 'Curator request failed',
+      ...curatorFailureDetails(error),
       durationMs: Date.now() - startedAt,
     };
   } finally {
@@ -66,10 +70,36 @@ export async function invokeCuratorWithTimeout({
   }
 }
 
+/** Preserve the SDK/HTTP error envelope without interpreting it as assistant text. */
+export function curatorFailureDetails(error) {
+  const data = error?.response?.data ?? error?.data ?? error;
+  const status = Number(error?.status ?? error?.response?.status ?? data?.status) || null;
+  const code = data?.error || data?.code || error?.code;
+  const message = error?.message || (typeof code === 'string' ? code : 'Curator request failed');
+  const signal = [code, message, data?.error_category, status].filter(Boolean).join(' ');
+  let category = data?.error_category || null;
+  if (/CURATOR_CAPACITY_EXHAUSTED|INTEGRATION_CREDIT_EXHAUSTED|credit limit|quota|limit of integrations/i.test(signal)) category = 'INTEGRATION_CREDIT_EXHAUSTED';
+  else if (/CURATOR_REQUIRES_PRO|NO_ENTITLEMENT/i.test(signal) || status === 403) category = 'ACCESS_REQUIRED';
+  else if (/UNAUTHENTICATED|Unauthorized/i.test(signal) || status === 401) category = 'UNAUTHENTICATED';
+  else if (/RATE_LIMITED|429|rate limit/i.test(signal)) category = 'RATE_LIMITED';
+  else if (/CURATOR_TIMEOUT|timed out/i.test(signal) || status === 504) category = 'TIMEOUT';
+  else if (/CURATOR_CONTEXT_TOO_LARGE/i.test(signal)) category = 'CONTEXT_TOO_LARGE';
+  return { error: message, category, status, requestId: data?.request_id || null, retryable: data?.retryable !== false };
+}
+
 /** Plain-language message for a failed Curator call. */
 export function describeCuratorFailure(result) {
-  if (result?.timedOut) {
+  if (result?.timedOut || result?.category === 'TIMEOUT') {
     return 'That took longer than expected, so I stopped waiting rather than leaving you hanging. Ask again and I will retry — your question was not lost.';
   }
-  return 'I could not complete that answer just now. Nothing in your collection was changed. Ask again, or narrow it to one item and I will work from that record.';
+  if (result?.category === 'INTEGRATION_CREDIT_EXHAUSTED') {
+    return 'Curator’s AI service has temporarily reached its available capacity. Your question is valid and your collection is unchanged. Please try again once service is restored.';
+  }
+  if (result?.category === 'RATE_LIMITED') {
+    return 'Curator’s AI service is temporarily busy or has reached a service limit. Your question is valid and your collection is unchanged. Please try again later.';
+  }
+  if (result?.category === 'ACCESS_REQUIRED') return 'Curator could not verify your Pro access. Please check your subscription or contact support if you already have access.';
+  if (result?.category === 'UNAUTHENTICATED') return 'Your session has expired. Please sign in again before using Curator.';
+  if (result?.category === 'CONTEXT_TOO_LARGE') return 'This request includes more collection context than Curator can process at once. Please ask about a smaller part of your collection.';
+  return 'Curator’s AI service could not complete that answer. Your collection is unchanged. Please try again later.';
 }

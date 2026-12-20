@@ -1827,7 +1827,12 @@ export default function ExpertTobacconistChat({
       prompt,
       invoke: (value) => base44.functions.invoke('invokeCuratorLLM', { prompt: value }),
     });
-    return { data: { result: result.ok ? result.text : fallback || describeCuratorFailure(result) } };
+    if (result.ok) return { data: { result: result.text } };
+    // A verified local answer can still be useful, but don't hide an access failure.
+    if (fallback && ['RATE_LIMITED', 'INTEGRATION_CREDIT_EXHAUSTED', 'TIMEOUT', null].includes(result.category ?? null)) {
+      return { data: { result: fallback }, localFallback: true };
+    }
+    return { failure: result };
   };
 
   const sendMessage = useCallback(async (override) => {
@@ -2056,10 +2061,18 @@ export default function ExpertTobacconistChat({
           : null;
         const response = await invokeCuratorWithTimeout(llmPrompt, fallback);
         if (cancelRef.current) return;
+        if (response.failure) {
+          setMessages((prev) => [...prev, {
+            id: `assistant-${Date.now()}`, role: 'assistant',
+            content: describeCuratorFailure(response.failure),
+            ...(response.failure.retryable !== false ? { retryText: text } : {}),
+          }]);
+          return;
+        }
         const llmReply = typeof response?.data === 'string'
           ? response.data
           : response?.data?.result || response?.data?.text || response?.data?.content || String(response?.data || '');
-        const cleanReply = llmReply.trim() || 'I was not able to generate a response. Please try rephrasing.';
+        const cleanReply = llmReply.trim() || 'Curator’s AI service returned an empty response. Please try again later.';
         // Extract recommendations from the LLM response and store in conversation state
         const extractedRecs = extractRecommendationsFromResponse(cleanReply, collectionContext);
         // Update entity context with named product and extracted recommendations
@@ -2109,10 +2122,18 @@ export default function ExpertTobacconistChat({
         const llmPrompt = buildLLMPrompt(text, collectionContext, messages, effectiveEntityContext);
         const response = await invokeCuratorWithTimeout(llmPrompt);
         if (cancelRef.current) return;
+        if (response.failure) {
+          setMessages((prev) => [...prev, {
+            id: `assistant-${Date.now()}`, role: 'assistant',
+            content: describeCuratorFailure(response.failure),
+            ...(response.failure.retryable !== false ? { retryText: text } : {}),
+          }]);
+          return;
+        }
         const llmReply = typeof response?.data === 'string'
           ? response.data
           : response?.data?.result || response?.data?.text || response?.data?.content || String(response?.data || '');
-        const cleanReply = llmReply.trim() || 'I was not able to generate a response. Please try rephrasing.';
+        const cleanReply = llmReply.trim() || 'Curator’s AI service returned an empty response. Please try again later.';
         // Extract recommendations from the LLM response
         const extractedRecs = extractRecommendationsFromResponse(cleanReply, collectionContext);
         if (extractedRecs.length > 0) {
@@ -2134,10 +2155,18 @@ export default function ExpertTobacconistChat({
         const llmPrompt = buildLLMPrompt(text, collectionContext, messages, ctxForLLM);
         const response = await invokeCuratorWithTimeout(llmPrompt);
         if (cancelRef.current) return;
+        if (response.failure) {
+          setMessages((prev) => [...prev, {
+            id: `assistant-${Date.now()}`, role: 'assistant',
+            content: describeCuratorFailure(response.failure),
+            ...(response.failure.retryable !== false ? { retryText: text } : {}),
+          }]);
+          return;
+        }
         const llmReply = typeof response?.data === 'string'
           ? response.data
           : response?.data?.result || response?.data?.text || response?.data?.content || String(response?.data || '');
-        const cleanReply = llmReply.trim() || 'I was not able to generate a response. Please try rephrasing.';
+        const cleanReply = llmReply.trim() || 'Curator’s AI service returned an empty response. Please try again later.';
         const extractedRecs = extractRecommendationsFromResponse(cleanReply, collectionContext);
         if (extractedRecs.length > 0) {
           setEntityContext((prev) => ({ ...prev, recommendations: extractedRecs }));
@@ -2153,6 +2182,14 @@ export default function ExpertTobacconistChat({
         const llmPrompt = buildLLMPrompt(text, collectionContext, messages, effectiveEntityContext);
         const response = await invokeCuratorWithTimeout(llmPrompt);
         if (cancelRef.current) return;
+        if (response.failure) {
+          setMessages((prev) => [...prev, {
+            id: `assistant-${Date.now()}`, role: 'assistant',
+            content: describeCuratorFailure(response.failure),
+            ...(response.failure.retryable !== false ? { retryText: text } : {}),
+          }]);
+          return;
+        }
         const llmReply = typeof response?.data === 'string'
           ? response.data
           : response?.data?.result || response?.data?.text || response?.data?.content || String(response?.data || '');
@@ -2167,7 +2204,7 @@ export default function ExpertTobacconistChat({
       if (newAnalysisContext) setAnalysisContext(newAnalysisContext);
       else if (result?.reply && !newAnalysisContext) setAnalysisContext(null);
       if (updatedEntityContext) setEntityContext(updatedEntityContext);
-      setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: finalReply || 'Something went wrong generating a response. Please try rephrasing.' }]);
+      setMessages((prev) => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: finalReply || 'Curator could not complete this answer. Please try again later.' }]);
     } catch (err) {
       console.error('[Curator] sendMessage error:', err);
       // Last-resort: still try to give useful guidance

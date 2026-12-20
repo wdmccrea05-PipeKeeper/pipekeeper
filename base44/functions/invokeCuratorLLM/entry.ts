@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { classifyIntegrationError } from '../../shared/integrationTelemetry.ts';
+import { curatorServiceFailure, invokeCuratorModel } from '../../shared/curatorModel.ts';
 import { resolveCuratorAccess } from '../../shared/curatorAccess.ts';
 
 const RESPONSE_CACHE = new Map<string, { text: string; cachedAt: number }>();
@@ -83,10 +83,13 @@ async function trackUsage(base44: any, payload: Record<string, unknown>) {
 
 Deno.serve(async (req) => {
   const startedAt = Date.now();
+  let requestId: string | null = null;
+  let actionType: string | undefined;
+  let baseUsagePayload: Record<string, unknown> | null = null;
   try {
     const base44 = createClientFromRequest(req);
 
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch((error) => error?.status === 401 ? null : Promise.reject(error));
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -98,13 +101,26 @@ Deno.serve(async (req) => {
       return Response.json({ error: access.error, reason: access.reason }, { status: access.status || 403 });
     }
 
-    const { prompt, actionType, contextBlock, requestId } = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return Response.json({ error: 'INVALID_REQUEST' }, { status: 400 });
+    }
+    const { prompt, contextBlock } = body;
+    actionType = typeof body.actionType === 'string' ? body.actionType.slice(0, 100) : undefined;
+    requestId = typeof body.requestId === 'string' ? body.requestId.slice(0, 128) : crypto.randomUUID();
+    if ((prompt != null && typeof prompt !== 'string') || (contextBlock != null && typeof contextBlock !== 'string')) {
+      return Response.json({ error: 'INVALID_PROMPT', request_id: requestId }, { status: 400 });
+    }
     const resolvedPrompt = normalizePrompt({ prompt, actionType, contextBlock });
 
     if (!resolvedPrompt) {
       return Response.json({ error: 'No prompt provided' }, { status: 400 });
     }
 
+    // Bound inference cost without silently truncating collector context.
+    if (resolvedPrompt.length > 200_000) {
+      return Response.json({ error: 'CURATOR_CONTEXT_TOO_LARGE', request_id: requestId }, { status: 400 });
+    }
     pruneCache();
     const cacheKey = getCacheKey({
       userEmail: String(user.email || '').toLowerCase(),
@@ -113,7 +129,7 @@ Deno.serve(async (req) => {
     });
     const cached = RESPONSE_CACHE.get(cacheKey);
     const userTier = await resolveUserTier(base44, user);
-    const baseUsagePayload = {
+    baseUsagePayload = {
       endpoint: 'invokeCuratorLLM',
       function_name: 'invokeCuratorLLM',
       feature: 'curator.question',
@@ -145,15 +161,9 @@ Deno.serve(async (req) => {
       return Response.json({ result: cached.text, cached: true, request_id: requestId || null });
     }
 
-    // Call the LLM integration — use claude_sonnet_4_6 for collector-grade domain knowledge
-    const result = await base44.integrations.Core.InvokeLLM({
-      prompt: resolvedPrompt,
-      add_context_from_internet: false,
-      model: 'claude_sonnet_4_6',
-    });
-
-    // Normalize: InvokeLLM without response_json_schema returns a string directly
-    const text = typeof result === 'string' ? result : (result?.text || result?.content || result?.result || JSON.stringify(result));
+    // One authorized integration call, using the platform's supported default model.
+    // Never retry a rejected paid request or bypass the workspace's credit limit.
+    const text = await invokeCuratorModel(base44.asServiceRole.integrations.Core, resolvedPrompt);
     RESPONSE_CACHE.set(cacheKey, { text, cachedAt: Date.now() });
 
     const promptTokens = approximateTokens(resolvedPrompt);
@@ -171,37 +181,34 @@ Deno.serve(async (req) => {
 
     return Response.json({ result: text, cached: false, request_id: requestId || null });
   } catch (error) {
-    console.error('invokeCuratorLLM error:', error);
+    const failure = curatorServiceFailure(error);
+    // Only log safe classification and correlation fields, never prompts or raw provider bodies.
+    console.error('invokeCuratorLLM failure:', JSON.stringify({
+      request_id: requestId, category: failure.category, upstream_status: failure.upstreamStatus,
+    }));
     try {
       const base44 = createClientFromRequest(req);
-      const user = await base44.auth.me().catch(() => null);
-      const userTier = user ? await resolveUserTier(base44, user) : 'unknown';
-      const errorCategory = classifyIntegrationError(error);
       await trackUsage(base44, {
-        endpoint: 'invokeCuratorLLM',
-        function_name: 'invokeCuratorLLM',
-        feature: 'curator.question',
-        feature_area: 'curator',
-        module: 'shared_shell',
-        frequency_bucket: 'per_request',
-        request_id: null,
-        action_type: null,
-        user_tier: userTier,
-        is_admin_usage: user?.role === 'admin',
-        user_id: user?.id || null,
-        email: user?.email || null,
+        ...(baseUsagePayload || {
+          endpoint: 'invokeCuratorLLM', function_name: 'invokeCuratorLLM',
+          feature: 'curator.question', feature_area: 'curator', module: 'shared_shell',
+          frequency_bucket: 'per_request',
+        }),
+        request_id: requestId,
+        action_type: actionType || null,
         success: false,
         cached: false,
-        error: error?.message || 'Failed to invoke curator model',
-        error_category: errorCategory,
+        error: failure.code,
+        error_category: failure.category,
+        upstream_status: failure.upstreamStatus,
         latency_ms: Date.now() - startedAt,
       });
     } catch {
-      // swallow secondary telemetry errors
+      // Telemetry cannot mask the original failure.
     }
     return Response.json(
-      { error: error?.message || 'Failed to invoke curator model' },
-      { status: 500 }
+      { error: failure.code, error_category: failure.category, request_id: requestId, retryable: failure.retryable },
+      { status: failure.status }
     );
   }
 });

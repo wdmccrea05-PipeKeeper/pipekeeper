@@ -17,6 +17,7 @@
  */
 
 import { base44 } from '@/api/base44Client';
+import { curatorFailureDetails, describeCuratorFailure } from '@/lib/curator/curatorInvocation.js';
 import { buildSafeCollectionContext, buildPromptBlock } from './collectionContextBudget';
 
 const inflightCuratorRequests = new Map();
@@ -64,11 +65,15 @@ export default async function curatorActionExecutor({ actionType, context, reque
     try {
       const fnResult = await base44.functions.invoke('invokeCuratorLLM', payload);
       const fnPayload = fnResult?.data ?? fnResult;
+      if (fnPayload?.error || fnPayload?.ok === false || fnPayload?.success === false) {
+        throw Object.assign(new Error('Curator request rejected'), { data: fnPayload });
+      }
       responseText = typeof fnPayload === 'string'
         ? fnPayload
         : fnPayload?.result || fnPayload?.text || fnPayload?.content;
     } catch (err) {
-      throw new Error(`Curator LLM call failed: ${err?.message || err}`);
+      const failure = curatorFailureDetails(err);
+      throw new Error(failure.category ? describeCuratorFailure(failure) : `Curator LLM call failed: ${err?.message || err}`);
     }
 
     if (!responseText) {
