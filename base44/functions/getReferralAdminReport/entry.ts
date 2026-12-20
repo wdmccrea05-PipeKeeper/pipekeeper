@@ -17,6 +17,7 @@
  * not as ReferralEvent rows — they are NOT funnel steps.
  */
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { fetchAllEntitiesServer } from '../../shared/fetchAllEntitiesServer.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -26,15 +27,15 @@ Deno.serve(async (req) => {
     if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
 
     const [events, programs, credits, referralRewards, earnedAccessRecords, expiryHealthRecords] = await Promise.all([
-      base44.asServiceRole.entities.ReferralEvent.list('-invite_sent_at', 500),
-      base44.asServiceRole.entities.ReferralProgram.list('-qualified_referrals', 100),
+      fetchAllEntitiesServer(base44.asServiceRole.entities.ReferralEvent, {}, '-invite_sent_at', 500, 200, 'referralAdmin:events'),
+      fetchAllEntitiesServer(base44.asServiceRole.entities.ReferralProgram, {}, '-qualified_referrals', 500, 200, 'referralAdmin:programs'),
       // PK_SAFE_QUERY: Admin report — all referral credits needed for complete report
-      base44.asServiceRole.entities.SubscriptionCredit.filter({ source: 'referral' }),
-      base44.asServiceRole.entities.ReferralReward.list('-granted_at', 500),
-      base44.asServiceRole.entities.ReferralEarnedAccess.list('-granted_at', 200),
+      fetchAllEntitiesServer(base44.asServiceRole.entities.SubscriptionCredit, { source: 'referral' }, '-granted_at', 500, 200, 'referralAdmin:credits'),
+      fetchAllEntitiesServer(base44.asServiceRole.entities.ReferralReward, {}, '-granted_at', 500, 200, 'referralAdmin:rewards'),
+      fetchAllEntitiesServer(base44.asServiceRole.entities.ReferralEarnedAccess, {}, '-granted_at', 500, 200, 'referralAdmin:access'),
       // PK_SAFE_QUERY: Admin report — fetching active remote config keys (small bounded set)
       // PK_SAFE_FALLBACK: Expiry health metadata is supplemental to the report — if missing, report still shows all referral data, just without last-run timestamps.
-      base44.asServiceRole.entities.RemoteConfig.filter({ environment: 'live', is_active: true })
+      fetchAllEntitiesServer(base44.asServiceRole.entities.RemoteConfig, { environment: 'live', is_active: true }, '-updated_date', 500, 200, 'referralAdmin:config')
         .then(rows => (rows || []).filter(r =>
           r.key === 'referral_expiry_last_run_at' ||
           r.key === 'referral_expiry_last_expired_count' ||

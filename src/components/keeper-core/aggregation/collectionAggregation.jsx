@@ -61,16 +61,16 @@ export async function aggregateCollection(userEmail) {
     const [userByEmail, userByUserEmail, profileByUserEmail, profileByCreatedBy] = await Promise.all([
       // PK_SAFE_QUERY: User lookup by email — returns single record, not full dataset
       // PK_SAFE_FALLBACK: User context lookup — if this fails, module fetching proceeds with null context (conservative under-fetch). Total aggregation failure would be worse.
-      base44.entities.User.filter({ email: userEmail }).catch(() => []),
+      base44.entities.User.filter({ email: userEmail }, "-updated_date", 1).catch(() => []),
       // PK_SAFE_QUERY: User lookup by user_email — returns single record, not full dataset
       // PK_SAFE_FALLBACK: User context lookup — if this fails, module fetching proceeds with null context (conservative under-fetch). Total aggregation failure would be worse.
-      base44.entities.User.filter({ user_email: userEmail }).catch(() => []),
+      base44.entities.User.filter({ user_email: userEmail }, "-updated_date", 1).catch(() => []),
       // PK_SAFE_QUERY: Profile lookup by user_email — returns single record, not full dataset
       // PK_SAFE_FALLBACK: Profile context lookup — if this fails, module fetching proceeds with null profile (conservative). Total aggregation failure would be worse.
-      base44.entities.UserProfile.filter({ user_email: userEmail }).catch(() => []),
+      base44.entities.UserProfile.filter({ user_email: userEmail }, "-updated_date", 1).catch(() => []),
       // PK_SAFE_QUERY: Profile lookup by created_by — returns single record, not full dataset
       // PK_SAFE_FALLBACK: Profile context lookup — if this fails, module fetching proceeds with null profile (conservative). Total aggregation failure would be worse.
-      base44.entities.UserProfile.filter({ created_by: userEmail }).catch(() => []),
+      base44.entities.UserProfile.filter({ created_by: userEmail }, "-updated_date", 1).catch(() => []),
     ]);
 
     const userContext = userByEmail?.[0] || userByUserEmail?.[0] || null;

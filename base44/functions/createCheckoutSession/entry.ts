@@ -36,6 +36,79 @@ const PLAN_TO_STRIPE_PRICE = {
   'founders_bundle_monthly': Deno.env.get('VITE_STRIPE_FOUNDERS_MONTHLY') || 'price_1TKgGnDycvQWC88PwdJo75R5',
 };
 
+const VERIFIED_LIVE_CATALOG = {
+  "founders_bundle_monthly": {
+    "price": "price_1TKgGnDycvQWC88PwdJo75R5",
+    "product": "prod_UJIsN3ZIYM39l1",
+    "amount": 499
+  },
+  "founders_bundle_annual": {
+    "price": "price_1TBfhVDycvQWC88PdZ1jQNwX",
+    "product": "prod_U9zgWCcVSy6SLf",
+    "amount": 4999
+  },
+  "four_module_bundle_annual": {
+    "price": "price_1TBfgDDycvQWC88P0Y3VwJa6",
+    "product": "prod_U9zfmFPmKTSkGU",
+    "amount": 8999
+  },
+  "four_module_bundle_monthly": {
+    "price": "price_1TBffYDycvQWC88PA6qrWSRB",
+    "product": "prod_U9zeOPYwHXhX1r",
+    "amount": 899
+  },
+  "three_module_bundle_annual": {
+    "price": "price_1TBfekDycvQWC88P5nZsEr7j",
+    "product": "prod_U9zegTGWcFAW3C",
+    "amount": 7999
+  },
+  "three_module_bundle_monthly": {
+    "price": "price_1TBfdyDycvQWC88PPKSN5uVJ",
+    "product": "prod_U9zdDqSzgjXrv8",
+    "amount": 799
+  },
+  "winekeeper_pro_annual": {
+    "price": "price_1TBfd7DycvQWC88PHrCnHl1X",
+    "product": "prod_U9zcwrzmvyJucY",
+    "amount": 2999
+  },
+  "winekeeper_pro_monthly": {
+    "price": "price_1TBfcdDycvQWC88PV0OV4t9B",
+    "product": "prod_U9zbo4VNoNBZJB",
+    "amount": 299
+  },
+  "cigarkeeper_pro_monthly": {
+    "price": "price_1TBfbJDycvQWC88PIjsHAufT",
+    "product": "prod_U9zaKstmbZsnCj",
+    "amount": 299
+  },
+  "cigarkeeper_pro_annual": {
+    "price": "price_1TBfaeDycvQWC88PkAHy3qIC",
+    "product": "prod_U9zZuUutoBCcuL",
+    "amount": 2999
+  },
+  "whiskeykeeper_pro_annual": {
+    "price": "price_1TBfZPDycvQWC88Pk0T31lxi",
+    "product": "prod_U9zYZVVxpdup5q",
+    "amount": 2999
+  },
+  "whiskeykeeper_pro_monthly": {
+    "price": "price_1TBfYEDycvQWC88P5mfqoWzF",
+    "product": "prod_U9zXe8evWtSRyO",
+    "amount": 299
+  },
+  "pipekeeper_pro_monthly": {
+    "price": "price_1SsDgEDycvQWC88PmdvlxFDa",
+    "product": "prod_TptTlzuNtRgHP4",
+    "amount": 299
+  },
+  "pipekeeper_pro_annual": {
+    "price": "price_1SsDU6DycvQWC88PIwpmt7Oc",
+    "product": "prod_TptGxE1Op3ptVC",
+    "amount": 2999
+  }
+};
+
 /**
  * Build canonical metadata that is written to BOTH the checkout session
  * and the Stripe Subscription via subscription_data.metadata.
@@ -173,7 +246,7 @@ Deno.serve(async (req) => {
       }, { status: 409 });
     }
 
-    const priceId = PLAN_TO_STRIPE_PRICE[planKey];
+    let priceId = PLAN_TO_STRIPE_PRICE[planKey];
     if (!priceId) {
       console.error(`[createCheckoutSession] Missing price ID for planKey="${planKey}". Check VITE_STRIPE_* env vars.`);
       return Response.json(
@@ -247,7 +320,10 @@ Deno.serve(async (req) => {
     const activeSubscriptions = currentSubscriptions.filter((sub) =>
       ['active', 'trialing', 'past_due'].includes(sub.status)
     );
-    const recognizedPriceToPlan = new Map(Object.entries(PLAN_TO_STRIPE_PRICE).map(([key, value]) => [value, key]));
+    const recognizedPriceToPlan = new Map([
+      ...Object.entries(PLAN_TO_STRIPE_PRICE).map(([key, value]) => [value, key]),
+      ...Object.entries(VERIFIED_LIVE_CATALOG).map(([key, value]) => [value.price, key]),
+    ]);
     const knownModules = new Set(['pipekeeper', 'whiskeykeeper', 'cigarkeeper', 'winekeeper']);
     const overlaps = (a: string[], b: string[]) => a.some((module) => b.includes(module));
     const collisions = [];
@@ -314,23 +390,40 @@ Deno.serve(async (req) => {
     // Validate the actual Stripe catalog immediately before checkout.
     // Historical fallback IDs may remain in source after a price is archived.
     // Never create a session for an inactive, one-time or wrong-interval price.
+    const verifiedPlan = VERIFIED_LIVE_CATALOG[planKey];
+    const expectedInterval = planKey.endsWith('_annual') ? 'year' : 'month';
+    const isValidSalePrice = (price) => {
+      const productId = typeof price?.product === 'string' ? price.product : price?.product?.id;
+      return Boolean(verifiedPlan && price?.active && price.type === 'recurring' &&
+        price.recurring?.interval === expectedInterval && price.recurring?.interval_count === 1 &&
+        price.currency === 'usd' && price.unit_amount === verifiedPlan.amount &&
+        productId === verifiedPlan.product && price.livemode === true);
+    };
     let stripePrice;
     try {
       stripePrice = await stripe.prices.retrieve(priceId);
     } catch (error) {
-      console.error('[createCheckoutSession] Stripe price lookup failed for', planKey, error);
+      console.warn('[createCheckoutSession] Configured price lookup failed for', planKey);
+    }
+    // Environment overrides can be stale/deleted. Fall back only to the exact
+    // live price independently verified for this plan, never an arbitrary same-cost product.
+    if (!isValidSalePrice(stripePrice) && verifiedPlan && priceId !== verifiedPlan.price) {
+      priceId = verifiedPlan.price;
+      try {
+        stripePrice = await stripe.prices.retrieve(priceId);
+      } catch {
+        stripePrice = null;
+      }
+    }
+    if (!stripePrice) {
       return Response.json({
         error: 'Unable to verify this subscription price. Please try again later.',
         code: 'PRICE_VERIFICATION_UNAVAILABLE',
       }, { status: 503 });
     }
-    const expectedInterval = planKey.endsWith('_annual') ? 'year' : 'month';
     if (!stripePrice.active || stripePrice.type !== 'recurring' ||
-        stripePrice.recurring?.interval !== expectedInterval) {
-      console.error('[createCheckoutSession] Invalid Stripe price configuration', {
-        planKey, active: stripePrice.active, type: stripePrice.type,
-        interval: stripePrice.recurring?.interval,
-      });
+        stripePrice.recurring?.interval !== expectedInterval || !isValidSalePrice(stripePrice)) {
+      console.error('[createCheckoutSession] Invalid Stripe price configuration', { planKey });
       return Response.json({
         error: 'This subscription price is currently unavailable. Please contact support.',
         code: 'INACTIVE_OR_MISMATCHED_PRICE',

@@ -54,7 +54,7 @@ describe('Collection Health groups', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cigars' }));
     expect(screen.queryByText('Assign storage for Pipe 0')).toBeNull();
     expect(screen.getByText('Assign storage for Cigar 0')).toBeTruthy();
-  });
+  }, 30000); // Full 240-finding DOM integration, including drill-down.
 
   it('opens Curator with the selected finding group prefilled in the conversation input', () => {
     window.history.replaceState({}, '', '/CollectionHealth');

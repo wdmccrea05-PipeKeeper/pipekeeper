@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { fetchAllEntities } from '@/lib/base44/fetchAllEntities';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FileDown, Loader2 } from 'lucide-react';
@@ -28,12 +29,14 @@ export default function PipeCollectionReportPanel({ pipes = [], blends = [], isL
     let cancelled = false;
     if (!user?.email) return undefined;
     Promise.all([
-      base44.entities.PipeMaintenanceLog.filter({ created_by: user.email }, { sort: '-date', limit: 500 }).catch(() => ({ items: [] })),
-      base44.entities.StorageLocation.filter({ created_by: user.email }, { sort: 'name', limit: 100 }).catch(() => ({ items: [] })),
+      fetchAllEntities(base44.entities.PipeMaintenanceLog, { created_by: user.email }, '-date', 500, 200, 'pipeReport:maintenance', { strict: true }),
+      fetchAllEntities(base44.entities.StorageLocation, { created_by: user.email }, 'name', 500, 200, 'pipeReport:locations', { strict: true }),
     ]).then(([logs, places]) => {
       if (cancelled) return;
-      setMaintenanceLogs(logs?.items || []);
-      setLocations(places?.items || []);
+      setMaintenanceLogs(logs);
+      setLocations(places);
+    }).catch(() => {
+      if (!cancelled) toast.error('Could not load maintenance and storage records. Please retry.');
     });
     return () => { cancelled = true; };
   }, [user?.email]);
