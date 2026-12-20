@@ -14,9 +14,10 @@
  *   3. Updates UserEntitlement accordingly
  *
  * Safe to re-run — already-expired records are skipped.
- * Admin-only when called directly; automation calls it without a user.
+ * Admin-only; the active native Base44 workflow runs as its administrator creator.
  */
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { fetchAllEntitiesServer } from '../../shared/fetchAllEntitiesServer.ts';
 
 const MODULES = ['pipekeeper', 'whiskeykeeper', 'cigarkeeper', 'winekeeper'];
 
@@ -30,45 +31,28 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
-    // An unauthenticated request is never proof of a trusted scheduler.
-    // Require either an authenticated administrator or a dedicated shared
-    // automation token; reject missing configuration and bad credentials.
-    const expectedToken = Deno.env.get('REFERRAL_EXPIRY_CRON_TOKEN');
-    const suppliedToken = req.headers.get('x-referral-expiry-token');
-    let isAutomation = false;
-    if (suppliedToken) {
-      if (!expectedToken || suppliedToken !== expectedToken) {
-        return Response.json({ error: 'Unauthorized automation token' }, { status: 401 });
-      }
-      isAutomation = true;
-    } else {
-      let user = null;
-      try { user = await base44.auth.me(); } catch { /* unauthenticated */ }
-      if (!user) return Response.json({ error: 'Authentication required' }, { status: 401 });
-      if (user.role !== 'admin') {
-        return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
-      }
-    }
+    // The native scheduled workflow authenticates as its admin creator.
+    const user = await base44.auth.me().catch(() => null);
+    if (!user) return Response.json({ error: 'Authentication required' }, { status: 401 });
+    if (user.role !== 'admin') return Response.json({ error: 'Admin access required' }, { status: 403 });
 
     const now = new Date();
 
     // Find all active records whose end_at has passed
-    const activeRecords = await base44.asServiceRole.entities.ReferralEarnedAccess.filter({
-      status: 'active',
-    });
+    const activeRecords = await fetchAllEntitiesServer(base44.asServiceRole.entities.ReferralEarnedAccess, {
+      status: 'active', end_at: { $lte: now.toISOString() },
+    }, 'end_at', 500, 200, 'referralExpiry:expired');
 
     const expired = (activeRecords || []).filter(r => r.end_at && new Date(r.end_at) <= now);
 
     if (expired.length === 0) {
+      await persistExpiryHealth(base44, now, 0, 0);
       return Response.json({ ok: true, expired: 0, message: 'No expired records found' });
     }
 
     // Group by user_id so we do one entitlement sync per user
     const byUser = {};
     for (const record of expired) {
-      await base44.asServiceRole.entities.ReferralEarnedAccess.update(record.id, {
-        status: 'expired',
-      });
       if (!byUser[record.user_id]) {
         byUser[record.user_id] = { userId: record.user_id, userEmail: record.user_email };
       }
@@ -77,6 +61,9 @@ Deno.serve(async (req) => {
     let synced = 0;
     for (const { userId, userEmail } of Object.values(byUser)) {
       await recomputeEntitlementsAfterExpiry(base44, userId, userEmail, now);
+      for (const record of expired.filter(r => r.user_id === userId)) {
+        await base44.asServiceRole.entities.ReferralEarnedAccess.update(record.id, { status: 'expired' });
+      }
       synced++;
     }
 
@@ -89,7 +76,7 @@ Deno.serve(async (req) => {
       ok: true,
       expired: expired.length,
       usersResynced: synced,
-      isAutomation,
+      authenticatedAdmin: true,
     });
 
   } catch (error) {
@@ -105,20 +92,21 @@ async function recomputeEntitlementsAfterExpiry(base44, userId, userEmail, now) 
   const nowTs = now || new Date();
 
   // Remaining active earned-access records (not expired)
-  const allEarned = await base44.asServiceRole.entities.ReferralEarnedAccess.filter({
-    user_id: userId,
-    status: 'active',
-  }).catch(() => []);
+  const allEarned = await fetchAllEntitiesServer(base44.asServiceRole.entities.ReferralEarnedAccess, {
+    user_id: userId, status: 'active',
+  }, 'end_at', 500, 200, 'referralExpiry:remaining');
   const stillActiveEarned = (allEarned || []).filter(a =>
     a.end_at && new Date(a.end_at) > nowTs
   );
   const earnedModules = [...new Set(stillActiveEarned.map(a => a.module).filter(Boolean))];
 
   // Check for any paid subscription
-  const paidContracts = await base44.asServiceRole.entities.ActiveContract.filter({
-    user_id: userId,
-    is_active: true,
-  }).catch(() => []);
+  const paidContracts = await fetchAllEntitiesServer(base44.asServiceRole.entities.ActiveContract, {
+    user_id: userId, is_active: true,
+  }, '-updated_date', 500, 200, 'referralExpiry:contracts');
+  const legacySubs = await fetchAllEntitiesServer(base44.asServiceRole.entities.Subscription, { user_id: userId }, '-updated_date', 500, 200, 'referralExpiry:subscriptions');
+  const stillPaid = legacySubs.filter(s => ['active','trialing','trial'].includes(s.status) && (!s.current_period_end || new Date(s.current_period_end) > nowTs));
+  if (stillPaid.length && !paidContracts.length) throw new Error('Paid subscription requires reconciliation before referral expiry');
   const hasPaidSub = (paidContracts || []).length > 0;
 
   // Union of all still-active modules
@@ -142,7 +130,7 @@ async function recomputeEntitlementsAfterExpiry(base44, userId, userEmail, now) 
     referral_earned_access: earnedModules.length > 0,
     referral_earned_module: primaryEarnedModule || null,
     referral_earned_expires_at: latestEarnedExpiry || null,
-    entitlement_tier: hasAnyAccess ? 'premium' : 'free',
+    entitlement_tier: hasPaidSub && stillPaid.some(s => s.tier === 'pro') ? 'pro' : hasAnyAccess ? 'premium' : 'free',
     paid_modules_csv: allActiveModules.join(',') || null,
   };
 
@@ -151,9 +139,9 @@ async function recomputeEntitlementsAfterExpiry(base44, userId, userEmail, now) 
   }
 
   try {
-    await base44.asServiceRole.auth.updateUser(userId, userPatch);
+    await base44.asServiceRole.entities.User.update(userId, userPatch);
   } catch (e) {
-    console.warn(`[expireReferralEarnedAccess] Could not update user ${userId}:`, e?.message);
+    throw e;
   }
 
   // Update UserEntitlement
@@ -179,7 +167,7 @@ async function recomputeEntitlementsAfterExpiry(base44, userId, userEmail, now) 
       await base44.asServiceRole.entities.UserEntitlement.create(entData);
     }
   } catch (e) {
-    console.warn(`[expireReferralEarnedAccess] Could not update UserEntitlement for ${userId}:`, e?.message);
+    throw e;
   }
 }
 

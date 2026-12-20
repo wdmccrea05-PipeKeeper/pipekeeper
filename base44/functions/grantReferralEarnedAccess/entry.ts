@@ -177,7 +177,7 @@ async function syncEntitlements(base44, userId, userEmail) {
 
   // Apply to user record
   try {
-    await base44.asServiceRole.auth.updateUser(userId, userPatch);
+    await base44.asServiceRole.entities.User.update(userId, userPatch);
   } catch (e) {
     console.warn('[syncEntitlements] Could not update user:', e?.message);
   }
