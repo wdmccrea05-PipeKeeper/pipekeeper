@@ -10,6 +10,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.21';
 import Stripe from 'npm:stripe@13.11.0';
 import { areAllowedRedirectUrls } from '../../shared/safeRedirectOrigins.ts';
+import { VERIFIED_LIVE_CATALOG, isValidLiveSalePrice } from '../../shared/verifiedCheckoutCatalog.ts';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
 const APP_URL = Deno.env.get('APP_URL') || 'https://pipekeeper.app';
@@ -36,78 +37,6 @@ const PLAN_TO_STRIPE_PRICE = {
   'founders_bundle_monthly': Deno.env.get('VITE_STRIPE_FOUNDERS_MONTHLY') || 'price_1TKgGnDycvQWC88PwdJo75R5',
 };
 
-const VERIFIED_LIVE_CATALOG = {
-  "founders_bundle_monthly": {
-    "price": "price_1TKgGnDycvQWC88PwdJo75R5",
-    "product": "prod_UJIsN3ZIYM39l1",
-    "amount": 499
-  },
-  "founders_bundle_annual": {
-    "price": "price_1TBfhVDycvQWC88PdZ1jQNwX",
-    "product": "prod_U9zgWCcVSy6SLf",
-    "amount": 4999
-  },
-  "four_module_bundle_annual": {
-    "price": "price_1TBfgDDycvQWC88P0Y3VwJa6",
-    "product": "prod_U9zfmFPmKTSkGU",
-    "amount": 8999
-  },
-  "four_module_bundle_monthly": {
-    "price": "price_1TBffYDycvQWC88PA6qrWSRB",
-    "product": "prod_U9zeOPYwHXhX1r",
-    "amount": 899
-  },
-  "three_module_bundle_annual": {
-    "price": "price_1TBfekDycvQWC88P5nZsEr7j",
-    "product": "prod_U9zegTGWcFAW3C",
-    "amount": 7999
-  },
-  "three_module_bundle_monthly": {
-    "price": "price_1TBfdyDycvQWC88PPKSN5uVJ",
-    "product": "prod_U9zdDqSzgjXrv8",
-    "amount": 799
-  },
-  "winekeeper_pro_annual": {
-    "price": "price_1TBfd7DycvQWC88PHrCnHl1X",
-    "product": "prod_U9zcwrzmvyJucY",
-    "amount": 2999
-  },
-  "winekeeper_pro_monthly": {
-    "price": "price_1TBfcdDycvQWC88PV0OV4t9B",
-    "product": "prod_U9zbo4VNoNBZJB",
-    "amount": 299
-  },
-  "cigarkeeper_pro_monthly": {
-    "price": "price_1TBfbJDycvQWC88PIjsHAufT",
-    "product": "prod_U9zaKstmbZsnCj",
-    "amount": 299
-  },
-  "cigarkeeper_pro_annual": {
-    "price": "price_1TBfaeDycvQWC88PkAHy3qIC",
-    "product": "prod_U9zZuUutoBCcuL",
-    "amount": 2999
-  },
-  "whiskeykeeper_pro_annual": {
-    "price": "price_1TBfZPDycvQWC88Pk0T31lxi",
-    "product": "prod_U9zYZVVxpdup5q",
-    "amount": 2999
-  },
-  "whiskeykeeper_pro_monthly": {
-    "price": "price_1TBfYEDycvQWC88P5mfqoWzF",
-    "product": "prod_U9zXe8evWtSRyO",
-    "amount": 299
-  },
-  "pipekeeper_pro_monthly": {
-    "price": "price_1SsDgEDycvQWC88PmdvlxFDa",
-    "product": "prod_TptTlzuNtRgHP4",
-    "amount": 299
-  },
-  "pipekeeper_pro_annual": {
-    "price": "price_1SsDU6DycvQWC88PIwpmt7Oc",
-    "product": "prod_TptGxE1Op3ptVC",
-    "amount": 2999
-  }
-};
 
 /**
  * Build canonical metadata that is written to BOTH the checkout session
@@ -321,7 +250,6 @@ Deno.serve(async (req) => {
       ['active', 'trialing', 'past_due'].includes(sub.status)
     );
     const recognizedPriceToPlan = new Map([
-      ...Object.entries(PLAN_TO_STRIPE_PRICE).map(([key, value]) => [value, key]),
       ...Object.entries(VERIFIED_LIVE_CATALOG).map(([key, value]) => [value.price, key]),
     ]);
     const knownModules = new Set(['pipekeeper', 'whiskeykeeper', 'cigarkeeper', 'winekeeper']);
@@ -392,13 +320,7 @@ Deno.serve(async (req) => {
     // Never create a session for an inactive, one-time or wrong-interval price.
     const verifiedPlan = VERIFIED_LIVE_CATALOG[planKey];
     const expectedInterval = planKey.endsWith('_annual') ? 'year' : 'month';
-    const isValidSalePrice = (price) => {
-      const productId = typeof price?.product === 'string' ? price.product : price?.product?.id;
-      return Boolean(verifiedPlan && price?.active && price.type === 'recurring' &&
-        price.recurring?.interval === expectedInterval && price.recurring?.interval_count === 1 &&
-        price.currency === 'usd' && price.unit_amount === verifiedPlan.amount &&
-        productId === verifiedPlan.product && price.livemode === true);
-    };
+    const isValidSalePrice = (price) => isValidLiveSalePrice(planKey, price);
     let stripePrice;
     try {
       stripePrice = await stripe.prices.retrieve(priceId);

@@ -22,6 +22,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import Stripe from 'npm:stripe@13.11.0';
 import { shouldBlockNewSubscription } from '../../shared/duplicateSubscriptionGuard.ts';
 import { areAllowedRedirectUrls } from '../../shared/safeRedirectOrigins.ts';
+import { VERIFIED_LIVE_CATALOG, isValidLiveSalePrice } from '../../shared/verifiedCheckoutCatalog.ts';
 
 const APP_URL = Deno.env.get('APP_URL') || 'https://pipekeeper.app';
 const APP_ALLOWED_ORIGINS = Deno.env.get('APP_ALLOWED_ORIGINS') || '';
@@ -334,33 +335,36 @@ Deno.serve(async (req) => {
     const appSlug = resolveCheckoutAppSlug(type, modules);
     const appEnvironment =
       String(Deno.env.get('APP_ENV') || Deno.env.get('ENVIRONMENT') || 'production').trim().toLowerCase();
-    const priceId = resolvePriceId(type, billingPeriod, modules);
-
-    // Validate against Stripe before creating a paid checkout session.
-    // Fail closed on archived, one-time, or wrong-interval prices.
-    if (priceId) {
-      let verifiedPrice;
+    const planKey = type === 'single'
+      ? \`\${modules[0]}_pro_\${billingPeriod}\`
+      : \`\${({ bundle_2: 'founders_bundle', bundle_3: 'three_module_bundle', bundle_4: 'four_module_bundle' })[type]}_\${billingPeriod}\`;
+    const verifiedPlan = VERIFIED_LIVE_CATALOG[planKey];
+    const priceId = resolvePriceId(type, billingPeriod, modules) || verifiedPlan?.price;
+    if (!priceId || !verifiedPlan) {
+      return Response.json({ error: 'Missing subscription price configuration.' }, { status: 500 });
+    }
+    let verifiedPriceId = priceId;
+    let verifiedPrice;
+    try {
+      verifiedPrice = await stripe.prices.retrieve(priceId);
+    } catch {
+      console.warn('[createModuleCheckoutSession] Configured price lookup failed', planKey);
+    }
+    if (!isValidLiveSalePrice(planKey, verifiedPrice) && priceId !== verifiedPlan.price) {
+      verifiedPriceId = verifiedPlan.price;
       try {
-        verifiedPrice = await stripe.prices.retrieve(priceId);
-      } catch (error) {
-        console.error('[createModuleCheckoutSession] Stripe price lookup failed:', safeStripeError(error));
-        return Response.json({ error: 'Subscription price is temporarily unavailable.', code: 'PRICE_UNAVAILABLE' }, { status: 503 });
-      }
-      const expectedInterval = billingPeriod === 'annual' ? 'year' : 'month';
-      if (!verifiedPrice.active || verifiedPrice.type !== 'recurring' || verifiedPrice.recurring?.interval !== expectedInterval) {
-        console.error('[createModuleCheckoutSession] Invalid Stripe price for requested interval', { type, billingPeriod });
-        return Response.json({ error: 'Subscription price is not available.', code: 'INVALID_PRICE' }, { status: 503 });
+        verifiedPrice = await stripe.prices.retrieve(verifiedPriceId);
+      } catch {
+        verifiedPrice = null;
       }
     }
-
-
-    if (!priceId) {
-      return Response.json(
-        {
-          error: `Missing Stripe price configuration for ${type} / ${billingPeriod}.`,
-        },
-        { status: 500 }
-      );
+    if (!verifiedPrice) {
+      return Response.json({ error: 'Subscription price is temporarily unavailable.', code: 'PRICE_UNAVAILABLE' }, { status: 503 });
+    }
+    const expectedInterval = billingPeriod === 'annual' ? 'year' : 'month';
+    if (!verifiedPrice.active || verifiedPrice.type !== 'recurring' ||
+        verifiedPrice.recurring?.interval !== expectedInterval || !isValidLiveSalePrice(planKey, verifiedPrice)) {
+      return Response.json({ error: 'Subscription price is not available.', code: 'INVALID_PRICE' }, { status: 503 });
     }
 
     const { stripeCustomerId, source: customerSource } = await findOrCreateStripeCustomer(
@@ -439,7 +443,7 @@ Deno.serve(async (req) => {
       allow_promotion_codes: true,
       line_items: [
         {
-          price: priceId,
+          price: verifiedPriceId,
           quantity: 1,
         },
       ],
@@ -467,7 +471,7 @@ Deno.serve(async (req) => {
         checkoutType: type,
         billingPeriod,
         modules,
-        priceId,
+        priceId: verifiedPriceId,
         successUrl,
         cancelUrl,
         createdAt: new Date().toISOString(),
