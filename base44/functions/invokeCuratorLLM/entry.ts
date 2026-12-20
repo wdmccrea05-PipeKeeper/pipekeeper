@@ -163,7 +163,7 @@ Deno.serve(async (req) => {
 
     // One authorized integration call, using the platform's supported default model.
     // Never retry a rejected paid request or bypass the workspace's credit limit.
-    const text = await invokeCuratorModel(base44.asServiceRole.integrations.Core, resolvedPrompt);
+    const text = await invokeCuratorModel((params) => base44.asServiceRole.integrations.Core.InvokeLLM(params), resolvedPrompt);
     RESPONSE_CACHE.set(cacheKey, { text, cachedAt: Date.now() });
 
     const promptTokens = approximateTokens(resolvedPrompt);

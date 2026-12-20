@@ -1,8 +1,8 @@
 import { classifyIntegrationError } from './integrationTelemetry.ts';
 
 /** One paid request; rely on Base44's supported automatic model selection. */
-export async function invokeCuratorModel(core: { InvokeLLM: (params: any) => Promise<any> }, prompt: string): Promise<string> {
-  const result = await core.InvokeLLM({ prompt, add_context_from_internet: false });
+export async function invokeCuratorModel(invoke: (params: any) => Promise<any>, prompt: string): Promise<string> {
+  const result = await invoke({ prompt, add_context_from_internet: false });
   if (result?.error || result?.ok === false || result?.success === false) {
     throw Object.assign(new Error('Curator integration rejected the request'), { data: result, status: result.status });
   }

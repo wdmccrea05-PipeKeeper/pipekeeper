@@ -7,7 +7,7 @@ describe('Curator production integration rejection regression', () => {
     'uses the supported default model and one paid call for %s', async (module) => {
       const model = vi.fn().mockResolvedValue({ text: 'A useful answer' });
       const prompt = 'Question about ' + module;
-      expect(await invokeCuratorModel({ InvokeLLM: model }, prompt)).toBe('A useful answer');
+      expect(await invokeCuratorModel(model, prompt)).toBe('A useful answer');
       expect(model).toHaveBeenCalledExactlyOnceWith({ prompt, add_context_from_internet: false });
     },
   );
@@ -15,7 +15,7 @@ describe('Curator production integration rejection regression', () => {
   it('preserves a provider 429 without retrying or claiming it is an invalid question', async () => {
     const error = Object.assign(new Error('Request failed with status code 429'), { status: 429 });
     const model = vi.fn().mockRejectedValue(error);
-    await expect(invokeCuratorModel({ InvokeLLM: model }, 'question')).rejects.toBe(error);
+    await expect(invokeCuratorModel(model, 'question')).rejects.toBe(error);
     expect(model).toHaveBeenCalledTimes(1);
     const failure = curatorServiceFailure(error);
     expect(failure).toMatchObject({ status: 429, category: 'RATE_LIMITED', code: 'CURATOR_RATE_LIMITED', retryable: true });
@@ -27,8 +27,8 @@ describe('Curator production integration rejection regression', () => {
   });
 
   it('rejects an error-shaped LLM result and never caches fictitious JSON as a reply', async () => {
-    await expect(invokeCuratorModel({ InvokeLLM: async () => ({ error: 'too many requests', status: 429 }) }, 'question')).rejects.toThrow();
-    await expect(invokeCuratorModel({ InvokeLLM: async () => ({ unexpected: true }) }, 'question')).rejects.toThrow('Empty Curator model response');
+    await expect(invokeCuratorModel(async () => ({ error: 'too many requests', status: 429 }), 'question')).rejects.toThrow();
+    await expect(invokeCuratorModel(async () => ({ unexpected: true }), 'question')).rejects.toThrow('Empty Curator model response');
     expect(extractCuratorReply({ data: { error: 'CURATOR_RATE_LIMITED', result: 'not an answer' } })).toBe('');
   });
 
