@@ -1,3 +1,4 @@
+import { buildCollectionStrategy, strategyInsights } from "./collectionStrategy";
 import { MODULE_LABELS, countBy, percent, average, round } from "./reportModel";
 
 const coverage = (count,total) => count+" of "+total+" ("+percent(count,total)+"%)";
@@ -30,6 +31,15 @@ export function enrichReport(id, body, ctx) {
       if(unknown) action("Resolve classification gaps","Review "+unknown+" unclassified or unknown categories before comparing composition.");
       break;
     }
+    case "specialization": {
+      const strategy=buildCollectionStrategy(ctx,{complete:!ctx.data?.isError&&!ctx.data?.isLoading});
+      const summary=strategyInsights(strategy).find(i=>i.title==="Functional coverage vs specialization");
+      if(summary) insights.unshift(summary);
+      const lanes=strategy.pipe.lanes;
+      if(lanes.length) tables.push({id:"strategy-gap-types",title:"Coverage vs specialization — decision assessment",columns:[{key:"category",label:"Category"},{key:"dimension",label:"Dimension"},{key:"status",label:"Assessment"},{key:"covered",label:"Covered blends"},{key:"blends",label:"Eligible blends"},{key:"designated",label:"Designated pipes"},{key:"best",label:"Leading compatible candidate"}],rows:lanes,note:"Compatible ≥6/10 with confidence ≥0.6/1, distinct from the strong-fit 8/10 figures above. Full decision register: Collection Strategy & Optimization."});
+      for(const row of strategy.decisions.filter(d=>d.category==="Specialization gap"||d.category==="Coverage gap"||d.category==="Designation mismatch").slice(0,5))action(row.category+": "+row.finding,row.evidence+". "+row.action);
+      break;
+    }
     case "pairing": {
       const rows=ctx.pairing?.pairingChart||[];
       const evaluated=rows.filter(row=>row.matches?.length);
@@ -47,6 +57,9 @@ export function enrichReport(id, body, ctx) {
       const unique=countBy(items,i=>i.moduleLabel+" / "+(i.maker||"Unspecified")+" / "+(i.category||"Unclassified")).filter(row=>row.value===1);
       finding("Distinctive records",unique.length+" module/maker/category combinations are represented by exactly one record. These are descriptive distinctions, not acquisition gaps.");
       action("Review distinctive records","Verify maker, category and tags for the specific records flagged in the report.");
+      const strategy=buildCollectionStrategy(ctx,{complete:!ctx.data?.isError&&!ctx.data?.isLoading});
+      insights.push(...strategyInsights(strategy).filter(i=>i.title==="Diversity and overlap"||i.title==="Functional coverage vs specialization"));
+      for(const row of strategy.decisions.filter(d=>d.category==="Potential redundancy"||d.category==="Diversity concentration").slice(0,4))action(row.category+": "+row.finding,row.evidence+". "+row.action);
       break;
     }
     case "overlooked": {

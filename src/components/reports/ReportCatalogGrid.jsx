@@ -4,7 +4,7 @@ import { useTranslation } from "@/components/i18n/safeTranslation";
 import { CARD_BORDER_GOLD, MODULE_GOLD, TEXT_CAPTION, TEXT_PRIMARY } from "@/lib/theme/tokens";
 import { REPORTS, REPORT_GROUPS } from "@/lib/reports/reportCatalog";
 
-/** The catalogue of the twenty reports, grouped, in a fixed order. */
+/** The catalogue of reports, grouped, in a fixed order. */
 export default function ReportCatalogGrid({ activeReportId, onSelect }) {
   const { t } = useTranslation();
 
@@ -34,9 +34,6 @@ export default function ReportCatalogGrid({ activeReportId, onSelect }) {
                       border: `1px solid ${active ? MODULE_GOLD : CARD_BORDER_GOLD}`,
                     }}
                   >
-                    <span className="text-xs font-semibold mt-0.5" style={{ color: TEXT_CAPTION, minWidth: 18 }}>
-                      {String(report.order).padStart(2, "0")}
-                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium" style={{ color: active ? MODULE_GOLD : TEXT_PRIMARY }}>
                         {t(`reporting.report.${report.id}.title`, report.title)}

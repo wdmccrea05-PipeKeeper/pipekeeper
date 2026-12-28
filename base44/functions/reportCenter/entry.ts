@@ -36,6 +36,7 @@ const REPORT_IDS = [
   "cross-collection",
   "valuation-history",
   "custom-curator",
+  "strategy",
 ];
 
 const DISCLOSURES = [

@@ -10,7 +10,10 @@
  */
 
 import { isWithinBoundaries } from '@/lib/collection/boundaries.js';
-import { getReport } from '@/lib/reports/reportCatalog.js';
+import { STRATEGY_INTENT, explainReport } from '@/lib/curator/curatorReporting.js';
+import { DEFAULT_FILTERS } from '@/lib/reports/reportModel';
+import { filtersForModuleParam } from '@/lib/reports/reportModuleScope';
+import { getReport, buildReportContext, runReport } from '@/lib/reports/reportCatalog.js';
 
 const MODULE_LABELS = {
   pipes: 'PipeKeeper',
@@ -107,6 +110,14 @@ export function analyseDocumentationGaps(context = {}) {
  * Curator can cite them and say plainly where a field is empty.
  */
 export function buildGroundingBlock(context = {}, entityContext = {}) {
+  if(reportRequest.reportId==="strategy"){
+    const active=context.activeModules||{};
+    const enabled=Object.keys(active).length?{pipe:!!active.pipekeeper,whiskey:!!active.whiskeykeeper,cigar:!!active.cigarkeeper,wine:!!active.winekeeper}:DEFAULT_FILTERS.modules;
+    const filters=filtersForModuleParam(reportRequest.module,{...DEFAULT_FILTERS,modules:enabled});
+    filters.modules=Object.fromEntries(Object.entries(filters.modules).map(([k,v])=>[k,Boolean(v&&enabled[k])]));
+    const result=runReport("strategy",buildReportContext({data:{...context,wineTastings:context.wineTastings||context.wineTastingLogs,strategyPreview:true},filters,userProfile:context.userProfile||null}));
+    return "Provisional review of the records loaded for Curator (not necessarily the complete collection): "+explainReport({result,question:reportRequest.question}).answer+" The full report uses the owner-scoped Reporting Center data and can verify the gap classification.";
+  }
   const { modules, inconsistent } = analyseDocumentationGaps(context);
   if (modules.length === 0) {
     return `RECORD GROUNDING: no collection records loaded. Do not describe items you cannot see.\n`;
@@ -197,6 +208,11 @@ const REPORT_INTENTS = [
 /** Detect a request to produce a report conversationally. */
 export function detectReportRequest(text) {
   const value = String(text || '');
+  const isStrategy=STRATEGY_INTENT.test(value) && /\b(report|show|analy[sz]e|review|explain|what|where|which|do i|identify|assess)\b/i.test(value) && !/\b(change|set|update|edit|assign|remove|merge)\b/i.test(value);
+  if(isStrategy){
+    const module=/\b(pipekeeper|pipes?|tobacco|blends?)\b/i.test(value)?"pipekeeper":/\b(whiskeykeeper|whiskey|whisky|bourbon)\b/i.test(value)?"whiskeykeeper":/\b(cigarkeeper|cigars?)\b/i.test(value)?"cigarkeeper":/\b(winekeeper|wines?)\b/i.test(value)?"winekeeper":null;
+    return {report:"strategy",reportId:"strategy",title:getReport("strategy").title,route:"/ReportingCenter?report=strategy"+(module?"&module="+module:""),module,question:value};
+  }
   if (!/\breport\b|\bdocumentation pack\b|\bexport\b/i.test(value)) return null;
   const matched = REPORT_INTENTS.find((entry) => entry.pattern.test(value));
   if (!matched) return null;
@@ -234,6 +250,14 @@ export function detectPurchaseBoundaryRequest(text) {
  * does not invent figures.
  */
 export function buildConversationalReport(context = {}, reportRequest = {}) {
+  if(reportRequest.reportId==="strategy"){
+    const active=context.activeModules||{};
+    const enabled=Object.keys(active).length?{pipe:!!active.pipekeeper,whiskey:!!active.whiskeykeeper,cigar:!!active.cigarkeeper,wine:!!active.winekeeper}:DEFAULT_FILTERS.modules;
+    const filters=filtersForModuleParam(reportRequest.module,{...DEFAULT_FILTERS,modules:enabled});
+    filters.modules=Object.fromEntries(Object.entries(filters.modules).map(([k,v])=>[k,Boolean(v&&enabled[k])]));
+    const result=runReport("strategy",buildReportContext({data:{...context,wineTastings:context.wineTastings||context.wineTastingLogs,strategyPreview:true},filters,userProfile:context.userProfile||null}));
+    return "Provisional review of the records loaded for Curator (not necessarily the complete collection): "+explainReport({result,question:reportRequest.question}).answer+" The full report uses the owner-scoped Reporting Center data and can verify the gap classification.";
+  }
   const { modules, inconsistent } = analyseDocumentationGaps(context);
   if (modules.length === 0) {
     return `There are no collection records loaded yet, so a ${String(reportRequest?.title || 'report').toLowerCase()} would come back empty. Add or import records first and I will summarise them.`;

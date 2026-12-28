@@ -226,6 +226,12 @@ export default function CollectionHealth() {
           />
 
           {!isLoading && (
+            <Link to={"/ReportingCenter?report=strategy"+(moduleFilter?"&module="+encodeURIComponent(moduleFilter==="tobacco"?"pipekeeper":moduleFilter):"")} className="ck-paper-panel rounded-xl px-4 py-3 block" style={{border:"1px solid rgba(167,124,63,0.28)",color:"var(--ck-espresso)"}}>
+              <strong>Collection strategy &amp; optimization</strong>
+              <span className="block text-sm mt-1">Review functional coverage, specializations, diversity, overlap and recorded preferences in one prioritized decision report.</span>
+            </Link>
+          )}
+          {!isLoading && (
             <section aria-label="Finding groups" className="space-y-2">
               {FINDING_TYPES.filter((type) => summary.byType[type.key] > 0).map((type) => (
                 <div

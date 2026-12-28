@@ -12,7 +12,9 @@
 import { getReport, REPORTS, runReport } from "@/lib/reports/reportCatalog";
 import { MODULE_LABELS } from "@/lib/reports/reportModel";
 
+export const STRATEGY_INTENT = /collection (?:strategy|optimi[sz]ation|gaps?|diversity|redundancy|balance)|coverage gaps?|speciali[sz]ation gaps?|diversity gaps?|redundan(?:cy|t)|underrepresented|strategy report|optimi[sz]ation report/i;
 const INTENTS = [
+  { reportId: "strategy", pattern: STRATEGY_INTENT },
   { reportId: "overlooked", pattern: /overlook|forgotten|neglect|not (used|logged|opened)/i },
   { reportId: "documentation", pattern: /document|completeness|missing (field|information)|gaps?/i },
   { reportId: "valuation-history", pattern: /valuation|value history|worth over time|apprais/i },
@@ -89,6 +91,14 @@ export function explainReport({ result, question = "" } = {}) {
     };
   }
 
+  if (result.id === "strategy") {
+    const decisions=result.tables.find(t=>t.id==="strategy-decisions")?.rows||[];
+    const q=String(question).toLowerCase();
+    const type=/speciali[sz]ation/.test(q)?"Specialization gap":/coverage/.test(q)?"Coverage gap":/redundan/.test(q)?"Potential redundancy":/diversity|balance|underrepresented/.test(q)?"Diversity concentration":null;
+    const relevant=type?decisions.filter(d=>d.category===type):decisions;
+    const actions=relevant.slice(0,4).map(d=>d.finding+" — "+d.evidence+". "+d.action);
+    return {answer:[result.insights.map(i=>i.text).join(" "),type&&!relevant.length?"No "+type.toLowerCase()+" was established in this scope; verify evidence and eligibility in the report.":"",actions.length?"Priorities: "+actions.join(" | "):"", "Open the report for the complete register, scope and supporting evidence."].filter(Boolean).join("\n\n"),reportId:result.id,route,groundedOn:result.tables.map(t=>t.title)};
+  }
   const relevant = pickRelevant(result, question);
   const lines = [];
   lines.push(`${result.title} covers ${result.recordCount} records after your filters (${result.filtersLabel}).`);
