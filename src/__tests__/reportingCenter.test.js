@@ -391,7 +391,7 @@ describe("expanded report intelligence and export fidelity", () => {
     const result=runReport("preferences",contextFor({filters:{...DEFAULT_FILTERS,modules:{pipe:true,whiskey:false,cigar:false,wine:false}}}));
     expect(result.kpis.find(k=>k.label==="Distinct sessions logged").value).toBe(1);
   });
-  it("renders all twenty report PDFs and preserves chart and methodology text",()=>{
+  it("renders all twenty-one report PDFs and preserves chart and methodology text",()=>{
     for(const report of REPORTS){
       const result=runReport(report.id,contextFor());
       const pdf=createReportPdf(result);

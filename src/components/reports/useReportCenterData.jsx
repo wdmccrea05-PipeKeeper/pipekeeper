@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { fetchAllEntities } from "@/lib/base44/fetchAllEntities";
+import { fetchAllEntities as fetchAll } from "@/lib/base44/fetchAllEntities";
+
+const fetchAllEntities = (entity, owner, sort) => fetchAll(entity, owner, sort, 5000, 200, undefined, {strict:true});
 
 /**
  * Loads the collection records and the supporting logs the Reporting Center

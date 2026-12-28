@@ -110,14 +110,6 @@ export function analyseDocumentationGaps(context = {}) {
  * Curator can cite them and say plainly where a field is empty.
  */
 export function buildGroundingBlock(context = {}, entityContext = {}) {
-  if(reportRequest.reportId==="strategy"){
-    const active=context.activeModules||{};
-    const enabled=Object.keys(active).length?{pipe:!!active.pipekeeper,whiskey:!!active.whiskeykeeper,cigar:!!active.cigarkeeper,wine:!!active.winekeeper}:DEFAULT_FILTERS.modules;
-    const filters=filtersForModuleParam(reportRequest.module,{...DEFAULT_FILTERS,modules:enabled});
-    filters.modules=Object.fromEntries(Object.entries(filters.modules).map(([k,v])=>[k,Boolean(v&&enabled[k])]));
-    const result=runReport("strategy",buildReportContext({data:{...context,wineTastings:context.wineTastings||context.wineTastingLogs,strategyPreview:true},filters,userProfile:context.userProfile||null}));
-    return "Provisional review of the records loaded for Curator (not necessarily the complete collection): "+explainReport({result,question:reportRequest.question}).answer+" The full report uses the owner-scoped Reporting Center data and can verify the gap classification.";
-  }
   const { modules, inconsistent } = analyseDocumentationGaps(context);
   if (modules.length === 0) {
     return `RECORD GROUNDING: no collection records loaded. Do not describe items you cannot see.\n`;
@@ -255,8 +247,8 @@ export function buildConversationalReport(context = {}, reportRequest = {}) {
     const enabled=Object.keys(active).length?{pipe:!!active.pipekeeper,whiskey:!!active.whiskeykeeper,cigar:!!active.cigarkeeper,wine:!!active.winekeeper}:DEFAULT_FILTERS.modules;
     const filters=filtersForModuleParam(reportRequest.module,{...DEFAULT_FILTERS,modules:enabled});
     filters.modules=Object.fromEntries(Object.entries(filters.modules).map(([k,v])=>[k,Boolean(v&&enabled[k])]));
-    const result=runReport("strategy",buildReportContext({data:{...context,wineTastings:context.wineTastings||context.wineTastingLogs,strategyPreview:true},filters,userProfile:context.userProfile||null}));
-    return "Provisional review of the records loaded for Curator (not necessarily the complete collection): "+explainReport({result,question:reportRequest.question}).answer+" The full report uses the owner-scoped Reporting Center data and can verify the gap classification.";
+    const result=runReport("strategy",buildReportContext({data:{...context,wineTastings:context.wineTastings||context.wineTastingLogs,strategyPreview:context.strategyComplete!==true},filters,userProfile:context.userProfile||null}));
+    return (context.strategyComplete===true?"Based on your full owner-scoped records in the requested modules: ":"Provisional review of the records loaded for Curator (not necessarily the complete collection): ")+explainReport({result,question:reportRequest.question}).answer+(context.strategyComplete===true?"":" The full report uses the owner-scoped Reporting Center data and can verify the gap classification.");
   }
   const { modules, inconsistent } = analyseDocumentationGaps(context);
   if (modules.length === 0) {

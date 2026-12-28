@@ -65,10 +65,10 @@ export function analyzePipeCoverage(items,pairing,{complete=true}={}){
     const best=matches.filter(x=>validScore(x.match)).sort((a,b)=>b.match.score-a.match.score)[0];
     const classified=known(b.raw.blend_family)||known(b.raw.blend_type);
     let status="Uncertain";
-    if(candidates.length) status="Covered";
+    if(candidates.length && classified) status="Covered";
     else if(complete && !pipes.length && !items.some(i=>i.module==="pipe")) status="Coverage gap";
     else if(complete && pipes.length && evaluated.length===pipes.length && classified && !items.some(i=>i.module==="pipe"&&i.raw.ai_excluded)) status="Coverage gap";
-    return {id:b.id,name:b.name,detailPath:b.detailPath,blend:b,category:b.category,cut:b.subCategory||"Not recorded",status,candidates,
+    return {id:b.id,module:"tobacco",name:b.name,detailPath:b.detailPath,blend:b,category:b.category,cut:b.subCategory||"Not recorded",status,candidates,
       compatibleCount:candidates.length,strongCount:candidates.filter(x=>x.match.score>=T.strong).length,
       evaluated:evaluated.length,total:pipes.length,best:best?best.pipe.name+" ("+best.match.score+"/10)":"Not evaluated",
       evidence:status==="Covered"?candidates.length+" compatible; "+evaluated.length+"/"+pipes.length+" reliable scores":status==="Coverage gap"?(pipes.length?"All "+pipes.length+" scored below "+T.compatible+"/10":"No active pipe in scope"):"Incomplete, excluded or low-confidence evidence"};
@@ -271,7 +271,7 @@ export const STRATEGY_REPORT={
         table("strategy-preferences","Recorded preferences and history alignment",[["module","Record type"],["records","Records"],["linked","With linked logs"],["sessions","Distinct sessions"],["leading","Leading logged category vs record share"],["signals","Personal indicators"],["interpretation","Interpretation"]],a.preferences,"One event can touch a pipe and a blend. Counts are separate per record type, never summed across modules."),
       ],
       disclosures:[
-        "Results are based on selected active, positive-stock consumable records and active pipes; retired, excluded-from-model, unavailable or unknown-stock records cannot establish modeled coverage. "+ctx.items.filter(i=>i.module==="pipe"||i.module==="tobacco").filter(i=>!a.pipe.pipes.some(p=>p.id===i.id)&&!a.pipe.blends.some(b=>b.id===i.id)).length+" selected pipe/blend records are outside the modeled matrix.",
+        "Results are based on selected active, positive-stock consumable records and active pipes; retired, excluded-from-model, unavailable or unknown-stock records cannot establish modeled coverage. "+ctx.items.filter(i=>i.module==="pipe"||i.module==="tobacco").filter(i=>!(i.module==="pipe"?a.pipe.pipes:a.pipe.blends).some(p=>p.id===i.id)).length+" selected pipe/blend records are outside the modeled matrix.",
         "Compatibility is a model estimate, not a verified physical outcome or a recommendation to consume or acquire anything. Thresholds are reporting conventions; unknown or low-confidence evidence is separate from a modeled gap.",
         "Diversity is descriptive, not a universal target. Similar records may have intentional roles, sentimental significance, provenance or different characteristics not captured here. Distinct records, not physical units, are counted.",
         ...(!a.complete?["Incomplete collection input: findings are provisional; no missing coverage or specialization can be established from partial data."]:[]),

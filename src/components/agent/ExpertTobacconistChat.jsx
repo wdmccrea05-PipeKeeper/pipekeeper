@@ -37,7 +37,8 @@ import useCuratorRecordProposals from '@/components/curator/useCuratorRecordProp
 import { answerNamedWinePairing } from '@/lib/curator/pairingEngine.js';
 import { routeCuratorRequest } from '@/lib/curator/curatorRequestRouter.js';
 import { restoreAppGuidance } from '@/lib/curator/curatorAppGuidance.js';
-import { buildGroundingBlock } from '@/lib/curator/curatorGrounding.js';
+import { loadStrategyRecords } from '@/lib/reports/strategyData.js';
+import { buildGroundingBlock, buildConversationalReport } from '@/lib/curator/curatorGrounding.js';
 import { describeCuratorFailure, invokeCuratorWithTimeout as invokeCuratorRequest } from '@/lib/curator/curatorInvocation.js';
 
 /**
@@ -1925,6 +1926,7 @@ export default function ExpertTobacconistChat({
         enabledModules: activeModules || {},
         context: {
           ...collectionContext,
+          activeModules,
           importBatchContext: initialImportBatchContext,
           collectionHealth: initialCollectionHealthType ? { type: initialCollectionHealthType, prompt: initialPrompt } : null,
         },
@@ -1964,10 +1966,20 @@ export default function ExpertTobacconistChat({
       }
 
       if (routed.kind === 'message') {
+        let content=routed.content;
+        if(routed.report?.reportId==="strategy"){
+          try {
+            const profile=await base44.auth.me();
+            const full=await loadStrategyRecords(base44.entities,profile,activeModules,routed.report.module);
+            content=buildConversationalReport({...full,userProfile:profile,activeModules,strategyComplete:true},routed.report);
+          } catch {
+            // The provisional response explicitly discloses incomplete coverage.
+          }
+        }
         setMessages((prev) => [...prev, {
           id: `assistant-${Date.now()}`,
           role: 'assistant',
-          content: routed.content,
+          content,
           report: routed.report || null,
           recordLinks: routed.recordLinks || [],
         }]);
