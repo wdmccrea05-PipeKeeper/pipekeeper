@@ -10,14 +10,16 @@ import { buildUsageEvents } from "./reportUsage";
 import { CORE_REPORTS } from "./reportCatalogCore";
 import { INTELLIGENCE_REPORTS } from "./reportCatalogIntelligence";
 import { buildPairingInsights } from "./pairingInsightsEngine";
+import { STRATEGY_REPORT } from "./collectionStrategy";
 import { enrichReport } from "./reportAnalysis";
 import { selectActivePipes, selectActiveBlends } from "@/lib/collection/activeFilters";
 
 export const REPORTS = Object.freeze(
-  [...CORE_REPORTS, ...INTELLIGENCE_REPORTS].sort((a, b) => a.order - b.order)
+  [...CORE_REPORTS, ...INTELLIGENCE_REPORTS, STRATEGY_REPORT].sort((a, b) => a.order - b.order)
 );
 
 export const REPORT_GROUPS = Object.freeze([
+  "Strategy",
   "Overview",
   "Composition",
   "Collection practice",
@@ -124,12 +126,12 @@ export function scopeReportContext(context, definition) {
   for (const name of ["humidorReadings","humidorMaintenance"]) sources[name]=(sources[name]||[]).filter(entry=>storageIds.has(entry.humidor_id));
   const usage = context.usage.filter(entry=>ids[entry.module]?.has(entry.itemId));
   let pairing = context.pairing;
-  if (["specialization","pairing"].includes(definition.id) && context.data) {
-    const rawPipes=selectActivePipes(context.data.pipes).filter(pipe=>ids.pipe.has(pipe.id));
+  if (["specialization","pairing","strategy","discovery"].includes(definition.id) && context.data) {
+    const rawPipes=selectActivePipes(context.data.pipes).filter(pipe=>ids.pipe.has(pipe.id) && (definition.id === "pairing" || (pipe.ai_excluded !== true && (!pipe.lifecycle_status || pipe.lifecycle_status === "active"))));
     const inventory = new Map(items.filter(item=>item.module==="tobacco").map(item=>[item.id,item.quantity]));
-    const rawBlends=selectActiveBlends(context.data.blends).filter(blend=>ids.tobacco.has(blend.id) && inventory.get(blend.id)>0);
+    const rawBlends=selectActiveBlends(context.data.blends).filter(blend=>ids.tobacco.has(blend.id) && inventory.get(blend.id)>0 && (!blend.lifecycle_status || blend.lifecycle_status === "active"));
     const result = buildPairingInsights({pipes:rawPipes,blends:rawBlends,smokingLogs:sources.smokingLogs,userProfile:context.userProfile,
-      blendsPerPipe:definition.id==="specialization"? Math.max(rawBlends.length,1):5});
+      blendsPerPipe:definition.id==="pairing"? 5:Math.max(rawBlends.length,1)});
     pairing={pairingChart:result.pipeRows,blendRows:result.blendRows};
   }
   return {...context,items,filters:effectiveFilters,usage,sources,pairing};

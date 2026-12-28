@@ -69,10 +69,10 @@ function contextFor(overrides = {}) {
 }
 
 describe("report catalogue", () => {
-  it("defines all twenty reports in a stable order", () => {
-    expect(REPORTS).toHaveLength(20);
-    expect(REPORTS.map((report) => report.order)).toEqual(Array.from({ length: 20 }, (_, index) => index + 1));
-    expect(new Set(REPORTS.map((report) => report.id)).size).toBe(20);
+  it("defines all twenty-one reports in a stable order", () => {
+    expect(REPORTS).toHaveLength(21);
+    expect(REPORTS.map((report) => report.order)).toEqual(Array.from({ length: 21 }, (_, index) => index + 1));
+    expect(new Set(REPORTS.map((report) => report.id)).size).toBe(21);
   });
 
   it("covers every requested report", () => {
@@ -80,7 +80,7 @@ describe("report catalogue", () => {
       "overview", "composition", "characteristics", "specialization", "pairing",
       "preferences", "discovery", "overlooked", "documentation", "health",
       "aging", "storage", "makers", "ratings", "acquisition", "insurance",
-      "annual", "cross-collection", "valuation-history", "custom-curator",
+      "annual", "cross-collection", "valuation-history", "custom-curator", "strategy",
     ];
     expected.forEach((id) => expect(getReport(id).id).toBe(id));
   });

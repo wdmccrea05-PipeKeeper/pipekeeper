@@ -202,7 +202,7 @@ export default function ReportingCenter() {
         title={t("reporting.title", "Collection Intelligence and Reporting Center")}
         subtitle={t(
           "reporting.subtitle",
-          "Twenty reports built from your own records: composition, documentation, preservation, history and value, with filters, drill-downs and exports."
+          "Reports built from your own records: strategy, composition, documentation, preservation, history and value, with filters, drill-downs and exports."
         )}
       />
 
