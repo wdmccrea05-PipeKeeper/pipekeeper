@@ -9,6 +9,8 @@ import { buildReportItems, filterItems, describeFilters, DEFAULT_FILTERS, buildF
 import { buildUsageEvents } from "./reportUsage";
 import { CORE_REPORTS } from "./reportCatalogCore";
 import { INTELLIGENCE_REPORTS } from "./reportCatalogIntelligence";
+import { buildPairingInsights } from "./pairingInsightsEngine";
+import { enrichReport } from "./reportAnalysis";
 
 export const REPORTS = Object.freeze(
   [...CORE_REPORTS, ...INTELLIGENCE_REPORTS].sort((a, b) => a.order - b.order)
@@ -41,6 +43,7 @@ export function buildReportContext({
   data = {},
   filters = DEFAULT_FILTERS,
   pairing = null,
+  userProfile = null,
   currency = "USD",
   curatorQuestion = "",
   generatedAt = new Date(),
@@ -75,6 +78,8 @@ export function buildReportContext({
     curatorQuestion,
     generatedAt,
     pairing,
+    data,
+    userProfile,
     options: buildFilterOptions(allItems, [...locations, ...humidors]),
     sources: {
       locations,
@@ -96,13 +101,48 @@ export function buildReportContext({
   };
 }
 
+/** Restrict supporting sources to the exact report record population. */
+export function scopeReportContext(context, definition) {
+  const moduleScope = definition.modules;
+  const filters = context.filters || DEFAULT_FILTERS;
+  const effectiveFilters = moduleScope ? {
+    ...filters, modules: Object.fromEntries(Object.entries(filters.modules || DEFAULT_FILTERS.modules).map(([key, enabled]) => [key, Boolean(enabled && moduleScope.includes(key))]))
+  } : filters;
+  const items = moduleScope ? filterItems(context.items, effectiveFilters) : context.items;
+  const ids = Object.fromEntries(["pipe","tobacco","whiskey","cigar","wine"].map(module => [module,new Set(items.filter(item=>item.module===module).map(item=>item.id))]));
+  const entityModule = { Pipe:"pipe", TobaccoBlend:"tobacco", Bottle:"whiskey", Cigar:"cigar", Wine:"wine" };
+  const storageIds = new Set(items.map(item=>item.storageId).filter(Boolean));
+  const sources = {...context.sources};
+  const linked = (name, module, field) => { sources[name]=(sources[name]||[]).filter(entry=>ids[module].has(entry[field])); };
+  for (const [name,module,field] of [
+    ["tastingLogs","whiskey","bottle_id"],["bottleFills","whiskey","bottle_id"],["cigarSessions","cigar","cigar_id"],["cigarRatings","cigar","cigar_id"],
+    ["wineTastings","wine","wine_id"],["wineInspections","wine","wine_id"],["pipeMaintenance","pipe","pipe_id"],["cellarLogs","tobacco","blend_id"],
+  ]) linked(name,module,field);
+  for (const name of ["valuations","collectionActivity"]) sources[name]=(sources[name]||[]).filter(entry=>ids[entityModule[entry.record_entity]]?.has(entry.record_id));
+  sources.smokingLogs=(sources.smokingLogs||[]).filter(entry=>ids.pipe.has(entry.pipe_id)||ids.tobacco.has(entry.blend_id));
+  for (const name of ["humidorReadings","humidorMaintenance"]) sources[name]=(sources[name]||[]).filter(entry=>storageIds.has(entry.humidor_id));
+  const usage = context.usage.filter(entry=>ids[entry.module]?.has(entry.itemId));
+  let pairing = context.pairing;
+  if (["specialization","pairing"].includes(definition.id) && context.data) {
+    const rawPipes=(context.data.pipes||[]).filter(pipe=>ids.pipe.has(pipe.id));
+    const inventory = new Map(items.filter(item=>item.module==="tobacco").map(item=>[item.id,item.quantity]));
+    const rawBlends=(context.data.blends||[]).filter(blend=>ids.tobacco.has(blend.id) && inventory.get(blend.id)>0);
+    const result = buildPairingInsights({pipes:rawPipes,blends:rawBlends,smokingLogs:sources.smokingLogs,userProfile:context.userProfile,
+      blendsPerPipe:definition.id==="specialization"? Math.max(rawBlends.length,1):5});
+    pairing={pairingChart:result.pipeRows,blendRows:result.blendRows};
+  }
+  return {...context,items,filters:effectiveFilters,usage,sources,pairing};
+}
+
 /** Run one report and attach the metadata every export and view needs. */
 export function runReport(reportId, context) {
   const definition = getReport(reportId);
   const generatedAt = context?.generatedAt || new Date();
   let body;
   try {
+    context = scopeReportContext(context, definition);
     body = definition.compute(context) || {};
+    if (!body.empty) body = enrichReport(definition.id, body, context);
   } catch (error) {
     body = { empty: "This report could not be built from the records loaded. Reload and try again." };
     if (typeof console !== "undefined") console.error(`[reporting] ${reportId} failed`, error);
@@ -121,8 +161,9 @@ export function runReport(reportId, context) {
     empty: body.empty || null,
     kpis: body.kpis || [],
     charts: body.charts || [],
-    tables: body.tables || [],
+    tables: (body.tables || []).filter(table => table.rows?.length || table.note),
     insights: body.insights || [],
+    recommendations: body.recommendations || [],
     disclosures: body.disclosures || [],
     question: body.question || "",
   };

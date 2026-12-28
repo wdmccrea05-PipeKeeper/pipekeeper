@@ -21,7 +21,6 @@ import { buildFindings } from "@/lib/actions/collectionFindings";
 import CuratorReportPrompt from "@/components/reports/CuratorReportPrompt";
 import { buildReportContext, runReport, getReport } from "@/lib/reports/reportCatalog";
 import { downloadReportCsv, downloadReportPdf } from "@/lib/reports/reportExport";
-import { buildCollectionReport } from "@/lib/reports/pairingInsightsEngine";
 import { DEFAULT_FILTERS } from "@/lib/reports/reportModel";
 import { filtersForModuleParam } from "@/lib/reports/reportModuleScope";
 import { TEXT_CAPTION, TEXT_SECONDARY } from "@/lib/theme/tokens";
@@ -84,14 +83,15 @@ export default function ReportingCenter() {
     return list;
   }, [enabled]);
 
+  const reportModules = activeReportId ? getReport(activeReportId).modules : null;
   const effectiveModules = useMemo(
     () => ({
-      pipe: Boolean(enabled.pipekeeper && filters.modules.pipe),
-      whiskey: Boolean(enabled.whiskeykeeper && filters.modules.whiskey),
-      cigar: Boolean(enabled.cigarkeeper && filters.modules.cigar),
-      wine: Boolean(enabled.winekeeper && filters.modules.wine),
+      pipe: Boolean(enabled.pipekeeper && filters.modules.pipe && (!reportModules || reportModules.includes("pipe"))),
+      whiskey: Boolean(enabled.whiskeykeeper && filters.modules.whiskey && (!reportModules || reportModules.includes("whiskey"))),
+      cigar: Boolean(enabled.cigarkeeper && filters.modules.cigar && (!reportModules || reportModules.includes("cigar"))),
+      wine: Boolean(enabled.winekeeper && filters.modules.wine && (!reportModules || reportModules.includes("wine"))),
     }),
-    [enabled, filters.modules]
+    [enabled, filters.modules, reportModules]
   );
 
   const data = useReportCenterData({ user, modules: effectiveModules });
@@ -108,38 +108,19 @@ export default function ReportingCenter() {
     retry: false,
   });
 
-  const canExport = Boolean(entitlements.canUse("EXPORT_REPORTS")) && access.data?.canExport === true;
+  const canExport = Boolean(entitlements.canUse("EXPORT_REPORTS")) && access.data?.canExport === true && !data.isError && !data.isLoading;
   const currency = user?.currency || "USD";
-
-  const pairing = useMemo(() => {
-    if (activeReportId !== "pairing") return null;
-    return buildCollectionReport({
-      data: {
-        pipes: data.pipes,
-        blends: data.blends,
-        smokingLogs: data.smokingLogs,
-        bottles: [],
-        tastingLogs: [],
-        cigars: [],
-        cigarSessions: [],
-        wines: [],
-        wineTastings: [],
-        userProfile: user,
-      },
-      options: { modules: effectiveModules, blendsPerPipe: 5, includePhotos: false, includeExplanations: true },
-    });
-  }, [activeReportId, data.pipes, data.blends, data.smokingLogs, effectiveModules, user]);
 
   const context = useMemo(
     () =>
       buildReportContext({
         data,
-        filters,
-        pairing,
+        filters: { ...filters, modules: effectiveModules },
+        userProfile: user,
         currency,
         curatorQuestion: filters.curatorQuestion || "",
       }),
-    [data, filters, pairing, currency]
+    [data, filters, effectiveModules, user, currency]
   );
 
   const result = useMemo(() => runReport(activeReportId || "overview", context), [activeReportId, context]);
@@ -148,7 +129,8 @@ export default function ReportingCenter() {
   // Collection Health review uses, scoped by the report's own filters. A change
   // made here recalculates the report from the stored records.
   const reportFindings = useMemo(() => {
-    const inScope = new Set((context.items || []).map((item) => item.id));
+    const moduleScope = activeReportId ? getReport(activeReportId).modules : null;
+    const inScope = new Set((context.items || []).filter(item => !moduleScope || moduleScope.includes(item.module === "tobacco" ? "pipe" : item.module)).map(item => item.id));
     const scoped = (records) => (records || []).filter((record) => inScope.has(record.id));
     const collections = [];
 
@@ -168,6 +150,7 @@ export default function ReportingCenter() {
     });
   }, [
     context,
+    activeReportId,
     effectiveModules,
     data.pipes,
     data.blends,
@@ -185,6 +168,7 @@ export default function ReportingCenter() {
   );
 
   const handleExport = async (kind) => {
+    if (data.isError || data.isLoading) return;
     setExporting(kind);
     try {
       const response = await base44.functions.invoke("reportCenter", { action: "authorize" });
@@ -253,7 +237,7 @@ export default function ReportingCenter() {
               filters={filters}
               onChange={setFilters}
               options={context.options}
-              availableModules={availableModules}
+              availableModules={availableModules.filter(module => !reportModules || reportModules.includes(module.key))}
               showCuratorQuestion={activeReportId === "custom-curator"}
               disabled={isLoading}
               onReset={() => setFilters({ ...DEFAULT_FILTERS, year: String(new Date().getFullYear()), curatorQuestion: "" })}
