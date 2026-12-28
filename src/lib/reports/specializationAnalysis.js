@@ -61,7 +61,7 @@ export function analyzeSpecializations(ctx) {
       ...pipeRow(pipe), focus: focus.map(label).join(", ") || "Not recorded", focusCount: focus.length,
       sessions: history?.count || 0, last: history?.last || null,
       evaluated: matches.length, strong: comparable ? strong.length : null, bestScore: comparable ? matches[0].score : null,
-      topMatches: matches.slice(0, 3).map(match => match.blendName + " (" + match.score.toFixed(1) + "/10)").join("; ") || "Not evaluated",
+      topMatches: matches.slice(0, 5).map(match => match.blendName + " (" + match.score.toFixed(1) + "/10" + (match.confidence != null ? ", "+Math.round(match.confidence*100)+"% confidence" : "") + ")").join("; ") || "Not evaluated",
       observedBlends: [...(observed.get(pipe.id) || [])].sort((a,b) => (pairCounts.get(pipe.id+":"+b)||0)-(pairCounts.get(pipe.id+":"+a)||0)).map(id => blendNames.get(id) + " (" + pairCounts.get(pipe.id+":"+id) + ")").join("; ") || "No linked logs",
       status: !focus.length ? "Review designation" : !comparable ? "Insufficient eligible data" : strong.length ? "Strong modeled coverage" : "Review modeled fit",
     };
@@ -84,6 +84,21 @@ export function analyzeSpecializations(ctx) {
     id: row.blendId, module: "tobacco", detailPath: "/TobaccoDetail?id=" + encodeURIComponent(row.blendId),
     name: row.name, family: row.type || "Unclassified", best: row.bestPipeName, score: row.score,
   }));
+  // Compare recorded contents against modeled coverage independently by blend family and cut.
+  const bestByBlend = new Map(blendRows.map(row=>[row.id,row]));
+  const breakdown = new Map();
+  for (const blend of blends) {
+    const best = bestByBlend.get(blend.id);
+    for (const [dimension,value] of [["Family",blend.category],["Cut",blend.subCategory]]) {
+      const name=value||"Not recorded",key=dimension+":"+name;
+      const row=breakdown.get(key)||{dimension,name,records:0,stocked:0,ounces:0,evaluated:0,strong:0,scores:[]};
+      row.records++; row.ounces+=blend.quantity||0;
+      if(blend.quantity>0)row.stocked++;
+      if(best){row.evaluated++;row.scores.push(best.score);if(best.score>=8)row.strong++;}
+      breakdown.set(key,row);
+    }
+  }
+  const cellarRows=[...breakdown.values()].map(row=>({...row,ounces:round(row.ounces,1),meanBest:row.scores.length?round(row.scores.reduce((a,b)=>a+b,0)/row.scores.length,1):null})).sort((a,b)=>a.dimension.localeCompare(b.dimension)||b.records-a.records||a.name.localeCompare(b.name));
   const weakBlends = blendRows.filter(row => row.score < 8);
   const changeRows = (ctx.sources.collectionActivity || []).filter(entry => entry.event_type === "specialization_changed" && pipes.some(pipe => pipe.id === entry.record_id))
     .sort((a,b) => String(b.occurred_at).localeCompare(String(a.occurred_at)))
@@ -93,7 +108,7 @@ export function analyzeSpecializations(ctx) {
       { label: "Pipes with a specialization", value: specialized.length, sub: percent(specialized.length,pipes.length)+"% of "+pipes.length+" pipes" },
       { label: "Without a designation", value: unspecialized.length },
       { label: "Distinct designations", value: groups.size, sub: multiple.length+" multi-designation pipes" },
-      { label: "Blend records in scope", value: blends.length, sub: blendRows.length+" eligible for scoring" },
+      { label: "Blend records in scope", value: blends.length, sub: blendRows.length+" evaluated against eligible pipes" },
       { label: "Pipes with strong modeled coverage", value: supported.length, sub: evaluated.length+" evaluated; "+(pipes.length-evaluated.length)+" not evaluated" },
       { label: "Pipes with linked usage history", value: logged.length, sub: percent(logged.length,pipes.length)+"% of pipes" },
     ],
@@ -105,14 +120,15 @@ export function analyzeSpecializations(ctx) {
       { id: "designations", title: "Designation coverage and concentration", columns:[col("name","Designation"),col("pipes","Pipes","number"),col("share","Share of pipes","percent"),col("evaluated","Evaluated","number"),col("covered","Strong fit pipes","number"),col("strongBlends","Unique strong blends","number"),col("meanBest","Mean best /10","number")], rows:groupRows, note:"Counts overlap for multi-designation pipes. Compatibility is calculated for each entire pipe, not independently for each tag." },
       { id: "pipe-detail", title: "Every pipe: designation and logged history", columns:[col("name","Pipe"),col("maker","Maker"),col("shape","Shape"),col("focus","Designation"),col("sessions","Logs","number"),col("last","Last logged","date")], rows },
       { id: "pipe-coverage", title: "Every pipe: modeled cellar coverage", columns:[col("name","Pipe"),col("evaluated","Pairs scored","number"),col("strong","Strong blends","number"),col("bestScore","Best /10","number"),col("status","Review status")], rows },
-      { id: "pipe-matches", title: "Modeled relationships and observed pair history", columns:[col("name","Pipe"),col("topMatches","Top 3 modeled fits"),col("observedBlends","Previously logged owned blends (count)")], rows:rows.filter(row=>row.evaluated || row.observedBlends!=="No linked logs"), note:"Modeled scores are estimates, not observed preferences. Logged counts cover linked in-scope blend records only." },
+      { id: "pipe-matches", title: "Modeled relationships and observed pair history", columns:[col("name","Pipe"),col("topMatches","Top 5 modeled fits"),col("observedBlends","Previously logged owned blends (count)")], rows:rows.filter(row=>row.evaluated || row.observedBlends!=="No linked logs"), note:"Modeled scores are estimates, not observed preferences. Confidence describes record completeness, not certainty of fit. Logged counts cover linked in-scope blend records only." },
+      { id: "cellar-composition", title: "Cellar family and cut coverage", columns:[col("dimension","Dimension"),col("name","Classification"),col("records","Records","number"),col("stocked","Positive stock","number"),col("ounces","Owned oz","number"),col("evaluated","Evaluated","number"),col("strong","Strong fit","number"),col("meanBest","Mean best /10","number")], rows:cellarRows, note:"A blend is represented once in each dimension. Zero or unknown inventory and excluded records are not scored; unknown best scores are blank." },
       { id: "cellar-gaps", title: "Eligible blend records without a strong modeled pipe fit", columns:[col("name","Blend"),col("family","Family"),col("best","Best modeled pipe"),col("score","Score /10","number")], rows:weakBlends, note:"A low score is a reason to verify classification or measurements; it does not establish a need for another pipe." },
       { id: "unspecialized", title: "Pipes without a specialization", columns:[col("name","Pipe"),col("maker","Maker"),col("shape","Shape"),col("sessions","Linked logs","number")], rows:unspecialized },
       { id: "changes", title: "Recorded specialization changes", columns:[col("name","Pipe"),col("at","Date","date"),col("change","Change"),col("detail","Recorded detail")], rows:changeRows },
     ],
     insights: [
-      { title:"Designation coverage", text:specialized.length+" of "+pipes.length+" pipes have a recorded designation; "+multiple.length+" have more than one. The collection has "+groups.size+" distinct designations across "+specialized.reduce((sum,row)=>sum+row.focusCount,0)+" assignments." },
-      { title:"Concentration", text:groupRows.length ? groupRows[0].name+" appears on "+groupRows[0].pipes+" pipes ("+groupRows[0].share+"%). "+groupRows.filter(row=>row.pipes===1).length+" designations appear on just one pipe. Overlap alone does not imply redundancy." : "No designation distribution can be established." },
+      { title:"Designation coverage", text:specialized.length+" of "+pipes.length+" pipes have a recorded designation; "+multiple.length+" have more than one. The collection has "+groups.size+" distinct designation(s) across "+specialized.reduce((sum,row)=>sum+row.focusCount,0)+" assignment(s)." },
+      { title:"Concentration", text:groupRows.length ? groupRows[0].name+" appears on "+groupRows[0].pipes+" pipe(s) ("+groupRows[0].share+"%). "+groupRows.filter(row=>row.pipes===1).length+" designations appear on just one pipe. Overlap alone does not imply redundancy." : "No designation distribution can be established." },
       { title:"Cellar alignment", text:evaluated.length ? supported.length+" of "+evaluated.length+" evaluated pipes have at least one modeled score of 8/10 or higher; "+noStrong.length+" do not. "+weakBlends.length+" of "+blendRows.length+" eligible blend records have no strong modeled pipe fit." : "No eligible pipe/blend pairs could be evaluated; coverage is unknown, not zero." },
       { title:"Observed history", text:logged.length+" of "+pipes.length+" pipes have linked historical logs. "+(pipes.length-logged.length)+" have no linked log in the loaded history; this does not establish actual non-use." },
     ],
@@ -122,6 +138,6 @@ export function analyzeSpecializations(ctx) {
       ...(pipes.length-logged.length ? [{title:"Improve historical evidence",text:"Reconcile missing or unlinked historical records if available. Treat modeled scores separately from observed history."}] : []),
       ...(evaluated.length < pipes.length ? [{title:"Check analysis eligibility",text:"Review archived, excluded or unknown inventory records and the current filters before interpreting uncovered designations."}] : []),
     ],
-    disclosures:["Designations describe documented classification, not prescribed use. Scores are canonical 0–10 estimates using the whole pipe profile and active, non-excluded blend records with positive recorded inventory. Strong coverage uses an 8/10 reporting threshold; it is not an acquisition or consumption recommendation.", "The filters select collection records by their acquisition/creation date; the linked history shown is all recorded history for those records. No missing history or stock is assumed."],
+    disclosures:["Designations describe documented classification, not prescribed use. Scores are canonical 0–10 estimates using the whole pipe profile and active, non-excluded blend records with positive recorded inventory. Strong coverage uses an 8/10 reporting threshold; it is not an acquisition or consumption recommendation."],
   };
 }

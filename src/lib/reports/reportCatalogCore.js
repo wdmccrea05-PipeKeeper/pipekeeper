@@ -328,6 +328,7 @@ const pairing = {
             { key: "specialization", label: "Specialization" },
             { key: "blend", label: "Blend" },
             { key: "score", label: "Score /10", align: "right", format: "number" },
+            { key: "confidence", label: "Data confidence", align: "right", format: "percent" },
             { key: "why", label: "Criteria met" },
           ],
           rows: rows.flatMap((row) =>
@@ -339,10 +340,11 @@ const pairing = {
               specialization: row.specialization || "—",
               blend: match.blendName,
               score: match.score,
+              confidence: match.confidence != null ? Math.round(match.confidence*100) : null,
               why: match.why || "",
             }))
           ),
-          note: "Scores are descriptive comparisons between records you already own. They are not purchase recommendations.",
+          note: "Scores are descriptive comparisons between records you already own. Confidence describes completeness of the data. Only active, non-excluded blends with positive recorded stock are eligible.",
         },
       ],
       insights: [

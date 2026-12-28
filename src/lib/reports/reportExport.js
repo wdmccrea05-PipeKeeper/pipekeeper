@@ -24,7 +24,7 @@ function formatDate(value) {
 }
 
 function formatCell(value, column) {
-  if (value == null || value === "") return "";
+  if (value == null || value === "" || value === "—") return "";
   if (column?.format === "currency") {
     const number = Number(value);
     return Number.isFinite(number) ? number.toFixed(2) : String(value);
@@ -143,8 +143,10 @@ export function createReportPdf(result) {
     y+=gap;
   };
   const heading=title=>{
-    ensure(13); font(11,true,ACCENT);
-    doc.text(safe(title),PAGE.margin,y+4); y+=7;
+    font(11,true,ACCENT);
+    const lines=wrap(title); const h=lines.length*4.8+3;
+    ensure(h+7); font(11,true,ACCENT);
+    doc.text(lines,PAGE.margin,y+4); y+=h;
   };
   paragraph(result.title,{size:19,bold:true,gap:3});
   paragraph(result.description,{size:10,color:MUTED});
@@ -189,8 +191,8 @@ export function createReportPdf(result) {
     for(const chart of result.charts||[]){
       const data=(chart.data||[]).filter(row=>row.value!=null&&Number.isFinite(Number(row.value)));
       if(!data.length)continue;
-      heading(chart.title);
       const trend=chart.type==="line"&&data.length>1;
+      ensure(trend?61:21);heading(chart.title);
       if(trend){
         ensure(47);
         const min=Math.min(0,...data.map(row=>Number(row.value))),max=Math.max(1,...data.map(row=>Number(row.value)));
@@ -242,6 +244,8 @@ export function createReportPdf(result) {
         font(8,false,INK);
         const cells=columns.map((col,i)=>wrap(formatCell(row[col.key],col)||"-",widths[i]-3));
         const count=Math.max(...cells.map(cell=>cell.length),1);
+        const rowHeight=count*3.5+3;
+        if(rowHeight<=220 && y+rowHeight>BOTTOM){nextPage();tableHeader(true);}
         let offset=0;
         while(offset<count){
           if(BOTTOM-y<9){nextPage();tableHeader(true);}
