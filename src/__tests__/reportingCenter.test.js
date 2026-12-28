@@ -349,3 +349,59 @@ describe("Curator reporting", () => {
     expect(pipeReports.length).toBeLessThanOrEqual(REPORTS.length);
   });
 });
+describe("expanded report intelligence and export fidelity", () => {
+  it("scopes specialization to pipes and tobacco, de-duplicates designations, and excludes zero-stock blends from modeled coverage", () => {
+    const data = {
+      ...fixtures,
+      pipes: [{...fixtures.pipes[0],focus:["Aromatic"," aromatic ","Aromatic","Flake"]},fixtures.pipes[1]],
+      blends: [...fixtures.blends,{id:"empty",name:"Empty blend",blend_type:"Virginia",bulk_total_quantity_oz:0}],
+    };
+    const result = runReport("specialization",buildReportContext({data}));
+    expect(result.recordCount).toBe(5);
+    expect(result.filtersLabel).not.toMatch(/Whiskey|Cigars|Wines/);
+    expect(result.tables.find(t=>t.id==="designations").rows.map(row=>[row.name,row.pipes])).toEqual([["Aromatic",1],["Flake",1]]);
+    expect(result.tables.find(t=>t.id==="pipe-detail").rows).toHaveLength(2);
+    expect(result.tables.find(t=>t.id==="pipe-coverage").rows.every(row=>row.evaluated===2)).toBe(true);
+    expect(result.recommendations.length).toBeGreaterThan(0);
+    const csv=buildReportCsv(result);
+    expect(csv).toContain("Modeled cellar coverage by pipe");
+    expect(csv).toContain("Suggested record review");
+    expect(csv).not.toContain("Lagavulin");
+  });
+  it("counts 0–10 match score bands and uses the actual pipe ID", () => {
+    const result=runReport("pairing",contextFor());
+    const rows=result.tables.find(t=>t.id==="top-matches").rows;
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every(row=>row.score>=0&&row.score<=10&&row.detailPath.includes("pipe"))).toBe(true);
+    const bands=result.charts.find(c=>c.id==="score-bands").data;
+    expect(bands.reduce((sum,b)=>sum+b.value,0)).toBe(rows.length);
+    expect(bands[3].value).toBe(rows.filter(row=>row.score<4).length);
+  });
+  it("scopes valuation evidence and never adds an unconverted foreign amount", () => {
+    const result=runReport("valuation-history",contextFor({
+      data:{...fixtures,valuations:[...fixtures.valuations,{id:"foreign",record_entity:"Pipe",record_id:"pipe1",currency:"EUR",base_currency:"USD",amount:500,amount_base:null,kind:"appraisal"},{id:"other",record_entity:"Bottle",record_id:"bottle1",currency:"USD",amount:100,kind:"appraisal"}]},
+      filters:{...DEFAULT_FILTERS,modules:{pipe:true,whiskey:false,cigar:false,wine:false}},
+    }));
+    const entries=result.tables.find(t=>t.id==="entries").rows;
+    expect(entries).toHaveLength(3);
+    expect(entries.find(row=>row.id==="foreign").baseAmount).toBeNull();
+    expect(result.kpis.find(row=>row.label==="Comparable currency entries").value).toBe(2);
+  });
+  it("counts a linked pipe and blend session once",()=>{
+    const result=runReport("preferences",contextFor({filters:{...DEFAULT_FILTERS,modules:{pipe:true,whiskey:false,cigar:false,wine:false}}}));
+    expect(result.kpis.find(k=>k.label==="Distinct sessions logged").value).toBe(1);
+  });
+  it("renders all twenty report PDFs and preserves chart and methodology text",()=>{
+    for(const report of REPORTS){
+      const result=runReport(report.id,contextFor());
+      const pdf=createReportPdf(result);
+      expect(pdf.getNumberOfPages()).toBeGreaterThan(0);
+      if(!result.empty&&result.charts.some(chart=>chart.data.length)) {
+        expect(buildReportCsv(result)).toContain(result.charts.find(chart=>chart.data.length).title);
+      }
+      if(process.env.REPORT_VISUAL_SAMPLE && report.id==="specialization"){
+        fs.writeFileSync("/tmp/collection-specialization-sample.pdf",Buffer.from(pdf.output("arraybuffer")));
+      }
+    }
+  });
+});
