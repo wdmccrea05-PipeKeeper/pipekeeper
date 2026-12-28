@@ -12,14 +12,16 @@ const known = v => !!clean(v) && !/^(unknown|unclassified|unspecified|other|n\/a
 const pct = (n,d) => d ? Math.round(n/d*100) : 0;
 const positive = v => Number.isFinite(Number(v)) && Number(v)>0;
 const ordered = (a,b) => String(a).localeCompare(String(b));
-const columns = (...pairs) => pairs.map(([key,label])=>({key,label}));
+const columns = (...pairs) => pairs.map(([key,label])=>({key,label,...(["evidence","action","history","leading","rare","interpretation","designatedNames","records"].includes(key)?{pdfWidth:2}:["compatibleCount","strongCount","blends","covered","designated","designatedCoverage","distinct","sessions"].includes(key)?{pdfWidth:0.65}:{} )}));
 const table = (id,title,cols,rows,note) => ({id,title,columns:columns(...cols),rows,note});
 const keyOf = i => i.module+":"+i.id;
 const current = r => isActiveRecord(r) && r.retired!==true && (!r.lifecycle_status || clean(r.lifecycle_status)==="active");
 const familyKey = v => {
   const s=clean(v).replace(/\s*[/&+]\s*/g," ");
   if (/^(vaper|va per|virginia perique)$/.test(s)) return "virginia perique";
-  if (/^(english|balkan|english balkan)$/.test(s)) return "english balkan";
+  if (/^(english|balkan|english balkan|latakia blend|full english oriental|oriental turkish)$/.test(s)) return "english balkan";
+  if (/^(aromatics?|light aromatics?|medium aromatics?|heavy aromatics?)$/.test(s)) return "aromatic";
+  if (/^(burley based|burley)$/.test(s)) return "burley";
   if (/^(va|straight virginia|virginia)$/.test(s)) return "virginia";
   return s;
 };
@@ -28,7 +30,7 @@ const cutKey = v => {
   return /^(flake|broken flake|navy flake)$/.test(s) ? "flake family" : s;
 };
 const declared = (p,dimension,label) => (p.specialization||[]).some(focus=>{
-  const text=clean(focus).replace(/\s+(specialist|specialization|dedicated)$/,"").replace(/^dedicated (to )?/,"");
+  const text=clean(focus).replace(/\s+(specialist|specialization|dedicated|only)$/,"").replace(/^dedicated (to )?/,"");
   return (dimension==="Family" ? familyKey(text):cutKey(text))===label;
 });
 const familyLabel = v => v==="virginia perique"?"Virginia / Perique":v==="english balkan"?"English / Balkan":v;
@@ -149,15 +151,18 @@ const profiles={
 };
 function overlapOf(items,pipeAnalysis,usage){
   const rows=[];
+  const assessment=[];
   const count=i=>usage.get(keyOf(i))?.size||0;
   const record=(module,group,evidence)=>rows.push({module:MODULE_LABELS[module],records:group.map(i=>i.name).join(" / "),evidence,
     history:group.map(i=>i.name+": "+count(i)+" linked logs"+(i.rating?" · rating "+i.rating:"")+(i.favorite?" · favorite":"")).join("; "),
     detailPath:group[0].detailPath,ids:group.map(i=>i.id)});
   // Physical similarity alone does not establish functional redundancy.
   const buckets=new Map();
+  let measured=0, comparablePairs=0;
   for(const p of pipeAnalysis.pipes){
     const r=p.raw;
     if(!known(r.shape)||!known(r.bowl_material)||!positive(r.bowl_diameter_mm)||!positive(r.bowl_depth_mm))continue;
+    measured++;
     const key=clean(r.shape)+"|"+clean(r.bowl_material);
     if(!buckets.has(key))buckets.set(key,[]);
     buckets.get(key).push(p);
@@ -167,21 +172,27 @@ function overlapOf(items,pipeAnalysis,usage){
     if(Math.abs(x.raw.bowl_diameter_mm-y.raw.bowl_diameter_mm)>2||Math.abs(x.raw.bowl_depth_mm-y.raw.bowl_depth_mm)>5)continue;
     const set=p=>new Set([...((pipeAnalysis.rowMap.get(p.id)||new Map()).entries())].filter(([,m])=>compatible(m)).map(([id])=>id));
     const xs=set(x),ys=set(y),intersection=[...xs].filter(id=>ys.has(id)).length,union=new Set([...xs,...ys]).size;
+    if(xs.size>=2&&ys.size>=2)comparablePairs++;
     if(intersection<2||intersection/union<T.overlap)continue;
     record("pipe",[x,y],x.raw.shape+" / "+x.raw.bowl_material+"; measured chambers "+x.raw.bowl_diameter_mm+"×"+x.raw.bowl_depth_mm+" vs "+y.raw.bowl_diameter_mm+"×"+y.raw.bowl_depth_mm+" mm; "+intersection+"/"+union+" compatible blend overlap ("+pct(intersection,union)+"%)"+". Designations: "+(x.specialization.join(", ")||"none")+" vs "+(y.specialization.join(", ")||"none"));
   }
+  if(items.some(i=>i.module==="pipe"))assessment.push({module:"Pipes",eligible:measured,total:items.filter(i=>i.module==="pipe").length,detail:comparablePairs+" physically comparable pairs had at least two reliable compatible relationships each; "+rows.length+" candidate pairs exceeded the overlap threshold."});
   for(const [module,fields] of Object.entries(profiles)){
     const groups=new Map();
-    for(const i of items.filter(x=>x.module===module)){
+    const population=items.filter(x=>x.module===module);
+    let eligible=0;
+    for(const i of population){
       const values=fields.map(([,get])=>get(i));
       if(!values.every(known))continue;
+      eligible++;
       const key=values.map(clean).join("|");
       if(!groups.has(key))groups.set(key,{items:[],values});
       groups.get(key).items.push(i);
     }
     for(const g of groups.values())if(g.items.length>1)record(module,g.items,fields.map(([label],n)=>label+": "+g.values[n]).join(" · ")+"; similar documented profile, not duplicate identity");
+    if(population.length)assessment.push({module:MODULE_LABELS[module],eligible,total:population.length,detail:[...groups.values()].filter(g=>g.items.length>1).length+" matching profile groups among records with all required profile fields."});
   }
-  return rows;
+  return {rows,assessment};
 }
 
 export function buildCollectionStrategy(ctx,{complete=true}={}){
@@ -194,7 +205,7 @@ export function buildCollectionStrategy(ctx,{complete=true}={}){
     usage.get(key).add(e.sessionKey);
   }
   const diversity=diversityOf(items);
-  const overlaps=overlapOf(items,pipe,usage);
+  const {rows:overlaps,assessment:overlapAssessment}=overlapOf(items,pipe,usage);
   const preferences=[];
   for(const module of Object.keys(sources)){
     const population=items.filter(i=>i.module===module);
@@ -226,19 +237,21 @@ export function buildCollectionStrategy(ctx,{complete=true}={}){
   for(const row of diversity.filter(r=>r.knownCount>=4&&r.topShare>=60))decision("3 · Optional strategy","Diversity concentration",row.module+" · "+row.dimension,row.top,"Check whether concentration reflects your intended collection; breadth is a preference, not a deficiency.");
   for(const row of preferences.filter(r=>r.unlogged))decision("2 · Verify evidence","History coverage",row.module,row.unlogged+" records have no linked history","Reconcile existing logs where available; absence of a log does not imply non-use.");
   decisions.sort((a,b)=>ordered(a.priority,b.priority)||ordered(a.category,b.category)||ordered(a.finding,b.finding));
-  return {items,pipe,diversity,overlaps,preferences,decisions,complete};
+  return {items,pipe,diversity,overlaps,overlapAssessment,preferences,decisions,complete};
 }
 
 export function strategyInsights(a){
   const {coverage,lanes}=a.pipe;
   const gaps=coverage.filter(r=>r.status==="Coverage gap").length,unknown=coverage.filter(r=>r.status==="Uncertain").length;
   const specs=lanes.filter(r=>r.status==="Specialization gap").length;
-  const concentrated=a.diversity.filter(r=>r.knownCount>=4&&r.topShare>=60).length;
+  const concentrations=a.diversity.filter(r=>r.knownCount>=4&&r.topShare>=60).sort((a,b)=>b.topShare-a.topShare||b.topCount-a.topCount);
+  const concentrated=concentrations.length;
   const out=[];
-  if(coverage.length)out.push({title:"Functional coverage vs specialization",text:coverage.filter(r=>r.status==="Covered").length+" of "+coverage.length+" eligible stocked blends have a modeled compatible pipe; "+gaps+" modeled coverage gaps and "+unknown+" uncertain. "+specs+" family/cut categories have compatible coverage but no declared specialization. These are separate findings; a specialization gap is not a functional gap."});
-  out.push({title:"Diversity and overlap",text:concentrated+" measured dimensions are concentrated (60% or more in one category, at least four known records); "+a.overlaps.length+" candidate overlap groups or pairs were identified. Neither is inherently a problem; preferences and provenance may explain them."});
+  if(coverage.length)out.push({title:"Functional coverage vs specialization",text:coverage.filter(r=>r.status==="Covered").length+" of "+coverage.length+" eligible stocked blends have a modeled compatible pipe; "+gaps+" modeled coverage gaps and "+unknown+" uncertain. "+specs+" family/cut categories have compatible coverage but no declared specialization. These are separate findings; a specialization gap is not a functional gap."+(gaps?" First coverage review: "+coverage.filter(r=>r.status==="Coverage gap").slice(0,3).map(r=>r.name).join(", ")+".":"")+(specs?" Optional designation review: "+lanes.filter(r=>r.status==="Specialization gap").slice(0,3).map(r=>r.category+" — "+r.best).join("; ")+".":"")});
+  out.push({title:"Diversity and overlap",text:concentrated+" measured dimensions are concentrated (60% or more in one category, at least four known records); "+a.overlaps.length+" candidate overlap groups or pairs were identified. Neither is inherently a problem; preferences and provenance may explain them."+(concentrations.length?" Most concentrated: "+concentrations.slice(0,3).map(r=>r.module+" / "+r.dimension+" — "+r.top).join("; ")+".":"")+(a.overlaps.length?" First overlap to review: "+a.overlaps[0].records+".":"")});
+  if(a.overlapAssessment.length)out.push({title:"Overlap assessment limits",text:a.overlapAssessment.map(r=>r.module+": "+r.eligible+"/"+r.total+" records had the required attributes").join("; ")+". No flagged overlap does not establish that all records are distinct."});
   const sessions=a.preferences.filter(r=>r.sessions>0).length;
-  out.push({title:"Recorded practice and preferences",text:sessions+" of "+a.preferences.length+" represented record types have linked session history. Compare the category shares and favorite/rating indicators, not consumption quantities; no linked log does not establish non-use."});
+  out.push({title:"Recorded practice and preferences",text:sessions+" of "+a.preferences.length+" represented record types have linked session history. Compare the category shares and favorite/rating indicators, not consumption quantities; no linked log does not establish non-use."+(sessions?" Observed leading categories: "+a.preferences.filter(r=>r.sessions).map(r=>r.module+" — "+r.leading).join("; ")+".":"")});
   return out;
 }
 
@@ -251,6 +264,10 @@ export const STRATEGY_REPORT={
     const {coverage,lanes}=a.pipe;
     const gap=coverage.filter(r=>r.status==="Coverage gap"),unknown=coverage.filter(r=>r.status==="Uncertain"),covered=coverage.filter(r=>r.status==="Covered"),spec=lanes.filter(r=>r.status==="Specialization gap");
     const excluded=ctx.items.length-a.items.length;
+    const categories=new Set(),shortlist=[];
+    for(const d of a.decisions)if(!categories.has(d.category)){categories.add(d.category);shortlist.push(d);}
+    const executive=[...shortlist.slice(0,6)];
+    if(executive.length<6)executive.push(...a.decisions.filter(d=>!executive.includes(d)).slice(0,6-executive.length));
     return {
       kpis:[
         {label:"Active records analyzed",value:a.items.length,sub:excluded+" other records outside active stock scope"},
@@ -260,13 +277,14 @@ export const STRATEGY_REPORT={
         {label:"Concentrated dimensions",value:a.diversity.filter(r=>r.knownCount>=4&&r.topShare>=60).length,sub:"Descriptive, not a deficiency"},
       ],
       insights:strategyInsights(a),
-      recommendations:a.decisions.slice(0,6).map(d=>({title:d.priority+": "+d.finding,text:d.category+" — "+d.evidence+". "+d.action})),
+      recommendations:executive.map(d=>({title:d.priority+": "+d.finding,text:d.category+" — "+d.evidence+". "+d.action})),
       charts:coverage.length?[{id:"strategy-coverage",type:"bar",title:"Modeled coverage of eligible stocked blends",data:[{name:"Covered",value:covered.length},{name:"Coverage gap",value:gap.length},{name:"Uncertain",value:unknown.length}],drillIds:{"Covered":covered.map(r=>r.id),"Coverage gap":gap.map(r=>r.id),"Uncertain":unknown.map(r=>r.id)}}]:[],
       tables:[
         table("strategy-decisions","Prioritized decision register",[["finding","Finding"],["priority","Priority"],["category","Type"],["evidence","Evidence"],["action","Decision / review"]],a.decisions,"Priority 1: modeled functional gap; 2: verify evidence; 3: optional collection strategy. Nothing is changed automatically."),
         table("strategy-coverage-detail","Functional coverage by owned blend",[["name","Blend"],["category","Family"],["cut","Cut"],["status","Assessment"],["compatibleCount","Compatible"],["strongCount","Strong"],["best","Best modeled score"],["evidence","Evidence"]],coverage,"Compatible ≥6/10, strong ≥8/10; confidence ≥0.6/1 for classification. All eligible pipe scores are considered. No active pipe means a gap only in the selected records."),
-        table("strategy-specialization","Specialization by family and cut",[["category","Category"],["dimension","Dimension"],["status","Assessment"],["blends","Blends"],["covered","Covered"],["designated","Designated pipes"],["designatedCoverage","Covered by designation"],["designatedNames","Recorded designations"],["best","Leading compatible candidate"]],lanes,"A specialization gap requires every eligible blend in the category to have reliable modeled coverage and no explicit category dedication. Flake includes broken flake/navy flake; English and Balkan are grouped. Exact blend dedication does not imply category dedication."),
+        table("strategy-specialization","Specialization by family and cut",[["category","Category"],["dimension","Dimension"],["status","Assessment"],["blends","Blends"],["covered","Covered"],["designated","Designated pipes"],["designatedCoverage","Covered by designation"],["designatedNames","Recorded designations"],["best","Leading compatible candidate"]],lanes,"A specialization gap requires every eligible blend in the category to have reliable modeled coverage and no explicit category dedication. Flake includes broken flake/navy flake; English/Balkan, Latakia and Oriental/Turkish are grouped as a family; aromatic intensity designations count toward the aromatic family. Exact blend dedication does not imply category dedication. Cut designations are recorded intent, not a separate scoring rule."),
         table("strategy-diversity","Collection diversity and concentration",[["module","Record type"],["dimension","Dimension"],["recorded","Known / total"],["distinct","Distinct"],["top","Largest known group"],["rare","Single-record categories"],["interpretation","Interpretation"]],a.diversity,"Singletons describe breadth within owned records; absent categories cannot be inferred without an explicit reference universe."),
+        table("strategy-overlap-evidence","Overlap assessment coverage",[["module","Record type"],["eligible","Eligible records"],["total","Active records"],["detail","Evidence available"]],a.overlapAssessment,"Missing profile fields or measurements prevent an overlap conclusion; absence of a candidate is not proof of uniqueness."),
         table("strategy-overlap","Potential redundancy and profile overlap",[["records","Records"],["module","Record type"],["evidence","Similarity evidence"],["history","Recorded distinctions / history"]],a.overlaps,"Pipes require same recorded shape/material, chamber diameter within 2 mm, depth within 5 mm, and ≥75% overlap with at least two reliable compatible blends. Other modules use fully recorded matching profiles; these are not duplicate identities."),
         table("strategy-preferences","Recorded preferences and history alignment",[["module","Record type"],["records","Records"],["linked","With linked logs"],["sessions","Distinct sessions"],["leading","Leading logged category vs record share"],["signals","Personal indicators"],["interpretation","Interpretation"]],a.preferences,"One event can touch a pipe and a blend. Counts are separate per record type, never summed across modules."),
       ],

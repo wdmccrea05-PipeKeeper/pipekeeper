@@ -83,7 +83,7 @@ export default function ReportResultView({ result, onDrill, onExportCsv, onExpor
           )}
           {result.recommendations?.length > 0 && (
             <div className="rounded-xl p-4 space-y-3 border">
-              <h3 className="text-sm font-semibold" style={{ color: TEXT_PRIMARY }}>Suggested record review</h3>
+              <h3 className="text-sm font-semibold" style={{ color: TEXT_PRIMARY }}>{result.id==="strategy"?"Prioritized decisions":"Suggested record review"}</h3>
               {result.recommendations.map(entry => (
                 <div key={entry.title}>
                   <p className="text-xs font-semibold" style={{ color: TEXT_CAPTION }}>{entry.title}</p>
@@ -103,7 +103,7 @@ export default function ReportResultView({ result, onDrill, onExportCsv, onExpor
 
           {result.tables.length > 0 && (
             <div className="space-y-4">
-              {result.tables.filter(table => table.rows?.length).map((table) => (
+              {result.tables.filter(table => table.rows?.length || table.note).map((table) => (
                 <ReportTable key={table.id} table={table} />
               ))}
             </div>

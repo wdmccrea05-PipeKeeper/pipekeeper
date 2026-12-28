@@ -26,7 +26,8 @@ export default function ReportTable({ table }) {
   if (!table || table.rows.length === 0) {
     return (
       <div className="rounded-xl p-5 text-sm" style={{ border: "1px solid rgba(180,140,75,0.16)", color: TEXT_CAPTION }}>
-        {table?.title}: nothing to show in the current filter.
+        {table?.title}: no rows in the current filter.
+        {table?.note && <p className="mt-2">{table.note}</p>}
       </div>
     );
   }

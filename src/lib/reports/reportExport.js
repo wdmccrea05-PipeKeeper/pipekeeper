@@ -71,7 +71,7 @@ export function buildReportCsv(result) {
     rows.push([]);
   });
   result.tables.forEach((table) => {
-    if (!table.rows.length) return;
+    if (!table.rows.length) { if(table.note) rows.push([table.title],["Note",table.note],[]); return; }
     rows.push([table.title]);
     rows.push(table.columns.map((column) => column.label));
     table.rows.forEach((row) => {
@@ -88,7 +88,7 @@ export function buildReportCsv(result) {
   }
 
   if (result.recommendations?.length) {
-    rows.push(["Suggested record review", "Detail"]);
+    rows.push([result.id==="strategy"?"Prioritized decisions":"Suggested record review", "Detail"]);
     result.recommendations.forEach(entry => rows.push([entry.title, entry.text]));
     rows.push([]);
   }
