@@ -7,6 +7,8 @@
  * Pure functions only: no SDK access, no writes, no React.
  */
 
+import { currentSpecializations } from "@/lib/collection/specialization";
+
 export const MODULE_KEYS = Object.freeze(["pipe", "tobacco", "whiskey", "cigar", "wine"]);
 
 export const MODULE_LABELS = Object.freeze({
@@ -161,7 +163,7 @@ function tobaccoQuantity(record) {
   const bulk = toNumber(record?.bulk_total_quantity_oz);
   const pouches = firstNumber(record?.pouch_total_quantity_oz, toNumber(record?.pouch_size_oz) * toNumber(record?.pouch_total_pouches));
   const total = tins + bulk + pouches;
-  return total > 0 ? total : 1;
+  return Math.max(0, total);
 }
 
 function flavorList(value) {
@@ -218,7 +220,7 @@ export function buildReportItems({
       value: toNumber(record?.estimated_value),
       condition: String(record?.condition || "Unknown"),
       tags: listOf(record?.tags),
-      specialization: listOf(record?.focus),
+      specialization: currentSpecializations(record),
     });
   });
 
@@ -430,13 +432,13 @@ export function sumBy(items = [], keyFn, valueFn = () => 1) {
 }
 
 export function average(values = []) {
-  const numbers = listOf(values).map(Number).filter((n) => Number.isFinite(n));
+  const numbers = listOf(values).filter(value => value != null && value !== "").map(Number).filter((n) => Number.isFinite(n));
   if (numbers.length === 0) return null;
   return numbers.reduce((sum, n) => sum + n, 0) / numbers.length;
 }
 
 export function median(values = []) {
-  const numbers = listOf(values).map(Number).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+  const numbers = listOf(values).filter(value => value != null && value !== "").map(Number).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
   if (numbers.length === 0) return null;
   const mid = Math.floor(numbers.length / 2);
   return numbers.length % 2 === 0 ? (numbers[mid - 1] + numbers[mid]) / 2 : numbers[mid];

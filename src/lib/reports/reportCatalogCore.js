@@ -31,6 +31,7 @@ import {
   total,
 } from "./reportModel";
 import { sessionsByMonth, usageByItem } from "./reportUsage";
+import { analyzeSpecializations } from "./specializationAnalysis";
 
 const CONDITION_ORDER = ["Mint", "Excellent", "Very Good", "Good", "Fair", "Poor", "Estate - Unrestored", "Unknown"];
 
@@ -227,7 +228,7 @@ const characteristics = {
         { label: "Distinct flavor notes", value: flavors.length },
         { label: "Distinct tags", value: tags.length },
         { label: "Records with flavor notes", value: `${percent(items.filter((item) => item.flavorNotes.length > 0).length, items.length)}%` },
-        { label: "Condition recorded", value: `${percent(items.filter((item) => item.condition).length, items.length)}%` },
+        { label: "Condition recorded", value: `${percent(items.filter((item) => item.condition && !/^unknown$/i.test(item.condition)).length, items.length)}%` },
       ],
       charts: [
         {
@@ -284,60 +285,7 @@ const specialization = {
   title: "Pipe Specialization Analysis",
   description: "Which pipes carry a specialization, which do not, and how the cellar supports each one.",
   modules: ["pipe"],
-  compute(ctx) {
-    const pipes = ctx.items.filter((item) => item.module === "pipe");
-    if (pipes.length === 0) return { empty: "No pipes match the current filters." };
-    const blends = ctx.items.filter((item) => item.module === "tobacco");
-
-    const specialized = pipes.filter((item) => listOf(item.specialization).length > 0);
-    const unspecialized = pipes.filter((item) => listOf(item.specialization).length === 0);
-    const counts = countBy(
-      specialized.flatMap((item) => item.specialization.map((focus) => ({ ...item, focus }))),
-      (entry) => entry.focus
-    );
-
-    return {
-      kpis: [
-        { label: "Pipes with a specialization", value: specialized.length, sub: `${percent(specialized.length, pipes.length)}% of pipes` },
-        { label: "Pipes without one", value: unspecialized.length },
-        { label: "Distinct specializations", value: counts.length },
-        { label: "Cellar blends available", value: blends.length },
-      ],
-      charts: [
-        {
-          id: "specializations",
-          type: "bar",
-          title: "Pipes per specialization",
-          data: counts.map((row) => ({ name: row.name, value: row.value })),
-          drillIds: Object.fromEntries(counts.map((row) => [row.name, row.ids])),
-        },
-      ],
-      tables: [
-        {
-          id: "unspecialized",
-          title: "Pipes without a specialization",
-          columns: [
-            { key: "name", label: "Pipe" },
-            { key: "maker", label: "Maker" },
-            { key: "category", label: "Shape" },
-            { key: "completeness", label: "Documented", align: "right", format: "percent" },
-          ],
-          rows: unspecialized.map((item) => ({ id: item.id, module: item.module, detailPath: item.detailPath, name: item.name, maker: item.maker || "—", category: item.category, completeness: item.completeness })),
-          note: "A specialization is descriptive: it records how a pipe is used, not what it should be used for.",
-        },
-      ],
-      insights: [
-        {
-          title: "Coverage",
-          text: `${specialized.length} of ${pipes.length} pipes carry a recorded specialization. ${unspecialized.length} do not, so their use is only described by their smoking logs.`,
-        },
-        counts.length > 0
-          ? { title: "Most common specialization", text: `${counts[0].name} is recorded on ${counts[0].value} pipes.` }
-          : { title: "No specializations", text: "No pipe has a specialization recorded yet." },
-      ],
-      disclosures: [],
-    };
-  },
+  compute: analyzeSpecializations,
 };
 
 const pairing = {
@@ -354,23 +302,23 @@ const pairing = {
 
     const scores = rows.flatMap((row) => listOf(row.matches).map((match) => toNumber(match.score)));
     const bands = [
-      { name: "Strong (80+)", min: 80 },
-      { name: "Moderate (60-79)", min: 60, max: 80 },
-      { name: "Fair (40-59)", min: 40, max: 60 },
-      { name: "Weak (below 40)", min: 0, max: 40 },
+      { name: "Strong (8–10)", min: 8 },
+      { name: "Moderate (6–<8)", min: 6, max: 8 },
+      { name: "Fair (4–<6)", min: 4, max: 6 },
+      { name: "Weak (below 4)", min: 0, max: 4 },
     ].map((band) => ({
       name: band.name,
-      value: scores.filter((score) => score >= (band.min ?? 0) && score < (band.max ?? 101)).length,
+      value: scores.filter((score) => score >= (band.min ?? 0) && score < (band.max ?? 11)).length,
     }));
 
     return {
       kpis: [
         { label: "Pipes with matches", value: rows.length },
-        { label: "Pairs evaluated", value: scores.length },
-        { label: "Average score", value: scores.length ? round(average(scores), 1) : "—" },
-        { label: "Median score", value: scores.length ? round(median(scores), 1) : "—" },
+        { label: "Top matches shown", value: scores.length },
+        { label: "Average displayed score /10", value: scores.length ? round(average(scores), 1) : "—" },
+        { label: "Median displayed score /10", value: scores.length ? round(median(scores), 1) : "—" },
       ],
-      charts: [{ id: "score-bands", type: "bar", title: "Match score bands", data: bands }],
+      charts: [{ id: "score-bands", type: "bar", title: "Displayed match score bands (/10)", data: bands }],
       tables: [
         {
           id: "top-matches",
@@ -379,14 +327,14 @@ const pairing = {
             { key: "pipe", label: "Pipe" },
             { key: "specialization", label: "Specialization" },
             { key: "blend", label: "Blend" },
-            { key: "score", label: "Score", align: "right", format: "number" },
+            { key: "score", label: "Score /10", align: "right", format: "number" },
             { key: "why", label: "Criteria met" },
           ],
           rows: rows.flatMap((row) =>
             listOf(row.matches).map((match) => ({
-              id: row.id,
+              id: row.pipeId || row.id,
               module: "pipe",
-              detailPath: row.id ? `/PipeDetail?id=${encodeURIComponent(row.id)}` : null,
+              detailPath: (row.pipeId || row.id) ? `/PipeDetail?id=${encodeURIComponent(row.pipeId || row.id)}` : null,
               pipe: row.name,
               specialization: row.specialization || "—",
               blend: match.blendName,
@@ -430,7 +378,7 @@ const preferences = {
 
     return {
       kpis: [
-        { label: "Logs recorded", value: events.length },
+        { label: "Distinct sessions logged", value: new Set(events.map(entry => entry.sessionKey)).size },
         { label: "Items used", value: byItem.length },
         { label: "Most used item", value: byItem[0]?.itemName || "—", sub: byItem[0] ? `${byItem[0].sessionCount} sessions` : "" },
         { label: "Average rating", value: average(events.map((entry) => entry.rating).filter((value) => value != null)) != null ? round(average(events.map((entry) => entry.rating).filter((value) => value != null)), 2) : "—" },
@@ -465,7 +413,7 @@ const preferences = {
       insights: [
         {
           title: "Where the sessions go",
-          text: byModule.length > 0 ? `${byModule[0].name} accounts for ${percent(byModule[0].value, events.length)}% of logged use.` : "No sessions are recorded.",
+          text: byModule.length > 0 ? `${byModule[0].name} accounts for ${percent(byModule[0].value, events.length)}% of linked record-use events. A pipe and blend can share one session.` : "No sessions are recorded.",
         },
       ],
       disclosures: ["This report describes your own logged history. It is not a recommendation to use or consume more."],
@@ -798,7 +746,7 @@ const health = {
 
     return {
       kpis: [
-        { label: "Condition recorded", value: `${percent(items.filter((item) => item.condition).length, items.length)}%` },
+        { label: "Condition recorded", value: `${percent(items.filter((item) => item.condition && !/^unknown$/i.test(item.condition)).length, items.length)}%` },
         { label: "Records in lower condition", value: concerning.length },
         { label: "Maintenance entries", value: maintenance },
         { label: "Inspection findings", value: inspectionIssues.length, sub: `${inspections.length} inspections recorded` },
@@ -850,7 +798,7 @@ const health = {
       insights: [
         {
           title: "Condition coverage",
-          text: `${items.filter((item) => !item.condition).length} records have no condition recorded, so they cannot be compared on this report.`,
+          text: `${items.filter((item) => !item.condition || /^unknown$/i.test(item.condition)).length} records have no condition recorded, so they cannot be compared on this report.`,
         },
         inspectionIssues.length > 0
           ? { title: "Inspection findings", text: `${inspectionIssues.length} inspections recorded a seal, capsule or label issue.` }
