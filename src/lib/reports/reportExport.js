@@ -64,7 +64,14 @@ export function buildReportCsv(result) {
     rows.push([]);
   }
 
+  (result.charts || []).forEach(chart => {
+    if (!chart.data?.length) return;
+    rows.push([chart.title], ["Category", "Value"]);
+    chart.data.forEach(entry => rows.push([entry.name, entry.value]));
+    rows.push([]);
+  });
   result.tables.forEach((table) => {
+    if (!table.rows.length) return;
     rows.push([table.title]);
     rows.push(table.columns.map((column) => column.label));
     table.rows.forEach((row) => {
@@ -80,6 +87,11 @@ export function buildReportCsv(result) {
     rows.push([]);
   }
 
+  if (result.recommendations?.length) {
+    rows.push(["Suggested record review", "Detail"]);
+    result.recommendations.forEach(entry => rows.push([entry.title, entry.text]));
+    rows.push([]);
+  }
   if (result.disclosures.length > 0) {
     rows.push(["Disclosure"]);
     result.disclosures.forEach((text) => rows.push([text]));
@@ -97,171 +109,172 @@ export function reportFilename(result, extension) {
   return `collection-report-${result?.id || "report"}-${date}.${extension}`;
 }
 
-function addFooter(doc) {
-  const pages = doc.getNumberOfPages();
-  for (let page = 1; page <= pages; page += 1) {
-    doc.setPage(page);
-    doc.setFontSize(8);
-    doc.setTextColor(MUTED);
-    doc.text(`Generated ${new Date().toISOString().slice(0, 10)} · page ${page} of ${pages}`, PAGE.margin, PAGE.height - 8);
-  }
-}
+const ACCENT = "#937039";
+const LIGHT = "#F5F2EC";
+const USABLE = PAGE.width - PAGE.margin * 2;
+const BOTTOM = PAGE.height - 17;
+const TABLE_LIMIT = 200;
 
 export function createReportPdf(result) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
-  let y = PAGE.margin;
-
-  const ensureSpace = (needed = 10) => {
-    if (y + needed > PAGE.height - 16) {
-      doc.addPage();
-      y = PAGE.margin;
-    }
+  let y = 18;
+  const safe = value => String(value ?? "").replace(/–|—/g, "-").replace(/→/g, " to ").replace(/★/g,"*").replace(/≤/g,"<=").replace(/≥/g,">=");
+  const font = (size=9,bold=false,color=INK)=>{
+    doc.setFont("helvetica",bold?"bold":"normal"); doc.setFontSize(size); doc.setTextColor(color);
   };
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(17);
-  doc.setTextColor(INK);
-  doc.text(result.title, PAGE.margin, y);
-  y += 7;
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(MUTED);
-  const header = doc.splitTextToSize(result.description || "", PAGE.width - PAGE.margin * 2);
-  doc.text(header, PAGE.margin, y);
-  y += header.length * 4.2 + 2;
-
-  const meta = [
-    `Generated: ${new Date(result.generatedAt).toISOString().slice(0, 16).replace("T", " ")} UTC`,
-    `Filters: ${result.filtersLabel}`,
-    `Records in scope: ${result.recordCount}`,
-  ];
-  meta.forEach((line) => {
-    const wrapped = doc.splitTextToSize(line, PAGE.width - PAGE.margin * 2);
-    ensureSpace(wrapped.length * 4);
-    doc.text(wrapped, PAGE.margin, y);
-    y += wrapped.length * 4;
-  });
-  y += 3;
-
-  if (result.empty) {
-    doc.setFontSize(10);
-    doc.setTextColor(INK);
-    const wrapped = doc.splitTextToSize(result.empty, PAGE.width - PAGE.margin * 2);
-    ensureSpace(wrapped.length * 5);
-    doc.text(wrapped, PAGE.margin, y);
-    addFooter(doc);
-    return doc;
-  }
-
-  if (result.kpis.length > 0) {
-    ensureSpace(12);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.text("Summary", PAGE.margin, y);
-    y += 6;
-    doc.setFontSize(9);
-    result.kpis.forEach((kpi) => {
-      const line = `${kpi.label}: ${kpi.value}${kpi.sub ? ` (${kpi.sub})` : ""}`;
-      const wrapped = doc.splitTextToSize(line, PAGE.width - PAGE.margin * 2);
-      ensureSpace(wrapped.length * 4.4);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(INK);
-      doc.text(wrapped, PAGE.margin, y);
-      y += wrapped.length * 4.4;
-    });
-    y += 3;
-  }
-
-  result.tables.forEach((table) => {
-    ensureSpace(14);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(INK);
-    doc.text(table.title, PAGE.margin, y);
-    y += 5.5;
-
-    const usable = PAGE.width - PAGE.margin * 2;
-    const widths = table.columns.map(() => usable / table.columns.length);
-    doc.setFontSize(8);
-    doc.setTextColor(MUTED);
-    let x = PAGE.margin;
-    table.columns.forEach((column, index) => {
-      doc.text(String(column.label), x + 1, y);
-      x += widths[index];
-    });
-    y += 3.6;
-    doc.setDrawColor(200);
-    doc.line(PAGE.margin, y - 1.6, PAGE.margin + usable, y - 1.6);
-
-    doc.setTextColor(INK);
-    table.rows.slice(0, 200).forEach((row) => {
-      const cells = table.columns.map((column, index) => {
-        const text = formatCell(row[column.key], column);
-        return doc.splitTextToSize(text, widths[index] - 2).slice(0, 3);
-      });
-      const lineCount = Math.max(...cells.map((cell) => cell.length), 1);
-      const rowHeight = lineCount * 3.6 + 1.4;
-      ensureSpace(rowHeight + 2);
-      let cellX = PAGE.margin;
-      cells.forEach((lines, index) => {
-        doc.text(lines, cellX + 1, y);
-        cellX += widths[index];
-      });
-      y += rowHeight;
-    });
-
-    if (table.rows.length > 200) {
-      ensureSpace(5);
-      doc.setTextColor(MUTED);
-      doc.text(`Showing 200 of ${table.rows.length} rows. Export CSV for the full table.`, PAGE.margin, y);
-      y += 4;
+  const pageHeader = () => {
+    font(8,true,ACCENT);
+    doc.text("COLLECTIONKEEPER   /   COLLECTION INTELLIGENCE",PAGE.margin,10);
+    doc.setDrawColor(ACCENT);
+    doc.line(PAGE.margin,13,PAGE.width-PAGE.margin,13);
+  };
+  pageHeader();
+  const nextPage = ()=>{doc.addPage(); pageHeader(); y=19;};
+  const ensure = height=>{ if(y+height>BOTTOM) nextPage(); };
+  const wrap=(value,width=USABLE)=>doc.splitTextToSize(safe(value),width);
+  const paragraph=(value,{size=9,bold=false,color=INK,gap=2,width=USABLE,x=PAGE.margin}={})=>{
+    font(size,bold,color);
+    const lines=wrap(value,width);
+    const lineH=size*0.42+0.6;
+    for(const line of lines){
+      ensure(lineH); font(size,bold,color);
+      doc.text(line,x,y+lineH-1); y+=lineH;
     }
-    if (table.note) {
-      const wrapped = doc.splitTextToSize(table.note, usable);
-      ensureSpace(wrapped.length * 3.8 + 2);
-      doc.setTextColor(MUTED);
-      doc.text(wrapped, PAGE.margin, y);
-      y += wrapped.length * 3.8;
+    y+=gap;
+  };
+  const heading=title=>{
+    ensure(13); font(11,true,ACCENT);
+    doc.text(safe(title),PAGE.margin,y+4); y+=7;
+  };
+  paragraph(result.title,{size:19,bold:true,gap:3});
+  paragraph(result.description,{size:10,color:MUTED});
+  paragraph("Generated: "+new Date(result.generatedAt).toISOString().slice(0,16).replace("T"," ")+" UTC",{size:8,color:MUTED,gap:0});
+  paragraph("Filters: "+result.filtersLabel,{size:8,color:MUTED,gap:0});
+  paragraph("Records in scope: "+result.recordCount+"  |  Currency: "+(result.currency||"USD"),{size:8,color:MUTED,gap:4});
+  if(result.empty) paragraph(result.empty,{bold:true});
+  else {
+    if(result.kpis.length){
+      heading("Summary");
+      for(let i=0;i<result.kpis.length;i+=2){
+        const w=(USABLE-3)/2;
+        const boxes=result.kpis.slice(i,i+2).map(kpi=>{
+          font(8,true,MUTED); const labels=wrap(kpi.label,w-6);
+          font(14,true,INK);const values=wrap(kpi.value,w-6);
+          font(8,false,MUTED);const notes=wrap(kpi.sub||"",w-6);
+          return {labels,values,notes,height:labels.length*3.4+values.length*6+notes.length*3.5+8};
+        });
+        const height=Math.max(...boxes.map(box=>box.height));
+        ensure(height+2);
+        boxes.forEach((box,index)=>{
+          const x=PAGE.margin+index*(w+3);
+          doc.setFillColor(LIGHT);doc.roundedRect(x,y,w,height,1.5,1.5,"F");
+          let top=y+4;
+          font(8,true,MUTED);doc.text(box.labels,x+3,top);top+=box.labels.length*3.4+1;
+          font(14,true,INK);doc.text(box.values,x+3,top+2);top+=box.values.length*6+1;
+          font(8,false,MUTED);doc.text(box.notes,x+3,top);
+        });
+        y+=height+3;
+      }
     }
-    y += 4;
-  });
-
-  if (result.insights.length > 0) {
-    ensureSpace(14);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(INK);
-    doc.text("Observations", PAGE.margin, y);
-    y += 5.5;
-    doc.setFontSize(9);
-    result.insights.forEach((insight) => {
-      const wrapped = doc.splitTextToSize(`${insight.title}: ${insight.text}`, PAGE.width - PAGE.margin * 2);
-      ensureSpace(wrapped.length * 4.2);
-      doc.setFont("helvetica", "normal");
-      doc.text(wrapped, PAGE.margin, y);
-      y += wrapped.length * 4.2 + 1;
-    });
-    y += 2;
+    const entries=(title,values)=>{
+      if(!values?.length)return;
+      heading(title);
+      values.forEach(entry=>{
+        ensure(11);paragraph(entry.title,{bold:true,gap:0});
+        paragraph(entry.text,{gap:3});
+      });
+    };
+    entries("Key findings",result.insights);
+    entries("Suggested record review",result.recommendations);
+    for(const chart of result.charts||[]){
+      const data=(chart.data||[]).filter(row=>row.value!=null&&Number.isFinite(Number(row.value)));
+      if(!data.length)continue;
+      heading(chart.title);
+      const trend=chart.type==="line"&&data.length>1;
+      if(trend){
+        ensure(47);
+        const min=Math.min(0,...data.map(row=>Number(row.value))),max=Math.max(1,...data.map(row=>Number(row.value)));
+        const x=PAGE.margin+8,w=USABLE-15,h=30,start=y+2;
+        const px=i=>x+i*w/(data.length-1), py=v=>start+h-(v-min)/(max-min||1)*h;
+        doc.setDrawColor("#D4CDC2");doc.line(x,start+h,x+w,start+h);
+        doc.setDrawColor(ACCENT);doc.setLineWidth(.5);
+        data.forEach((row,i)=>{if(i)doc.line(px(i-1),py(Number(data[i-1].value)),px(i),py(Number(row.value)));});
+        font(7,false,MUTED);doc.text(safe(data[0].name),x,start+h+4);doc.text(safe(data.at(-1).name),x+w,start+h+4,{align:"right"});
+        y+=41;
+      }
+      const max=Math.max(1,...data.map(row=>Math.abs(Number(row.value))));
+      const labelW=69,barW=USABLE-labelW-25;
+      for(const row of data){
+        font(8,false,INK);const lines=wrap(row.name,labelW-3);
+        const height=Math.max(6,lines.length*3.5+2);
+        ensure(height+1);font(8,false,INK);
+        doc.text(lines,PAGE.margin,y+3.5);
+        if(!trend&&Number(row.value)>=0){
+          doc.setFillColor(LIGHT);doc.rect(PAGE.margin+labelW,y+1,barW,3,"F");
+          doc.setFillColor(ACCENT);doc.rect(PAGE.margin+labelW,y+1,barW*Number(row.value)/max,3,"F");
+        }
+        font(8,true,INK);doc.text(safe(Math.round(Number(row.value)*100)/100),PAGE.width-PAGE.margin,y+3.6,{align:"right"});
+        y+=height;
+      }
+      y+=3;
+    }
+    for(const table of result.tables||[]){
+      if(!table.rows?.length){
+        if(table.note)paragraph(table.title+": "+table.note,{color:MUTED,size:8});
+        continue;
+      }
+      const columns=table.columns||[];
+      if(!columns.length)continue;
+      const weights=columns.map(col=>col.pdfWidth||(/why|detail|note|match|focus|designation|methodology/i.test(col.key)?1.65:col.format?0.78:1.15));
+      const scale=weights.reduce((a,b)=>a+b,0), widths=weights.map(weight=>USABLE*weight/scale);
+      const tableHeader=(continued=false)=>{
+        heading(table.title+(continued?" (continued)":""));
+        font(8,true,INK);
+        const cells=columns.map((col,i)=>wrap(col.label,widths[i]-3));
+        const h=Math.max(...cells.map(cell=>cell.length))*3.5+4;
+        ensure(h+8);doc.setFillColor(LIGHT);doc.rect(PAGE.margin,y,USABLE,h,"F");
+        let x=PAGE.margin;
+        cells.forEach((lines,i)=>{doc.text(lines,x+1.5,y+3.5);x+=widths[i];});
+        y+=h;
+      };
+      ensure(33);tableHeader();
+      for(const [index,row] of table.rows.slice(0,TABLE_LIMIT).entries()){
+        font(8,false,INK);
+        const cells=columns.map((col,i)=>wrap(formatCell(row[col.key],col)||"-",widths[i]-3));
+        const count=Math.max(...cells.map(cell=>cell.length),1);
+        let offset=0;
+        while(offset<count){
+          if(BOTTOM-y<9){nextPage();tableHeader(true);}
+          const maxLines=Math.max(1,Math.floor((BOTTOM-y-3)/3.5));
+          const take=Math.min(count-offset,maxLines);
+          const height=take*3.5+3;
+          if(index%2===1){doc.setFillColor("#FAF9F6");doc.rect(PAGE.margin,y,USABLE,height,"F");}
+          font(8,false,INK);let x=PAGE.margin;
+          cells.forEach((lines,i)=>{
+            const part=lines.slice(offset,offset+take);
+            if(part.length)doc.text(part,x+1.5,y+3.5);
+            x+=widths[i];
+          });
+          y+=height;offset+=take;
+          if(offset<count){nextPage();tableHeader(true);}
+        }
+      }
+      if(table.rows.length>TABLE_LIMIT)paragraph("Showing "+TABLE_LIMIT+" of "+table.rows.length+" rows. CSV includes all rows in this report table.",{size:8,color:MUTED});
+      if(table.note)paragraph(table.note,{size:8,color:MUTED});
+      y+=3;
+    }
   }
-
-  if (result.disclosures.length > 0) {
-    ensureSpace(14);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.setTextColor(MUTED);
-    doc.text("Disclosures", PAGE.margin, y);
-    y += 4.5;
-    doc.setFont("helvetica", "normal");
-    result.disclosures.forEach((text) => {
-      const wrapped = doc.splitTextToSize(text, PAGE.width - PAGE.margin * 2);
-      ensureSpace(wrapped.length * 4);
-      doc.text(wrapped, PAGE.margin, y);
-      y += wrapped.length * 4 + 1;
-    });
+  if(result.disclosures?.length){
+    heading("Methodology and limitations");
+    for(const note of result.disclosures)paragraph(note,{size:8,color:MUTED});
   }
-
-  addFooter(doc);
+  const pages=doc.getNumberOfPages();
+  for(let page=1;page<=pages;page++){
+    doc.setPage(page);font(8,false,MUTED);
+    doc.setDrawColor("#D4CDC2");doc.line(PAGE.margin,PAGE.height-13,PAGE.width-PAGE.margin,PAGE.height-13);
+    doc.text("Generated "+new Date(result.generatedAt).toISOString().slice(0,10),PAGE.margin,PAGE.height-8);
+    doc.text("Page "+page+" of "+pages,PAGE.width-PAGE.margin,PAGE.height-8,{align:"right"});
+  }
   return doc;
 }
 

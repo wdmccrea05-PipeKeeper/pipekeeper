@@ -70,6 +70,29 @@ export default function ReportResultView({ result, onDrill, onExportCsv, onExpor
             </div>
           )}
 
+          {result.insights.length > 0 && (
+            <div className="rounded-xl p-4 space-y-3" style={{ border: "1px solid rgba(180,140,75,0.16)" }}>
+              <h3 className="text-sm font-semibold" style={{ color: TEXT_PRIMARY }}>Key findings</h3>
+              {result.insights.map((insight) => (
+                <div key={insight.title}>
+                  <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: TEXT_CAPTION }}>{insight.title}</p>
+                  <p className="text-sm mt-0.5" style={{ color: TEXT_SECONDARY }}>{insight.text}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {result.recommendations?.length > 0 && (
+            <div className="rounded-xl p-4 space-y-3 border">
+              <h3 className="text-sm font-semibold" style={{ color: TEXT_PRIMARY }}>Suggested record review</h3>
+              {result.recommendations.map(entry => (
+                <div key={entry.title}>
+                  <p className="text-xs font-semibold" style={{ color: TEXT_CAPTION }}>{entry.title}</p>
+                  <p className="text-sm mt-0.5" style={{ color: TEXT_SECONDARY }}>{entry.text}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
           {result.charts.length > 0 && (
             <div className="grid gap-4 lg:grid-cols-2">
               {result.charts.map((chart) => (
@@ -80,23 +103,13 @@ export default function ReportResultView({ result, onDrill, onExportCsv, onExpor
 
           {result.tables.length > 0 && (
             <div className="space-y-4">
-              {result.tables.map((table) => (
+              {result.tables.filter(table => table.rows?.length).map((table) => (
                 <ReportTable key={table.id} table={table} />
               ))}
             </div>
           )}
 
-          {result.insights.length > 0 && (
-            <div className="rounded-xl p-4 space-y-3" style={{ border: "1px solid rgba(180,140,75,0.16)" }}>
-              <h3 className="text-sm font-semibold" style={{ color: TEXT_PRIMARY }}>Observations</h3>
-              {result.insights.map((insight) => (
-                <div key={insight.title}>
-                  <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: TEXT_CAPTION }}>{insight.title}</p>
-                  <p className="text-sm mt-0.5" style={{ color: TEXT_SECONDARY }}>{insight.text}</p>
-                </div>
-              ))}
-            </div>
-          )}
+
         </>
       )}
 

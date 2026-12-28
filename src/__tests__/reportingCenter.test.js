@@ -290,7 +290,8 @@ describe("exports carry the same metadata as the screen", () => {
     expect(supportingRows.map((row) => row.name)).toEqual(["Pipe needing specialization"]);
     expect(csv).toContain('"Records in scope","5001"');
     expect(csv).toContain("Pipe needing specialization");
-    expect(csv).not.toContain("Pipe 4999");
+    expect(csv).toContain("Pipe 4999");
+    expect(result.tables.find(table => table.id === "pipe-detail").rows).toHaveLength(5001);
   });
 });
 
