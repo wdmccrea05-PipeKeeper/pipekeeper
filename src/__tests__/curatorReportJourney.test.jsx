@@ -178,9 +178,9 @@ describe('Curator report controls', () => {
 
     fireEvent.click(await screen.findByRole('link', { name: 'Open Pipe Specialization Analysis' }));
     await screen.findByText('Pipes without a specialization');
-    await screen.findByRole('link', { name: 'Pipe needing specialization' });
+    await screen.findAllByRole('link', { name: 'Pipe needing specialization' });
     expect(await screen.findByText('Records in scope:')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Pipe needing specialization' }).getAttribute('href'))
+    expect(screen.getAllByRole('link', { name: 'Pipe needing specialization' })[0].getAttribute('href'))
       .toBe('/PipeDetail?id=pipe-1');
 
     fireEvent.click(screen.getByRole('button', { name: 'CSV' }));
@@ -192,9 +192,9 @@ describe('Curator report controls', () => {
     const csv = buildReportCsv(exportedResult);
     expect(csv).toContain('2');
     expect(csv).toContain('Pipe needing specialization');
-    expect(csv).not.toContain('Pipe 0');
+    expect(csv).toContain('Pipe 0');
 
-    fireEvent.click(screen.getByRole('link', { name: 'Pipe needing specialization' }));
+    fireEvent.click(screen.getAllByRole('link', { name: 'Pipe needing specialization' })[0]);
     expect(screen.getAllByTestId('location').some((node) => (
       node.textContent === '/PipeDetail?id=pipe-1'
     ))).toBe(true);

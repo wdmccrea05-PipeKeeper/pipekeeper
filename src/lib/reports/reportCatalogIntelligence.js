@@ -32,6 +32,15 @@ import { usageByItem } from "./reportUsage";
 const VALUE_DISCLOSURE =
   "Value figures are the collector's own recorded costs and estimates. They are not market prices, and an estimate is never shown as a verified valuation.";
 
+function baseAmount(entry, currency) {
+  if (!entry) return null;
+  const original=entry.amount!=null&&entry.amount!==""?Number(entry.amount):NaN;
+  const normalized=entry.amount_base!=null&&entry.amount_base!==""?Number(entry.amount_base):NaN;
+  if ((entry.currency||currency)===currency && Number.isFinite(original))return original;
+  if ((entry.base_currency||"USD")===currency && Number.isFinite(normalized))return normalized;
+  return null;
+}
+
 function ageBuckets(items, monthsOf) {
   const buckets = [
     { name: "Under 1 year", min: 0, max: 12 },
@@ -189,12 +198,12 @@ const storage = {
         id: key,
         name: item.storageName || "No location recorded",
         records: 0,
-        units: 0,
+        unitTotals: {},
         modules: new Set(),
         capacity: capacityById.get(key) || 0,
       };
       bucket.records += 1;
-      bucket.units += toNumber(item.quantity);
+      bucket.unitTotals[item.unit]=(bucket.unitTotals[item.unit]||0)+toNumber(item.quantity);
       bucket.modules.add(item.moduleLabel);
       buckets.set(key, bucket);
     });
@@ -202,7 +211,7 @@ const storage = {
     const rows = [...buckets.values()]
       .map((bucket) => ({
         ...bucket,
-        units: round(bucket.units, 2),
+        units: Object.entries(bucket.unitTotals).map(([unit,count])=>round(count,2)+" "+unit+(unit==="oz"?"":"s")).join("; "),
         modules: [...bucket.modules].join(", "),
         utilization: bucket.capacity > 0 ? percent(bucket.records, bucket.capacity) : null,
       }))
@@ -215,7 +224,7 @@ const storage = {
         { label: "Locations in use", value: rows.filter((row) => row.id !== "unassigned").length },
         { label: "Assigned records", value: items.length - (unassigned?.records || 0) },
         { label: "No location recorded", value: unassigned?.records || 0 },
-        { label: "Units stored", value: round(total(items, (item) => item.quantity), 1) },
+        { label: "Inventory types", value: new Set(items.map(item=>item.unit)).size, sub: "Different units are not summed." },
       ],
       charts: [
         {
@@ -225,12 +234,7 @@ const storage = {
           data: rows.map((row) => ({ name: row.name, value: row.records })),
           drillIds: Object.fromEntries(rows.map((row) => [row.name, items.filter((item) => (item.storageId || "unassigned") === row.id).map((item) => item.id)])),
         },
-        {
-          id: "units",
-          type: "bar",
-          title: "Units per location",
-          data: rows.map((row) => ({ name: row.name, value: row.units })),
-        },
+
       ],
       tables: [
         {
@@ -240,12 +244,12 @@ const storage = {
             { key: "name", label: "Location" },
             { key: "modules", label: "Modules" },
             { key: "records", label: "Records", align: "right", format: "number" },
-            { key: "units", label: "Units", align: "right", format: "number" },
+            { key: "units", label: "Inventory by unit" },
             { key: "capacity", label: "Capacity", align: "right", format: "number" },
-            { key: "utilization", label: "Used", align: "right", format: "percent" },
+            { key: "utilization", label: "Records / capacity", align: "right", format: "percent" },
           ],
           rows: rows.map((row) => ({ ...row, capacity: row.capacity || "—", utilization: row.utilization ?? "—" })),
-          note: "Capacity is the figure you recorded on the location. Records are counted, not physical space.",
+          note: "Capacity is the recorded figure; record count divided by capacity is not physical utilization. Different inventory units are displayed separately.",
         },
       ],
       insights: [
@@ -562,8 +566,8 @@ const insurance = {
       return {
         ...recordRow(item),
         cost: item.cost,
-        estimate: firstNumber(latestEstimate?.amount_base, latestEstimate?.amount, item.value),
-        appraisal: firstNumber(latestAppraisal?.amount_base, latestAppraisal?.amount),
+        estimate: latestEstimate ? baseAmount(latestEstimate,ctx.currency) : (item.value || null),
+        appraisal: baseAmount(latestAppraisal,ctx.currency),
         evidence: latestAppraisal ? "Documented appraisal" : latestEstimate ? "Owner estimate" : item.value > 0 ? "Recorded value field" : "No figure",
         confidence: latestAppraisal?.confidence || latestEstimate?.confidence || "unknown",
         documents: item.documents.length,
@@ -649,7 +653,7 @@ const annual = {
 
     const sessions = ctx.usage.filter((entry) => inYear(entry.date));
     const valuations = listOf(ctx.sources.valuations).filter((entry) => inYear(entry.valuation_date));
-    const valueDelta = valuations.reduce((sum, entry) => sum + toNumber(firstNumber(entry?.amount_base, entry?.amount)), 0);
+    const distinctSessions = new Set(sessions.map(entry=>entry.sessionKey)).size;
     const retired = items.filter((item) => inYear(item.retiredAt));
     const ratedInYear = ctx.usage.filter((entry) => inYear(entry.date) && entry.rating != null);
     const undocumented = items.filter((item) => item.completeness < 50);
@@ -657,16 +661,16 @@ const annual = {
     const byModule = Object.entries(MODULE_LABELS).map(([module, label]) => ({
       moduleLabel: label,
       added: added.filter((item) => item.module === module).length,
-      sessions: sessions.filter((entry) => entry.module === module).length,
+      sessions: new Set(sessions.filter((entry) => entry.module === module).map(entry=>entry.sessionKey)).size,
       records: items.filter((item) => item.module === module).length,
     })).filter((row) => row.records > 0);
 
     return {
       kpis: [
         { label: `Added in ${year}`, value: added.length },
-        { label: "Sessions logged", value: sessions.length },
+        { label: "Sessions logged", value: distinctSessions },
         { label: "Ratings recorded", value: ratedInYear.length },
-        { label: "Valuation entries", value: valuations.length, sub: valueDelta ? formatCurrency(valueDelta, ctx.currency) : "" },
+        { label: "Valuation entries", value: valuations.length, sub: "Historical entries, not additive value" },
         { label: "Retired records", value: retired.length },
       ],
       charts: [
@@ -704,7 +708,7 @@ const annual = {
       insights: [
         {
           title: `${year} in one line`,
-          text: `${added.length} records were added, ${sessions.length} sessions logged and ${undocumented.length} records remain under half documented.`,
+          text: `${added.length} records were added, ${distinctSessions} sessions logged and ${undocumented.length} records remain under half documented.`,
         },
       ],
       disclosures: [VALUE_DISCLOSURE],
@@ -822,7 +826,9 @@ const valuationHistory = {
       id: entry?.id,
       recordName: entry?.record_name || "Record",
       kind: entry?.kind || "user_estimate",
-      amount: toNumber(firstNumber(entry?.amount_base, entry?.amount)),
+      amount: entry.amount == null ? null : Number(entry.amount),
+      baseAmount: baseAmount(entry,ctx.currency),
+      recordId: entry.record_entity+":"+entry.record_id,
       currency: entry?.currency || ctx.currency,
       date: entry?.valuation_date || entry?.created_date,
       confidence: entry?.confidence || "unknown",
@@ -830,22 +836,23 @@ const valuationHistory = {
       methodology: entry?.methodology || "",
     }));
 
-    const byKind = sumBy(normalised, (entry) => entry.kind, (entry) => entry.amount);
-    const byMonth = sumBy(normalised, (entry) => String(entry.date || "").slice(0, 7) || "Undated", (entry) => entry.amount);
+    const converted = normalised.filter(entry => entry.baseAmount != null);
+    const byKind = sumBy(converted, (entry) => entry.kind, (entry) => entry.baseAmount);
+    const byMonth = countBy(normalised, entry=>String(entry.date||"").slice(0,7)||"Undated");
     const confidence = countBy(normalised, (entry) => entry.confidence);
     const unverified = normalised.filter((entry) => entry.sourceType === "ai_estimate" || entry.confidence === "unknown" || entry.confidence === "low");
 
     return {
       kpis: [
         { label: "Valuation entries", value: normalised.length },
-        { label: "Kinds of evidence", value: byKind.length },
+        { label: "Kinds of evidence", value: new Set(normalised.map(entry=>entry.kind)).size },
         { label: "Documented appraisals", value: normalised.filter((entry) => entry.kind === "appraisal").length },
         { label: "Low or unknown confidence", value: unverified.length },
-        { label: "Entries in base currency", value: formatCurrency(total(normalised, (entry) => entry.amount), ctx.currency) },
+        { label: "Comparable currency entries", value: converted.length, sub: (normalised.length-converted.length)+" lack conversion to "+ctx.currency },
       ],
       charts: [
-        { id: "by-kind", type: "bar", title: "Recorded amount by kind", data: byKind.map((row) => ({ name: row.name, value: round(row.value, 2) })) },
-        { id: "over-time", type: "line", title: "Recorded amount by month", data: byMonth.sort((a, b) => String(a.name).localeCompare(String(b.name))).map((row) => ({ name: row.name, value: round(row.value, 2) })) },
+        { id: "by-kind", type: "bar", title: "Historical amounts by kind ("+ctx.currency+"; non-additive evidence)", data: byKind.map((row) => ({ name: row.name, value: round(row.value, 2) })) },
+        { id: "over-time", type: "line", title: "Valuation entries by month", data: byMonth.sort((a, b) => String(a.name).localeCompare(String(b.name))).map((row) => ({ name: row.name, value: round(row.value, 2) })) },
         { id: "confidence", type: "pie", title: "Confidence mix", data: confidence.map((row) => ({ name: row.name, value: row.value })) },
       ],
       tables: [
@@ -858,16 +865,17 @@ const valuationHistory = {
             { key: "kind", label: "Kind" },
             { key: "amount", label: "Amount", align: "right", format: "currency" },
             { key: "currency", label: "Currency" },
+            { key: "baseAmount", label: "Amount ("+ctx.currency+")", align: "right", format: "currency" },
             { key: "confidence", label: "Confidence" },
             { key: "methodology", label: "Methodology" },
           ],
-          rows: [...normalised].sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).slice(0, 60),
+          rows: [...normalised].sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))),
         },
       ],
       insights: [
         {
           title: "Evidence mix",
-          text: `${byKind.map((row) => `${row.name} (${row.value})`).join(", ")}.`,
+          text: countBy(normalised,entry=>entry.kind).map(row=>row.name+" ("+row.value+" entries)").join(", ")+". Historical amounts are not current collection value.",
         },
       ],
       disclosures: [

@@ -44,7 +44,7 @@ function moduleBreakdown(items) {
         module,
         moduleLabel: label,
         records: rows.length,
-        units: round(total(rows, (item) => item.quantity), 2),
+        units: round(total(rows, (item) => item.quantity), 2)+" "+rows[0].unit+(rows[0].unit==="oz"?"":"s"),
         avgCompleteness: Math.round(average(rows.map((item) => item.completeness)) || 0),
         value: round(total(rows, (item) => item.value), 2),
         rated: rows.filter((item) => item.rating != null).length,
@@ -60,7 +60,7 @@ function moduleTable(rows) {
     columns: [
       { key: "moduleLabel", label: "Module" },
       { key: "records", label: "Records", align: "right", format: "number" },
-      { key: "units", label: "Units", align: "right", format: "number" },
+      { key: "units", label: "Inventory quantity", align: "right" },
       { key: "avgCompleteness", label: "Documented", align: "right", format: "percent" },
       { key: "value", label: "Recorded / estimated value", align: "right", format: "currency" },
     ],
@@ -95,7 +95,7 @@ const overview = {
     return {
       kpis: [
         { label: "Records", value: items.length, sub: `${breakdown.length} module${breakdown.length === 1 ? "" : "s"}` },
-        { label: "Units", value: round(total(items, (item) => item.quantity), 1), sub: "bottles, cigars, ounces, pipes" },
+        { label: "Inventory quantities", value: breakdown.length+" groups", sub: "See module totals; unlike units are not added." },
         { label: "Documented", value: `${documented}%`, sub: "average of 7 documentation fields" },
         { label: "Recorded / estimated value", value: formatCurrency(total(items, (item) => item.value), ctx.currency) },
         { label: "Added in last 12 months", value: recent.length, sub: "by acquisition or record date" },
@@ -297,7 +297,7 @@ const pairing = {
   modules: ["pipe"],
   compute(ctx) {
     const report = ctx.pairing;
-    const rows = listOf(report?.pairingChart);
+    const rows = listOf(report?.pairingChart).filter(row=>row.matches?.length);
     if (rows.length === 0) return { empty: "No pipe and blend pairs could be built from the current records." };
 
     const scores = rows.flatMap((row) => listOf(row.matches).map((match) => toNumber(match.score)));

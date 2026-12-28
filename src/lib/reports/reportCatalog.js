@@ -11,6 +11,7 @@ import { CORE_REPORTS } from "./reportCatalogCore";
 import { INTELLIGENCE_REPORTS } from "./reportCatalogIntelligence";
 import { buildPairingInsights } from "./pairingInsightsEngine";
 import { enrichReport } from "./reportAnalysis";
+import { selectActivePipes, selectActiveBlends } from "@/lib/collection/activeFilters";
 
 export const REPORTS = Object.freeze(
   [...CORE_REPORTS, ...INTELLIGENCE_REPORTS].sort((a, b) => a.order - b.order)
@@ -124,9 +125,9 @@ export function scopeReportContext(context, definition) {
   const usage = context.usage.filter(entry=>ids[entry.module]?.has(entry.itemId));
   let pairing = context.pairing;
   if (["specialization","pairing"].includes(definition.id) && context.data) {
-    const rawPipes=(context.data.pipes||[]).filter(pipe=>ids.pipe.has(pipe.id));
+    const rawPipes=selectActivePipes(context.data.pipes).filter(pipe=>ids.pipe.has(pipe.id));
     const inventory = new Map(items.filter(item=>item.module==="tobacco").map(item=>[item.id,item.quantity]));
-    const rawBlends=(context.data.blends||[]).filter(blend=>ids.tobacco.has(blend.id) && inventory.get(blend.id)>0);
+    const rawBlends=selectActiveBlends(context.data.blends).filter(blend=>ids.tobacco.has(blend.id) && inventory.get(blend.id)>0);
     const result = buildPairingInsights({pipes:rawPipes,blends:rawBlends,smokingLogs:sources.smokingLogs,userProfile:context.userProfile,
       blendsPerPipe:definition.id==="specialization"? Math.max(rawBlends.length,1):5});
     pairing={pairingChart:result.pipeRows,blendRows:result.blendRows};

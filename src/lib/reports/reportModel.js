@@ -8,6 +8,7 @@
  */
 
 import { currentSpecializations } from "@/lib/collection/specialization";
+import { getBlendTotalOz } from "@/lib/collection/tobaccoSelectors";
 
 export const MODULE_KEYS = Object.freeze(["pipe", "tobacco", "whiskey", "cigar", "wine"]);
 
@@ -159,6 +160,8 @@ function baseItem(module, record) {
 }
 
 function tobaccoQuantity(record) {
+  const canonical = getBlendTotalOz(record);
+  if (canonical > 0) return canonical;
   const tins = firstNumber(record?.tin_total_quantity_oz, toNumber(record?.tin_size_oz) * toNumber(record?.tin_total_tins));
   const bulk = toNumber(record?.bulk_total_quantity_oz);
   const pouches = firstNumber(record?.pouch_total_quantity_oz, toNumber(record?.pouch_size_oz) * toNumber(record?.pouch_total_pouches));
@@ -197,7 +200,7 @@ export function buildReportItems({
   listOf(wineTastings).forEach((tasting) => {
     const key = tasting?.wine_id;
     const score = Number(tasting?.rating);
-    if (!key || !Number.isFinite(score)) return;
+    if (!key || !Number.isFinite(score) || score <= 0) return;
     const entry = wineRating.get(key) || { total: 0, count: 0 };
     entry.total += score;
     entry.count += 1;
@@ -322,7 +325,7 @@ function rangeBounds(filters) {
   if (filters?.range === "custom") {
     return {
       start: parseDate(filters.startDate),
-      end: parseDate(filters.endDate),
+      end: parseDate(filters.endDate && /^\d{4}-\d{2}-\d{2}$/.test(filters.endDate) ? filters.endDate+"T23:59:59.999Z" : filters.endDate),
     };
   }
   if (!range.months) return { start: null, end: null };
