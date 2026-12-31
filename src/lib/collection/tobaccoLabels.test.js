@@ -160,3 +160,19 @@ test('all supported locales define every label string and interpolation marker',
     assert.ok(pack.selectedCount.includes('{count}'));
   }
 });
+
+test('legacy SDK options rejection falls back to scoped positional paging', async () => {
+  const fake = { filter: async (filter, sort, limit, skip) => {
+    assert.deepEqual(filter, { blend_id: blend.id, user_email: container.user_email });
+    if (typeof sort === 'object') throw new Error('unsupported signature');
+    assert.equal(sort, 'id');
+    return skip === 0 ? [container] : [];
+  }};
+  assert.deepEqual(await readOwnedLabelContainers(fake, scope), [container]);
+});
+
+test('unending pagination fails rather than printing a truncated sheet', async () => {
+  const fake = { filter: async (filter, sort, limit, skip) => typeof sort === 'object'
+    ? [] : [{ ...container, id: 'container-' + skip }] };
+  await assert.rejects(readOwnedLabelContainers(fake, scope), /pagination limit/);
+});
