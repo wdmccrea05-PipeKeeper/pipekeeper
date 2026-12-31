@@ -450,7 +450,12 @@ function safeNameResult(row, itemType, query) {
   const includesVariant = !reference.variant || q.includes(nameIdentity(reference.variant));
   const exact = identities.includes(q) && includesVariant &&
     (itemType !== 'wine' || (specs.vintage && q.split(' ').includes(String(specs.vintage))));
-  return { raw, reference, exact };
+  // Keep allowlisted, original source values available for read-only review.
+  // Unlike raw (the app-schema mapping), documented can contain terminology
+  // that cannot be stored in an enum. Never use it as a write payload.
+  const documented = { ...specs };
+  if (Array.isArray(raw.tobacco_components)) documented.tobacco_components = raw.tobacco_components;
+  return { raw, reference, exact, documented };
 }
 
 /**

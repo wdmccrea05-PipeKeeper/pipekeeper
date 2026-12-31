@@ -58,6 +58,7 @@ import {
 } from "@/components/valuation/valueRefreshService";
 import { toast } from "sonner";
 import EnrichButton from "@/components/shared/EnrichButton";
+import ReferenceComparisonButton from '@/components/collection/ReferenceComparisonButton';
 import { useCurrency } from "@/lib/currency/useCurrency";
 import { formatDate as formatLocalizedDate } from '@/components/utils/localeFormatters';
 
@@ -751,6 +752,7 @@ function BottleDetailInner() {
               <span className="hidden sm:inline">{t('common.share')}</span>
             </Button>
             <EnrichButton itemType="bottle" record={bottle} onEnriched={setBottle} />
+            <ReferenceComparisonButton itemType="bottle" record={bottle} email={user?.email} onEdit={() => navigate(`/BottleForm?id=${encodeURIComponent(bottle.id)}`)} />
             <Button
               onClick={() =>
                 navigate(`/BottleForm?id=${encodeURIComponent(bottle.id)}`)

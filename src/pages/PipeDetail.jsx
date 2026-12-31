@@ -66,6 +66,7 @@ import { hasModuleProAccess } from '@/components/utils/moduleEntitlements';
 import { scopedEntities } from '@/components/api/scopedEntities';
 import { useCurrency } from '@/lib/currency/useCurrency';
 import EnrichButton from '@/components/shared/EnrichButton';
+import ReferenceComparisonButton from '@/components/collection/ReferenceComparisonButton';
 import { safeUpdate } from '@/components/utils/safeUpdate';
 import PipePhotoGallery from '@/components/pipes/PipePhotoGallery';
 import CollectionRecordDetails from '@/components/collection/CollectionRecordDetails';
@@ -833,6 +834,7 @@ export default function PipeDetail() {
           </Button>
 
           <EnrichButton itemType="pipe" record={pipe} onEnriched={setPipe} />
+          <ReferenceComparisonButton itemType="pipe" record={pipe} email={user?.email} onEdit={() => navigate(`/Pipes?edit=${encodeURIComponent(pipe.id)}`)} />
 
           <Button
             onClick={() => navigate(`/Pipes?edit=${encodeURIComponent(pipe.id)}`)}

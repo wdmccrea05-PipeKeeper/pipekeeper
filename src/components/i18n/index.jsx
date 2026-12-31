@@ -60,6 +60,7 @@ import { beginnerUI } from './locales/beginnerUI.jsx';
 import { appreciationTranslations } from './locales/appreciationOverrides.jsx';
 import { tobaccoLabelTranslations } from './locales/tobaccoLabels.jsx';
 import { storageZoneTranslations } from './locales/storageZones.jsx';
+import { catalogComparisonTranslations } from './locales/catalogComparison.jsx';
 
 const GENERATED_PACKS = {
   fr: frGenerated,
@@ -224,7 +225,8 @@ export const translations = Object.fromEntries(Object.entries(rawLocales).map(([
   const withStoryWine = deepMerge(withInsights, storyWineTranslations[lang] || {});
   const withTobaccoLabels = deepMerge(withStoryWine, tobaccoLabelTranslations[lang] || {});
   const withStorageZones = deepMerge(withTobaccoLabels, storageZoneTranslations[lang] || {});
-  const withDocsCurrent = deepMerge(withStorageZones, docsCurrentTranslations[lang] || {});
+  const withReferenceComparison = deepMerge(withStorageZones, catalogComparisonTranslations[lang] || {});
+  const withDocsCurrent = deepMerge(withReferenceComparison, docsCurrentTranslations[lang] || {});
   const withIntel = deepMerge(withDocsCurrent, {
     collectionIntelligence: lang === 'en' ? enCollectionIntelligence : collectionHealthBulk[lang],
   });

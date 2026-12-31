@@ -20,6 +20,7 @@ import WineKeeperModuleNav from '@/components/modules/WineKeeperModuleNav';
 import WineForm from '@/components/wine/WineForm';
 import LogWineTastingModal from '@/components/wine/LogWineTastingModal';
 import EnrichButton from '@/components/shared/EnrichButton';
+import ReferenceComparisonButton from '@/components/collection/ReferenceComparisonButton';
 import InlinePhotoEditor from '@/components/shared/InlinePhotoEditor';
 import AddToWantListModal from '@/components/wantlist/AddToWantListModal';
 import SimilarItemsDrawer from '@/components/recommendations/SimilarItemsDrawer';
@@ -584,6 +585,7 @@ export default function WineDetail() {
             queryClient.setQueryData(QUERY_KEYS.wine(wineId), (prev) => prev ? { ...prev, ...updated } : prev);
             invalidate();
           }} />
+          <ReferenceComparisonButton itemType="wine" record={wine} email={user?.email} onEdit={() => setEditing(true)} />
           <Button size="sm" variant="outline" onClick={handleFindSimilar}>
             <Search className="w-4 h-4 mr-1" />
             {t('common.similar')}

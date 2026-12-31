@@ -10,6 +10,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Leaf, Pencil, Share2, Search, Trash2 } from 'lucide-react';
 import EnrichButton from '@/components/shared/EnrichButton';
+import ReferenceComparisonButton from '@/components/collection/ReferenceComparisonButton';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -779,6 +780,7 @@ export default function TobaccoDetail() {
           </Button>
 
           <EnrichButton itemType="blend" record={blend} onEnriched={setBlend} />
+          <ReferenceComparisonButton itemType="blend" record={blend} email={user?.email} onEdit={() => navigate(`/Tobacco?edit=${encodeURIComponent(blend.id)}`)} />
 
           <Button
             onClick={() => navigate(`/Tobacco?edit=${encodeURIComponent(blend.id)}`)}

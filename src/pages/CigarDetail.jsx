@@ -58,6 +58,7 @@ import CigarValuationModal from '@/components/cigars/CigarValuationModal';
 import { getCigarReadinessWithContext } from '@/platform/agingReadiness';
 import { getCigarInventoryMetrics } from '@/platform/cigarInventory';
 import EnrichButton from '@/components/shared/EnrichButton';
+import ReferenceComparisonButton from '@/components/collection/ReferenceComparisonButton';
 import { useCurrency } from '@/lib/currency/useCurrency';
 import { formatCigarStrengthLabel } from '@/platform/cigarCatalog';
 import {
@@ -949,6 +950,7 @@ function CigarDetailInner() {
             record={cigar}
             onEnriched={() => queryClient.invalidateQueries({ queryKey: ['cigar-detail', id, user?.email] })}
           />
+          <ReferenceComparisonButton itemType="cigar" record={cigar} email={user?.email} onEdit={() => navigate(`/CigarForm?id=${encodeURIComponent(cigar.id)}`)} />
           <Button
             variant="outline"
             size="sm"
