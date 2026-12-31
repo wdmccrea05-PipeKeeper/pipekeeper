@@ -36,6 +36,7 @@ import { classifyIntent } from '@/lib/curator/curatorChatIntent.js';
 import useCuratorRecordProposals from '@/components/curator/useCuratorRecordProposals.js';
 import { answerNamedWinePairing } from '@/lib/curator/pairingEngine.js';
 import { routeCuratorRequest } from '@/lib/curator/curatorRequestRouter.js';
+import { summarizeBlendCoverage } from '@/lib/curator/blendCoverageSummary.js';
 import { restoreAppGuidance } from '@/lib/curator/curatorAppGuidance.js';
 import { getCanonicalUserProfile } from '@/utils/getCanonicalUserProfile';
 import { balancingReviewLink } from '@/lib/collection/balancingRoute';
@@ -1938,15 +1939,7 @@ export default function ExpertTobacconistChat({
           const reviewProfile=withSpecializationGoal(catalogPreferences(account,prefs?.profile),text);
           const result=runReport('blend-coverage',buildReportContext({data,userProfile:reviewProfile}));
           if(cancelRef.current)return;
-          const rows=result.tables.find(t=>t.id==='every-blend')?.rows||[];
-          const scenarios=result.tables.find(t=>t.id==='coverage-scenarios')?.rows||[];
-          const groups=result.tables.find(t=>t.id==='identical-top-five')?.rows||[];
-          const concentration=result.tables.find(t=>t.id==='ranking-concentration')?.rows||[];
-          const evidenceRows=result.tables.find(t=>t.id==='catalog-evidence-review')?.rows||[];
-          const goalOptions=result.tables.find(t=>t.id==='goal-alternatives')?.rows||[];
-          const strategyRoles=result.tables.find(t=>t.id==='strategy-role-review')?.rows||[];
-          const clean=v=>String(v??'—').replace(/[|\r\n]/g,' ');
-          const content=result.empty||['### Blend Coverage & Specialization Review',result.insights.map(i=>i.text).join(' '),'**Every blend record:** highest modeled association, including ties, with historical frequency kept separate. The full report includes the nearest top-five score gap and physical evidence.','| Blend | Coverage | Highest modeled pipe record | Score | Alternate catalog view |\n|---|---|---|---|---|\n'+rows.map(r=>'| '+[r.name,r.category,r.bestPipe,r.score==null?'Not evaluated':r.score.toFixed(1),r.secondary].map(clean).join(' | ')+' |').join('\n'),'### Strategy-informed category review',strategyRoles.length?strategyRoles.map(r=>'- **'+clean(r.name)+'**: '+clean(r.status)+'; '+clean(r.candidate)+'; '+clean(r.coverage)+' compatible category records; '+clean(r.review)).join('\n'):'No verified category-role alternatives established.','### Ranking concentration',concentration.length?concentration.slice(0,6).map(r=>'- '+clean(r.name)+': '+r.topThree+' top-three lists; '+r.topFive+' top-five lists').join('\n'):'No evaluated ranking positions.','### Duplicate ranking groups and hypothetical classifications',groups.length?groups.map(g=>'- **'+clean(g.name)+'**: '+clean(g.status)+'. '+clean(g.scenarioReview)+'. '+clean(g.physicalEvidence)).join('\n'):'No identical top-five groups.',scenarios.length?scenarios.map(s=>'- **'+clean(s.name)+'**: '+clean(s.from)+' → '+clean(s.to)+'; additional represented records: '+clean(s.gained)+'. '+s.evidence).join('\n'):'No no-loss, evidence-supported catalog changes established. Review the full report for the group evidence.',evidenceRows.length?'### Records to verify\n'+evidenceRows.slice(0,3).map(r=>'- **'+clean(r.name)+'**: '+clean(r.recordedValues)+'; '+clean(r.issues)+'; unavailable: '+clean(r.missing)).join('\n')+'\nSee the full register for all flagged entries.':'',goalOptions.length?'### Goal comparisons\n'+goalOptions.map(o=>'- **'+clean(o.goal)+'** ('+clean(o.selected)+'): '+clean(o.name)+' → '+clean(o.to)+'; '+clean(o.tradeoff)).join('\n'):'',result.disclosures.join(' ')].filter(Boolean).join('\n\n');
+          const content=summarizeBlendCoverage(result,reviewProfile.specialization_goal,{showEveryBlend:/\b(?:each|every|all)\b.*\bblends?\b/i.test(text)});
           setMessages(prev=>[...prev,{id:`assistant-${Date.now()}`,role:'assistant',reviewGoal:reviewProfile.specialization_goal,content:content+(!result.empty?'\n\n**Next step:** Open Balancing & Specialization to regenerate the entire comparison, review journal cautions, choose changes and approve them. This report does not save any designations.':''),report:{reportId:'blend-coverage',title:result.title,route:'/ReportingCenter?report=blend-coverage&module=pipekeeper&goal='+reviewProfile.specialization_goal},...(!result.empty?{recordLinks:[balancingReviewLink(reviewProfile.specialization_goal)]}:{})}]);
         } catch {
           if(!cancelRef.current)setMessages(prev=>[...prev,{id:`assistant-${Date.now()}`,role:'assistant',content:'I could not retrieve or evaluate the complete collection. Please retry.',retryText:text}]);
@@ -1971,14 +1964,7 @@ export default function ExpertTobacconistChat({
           if (requested.includes('pipekeeper')) {
             const coverage=runReport('blend-coverage',buildReportContext({data:catalogData,userProfile:catalogData.userProfile}));
             if(!coverage.empty){
-              const scenarios=coverage.tables.find(t=>t.id==='coverage-scenarios')?.rows||[];
-              const dupes=coverage.tables.find(t=>t.id==='identical-top-five')?.rows||[];
-              const gaps=coverage.tables.find(t=>t.id==='underrepresented-blends')?.rows||[];
-              review.content+='\n\n### Blend-first coverage and redundant rankings\n'+coverage.insights.map(i=>i.text).join(' ')+'\n\n'+(dupes.length?dupes.map(r=>'- '+r.name+': '+r.status).join('\n'):'No identical top-five groups.')+'\n\n'+(gaps.length?'Outside top fives: '+gaps.map(r=>r.name+' ('+r.bestPipe+'; '+r.score+'/10)').join('; '):'No evaluated blend is outside every top five.')+'\n\n'+(scenarios.length?scenarios.map(r=>'- '+r.name+': '+r.from+' → '+r.to+'; additional represented records: '+r.gained+'. '+r.evidence).join('\n'):'No evidence-backed no-loss coverage changes established.')+'\n\nOpen Blend Coverage & Specialization Review under Reports for all records and component evidence.';
-              const roleRows=coverage.tables.find(t=>t.id==='strategy-role-review')?.rows||[];
-              if(roleRows.length)review.content+='\n\n### Strategy-informed category review\n'+roleRows.map(r=>'- **'+r.name+'**: '+r.status+'; '+r.candidate+'; '+r.coverage+' compatible category records; '+r.review).join('\n');
-              const options=coverage.tables.find(t=>t.id==='goal-alternatives')?.rows||[];
-              if(options.length)review.content+='\n\n### Goal comparisons\n'+options.map(o=>'- **'+o.goal+'** ('+o.selected+'): '+o.name+' → '+o.to+'; '+o.tradeoff).join('\n');
+              review.content+='\n\n### Blend-first coverage and redundant rankings\n'+summarizeBlendCoverage(coverage,catalogData.userProfile.specialization_goal);
               balancingLink=balancingReviewLink(catalogData.userProfile.specialization_goal);
               review.content+='\n\n**Next step:** Open Balancing & Specialization to regenerate this collection-wide review and choose which changes to approve. Saved journal condition observations and collection coverage are rechecked before any update.';
             }

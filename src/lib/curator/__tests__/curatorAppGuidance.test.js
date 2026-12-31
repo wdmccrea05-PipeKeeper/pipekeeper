@@ -46,3 +46,11 @@ it('uses the handoff group for a localized prompt without capturing unrelated pr
   expect(appGuidance(prompt, {}, context).recordLinks[0].to).toBe('/CollectionHealth?type=storage');
   expect(appGuidance("Why isn't my label photo showing in inventory?", {}, context).recordLinks[0].to).toBe('/TroubleshootingFull');
 });
+
+it('restores fresh balancing and report navigation with the saved goal, even when the original question is off the history page',()=>{
+  const [restored]=restoreAppGuidance([{role:'assistant',content:'### Blend Coverage & Specialization Review\nReview goal: Most Blend Coverage.',review_goal:'coverage'}],{pipekeeper:true});
+  expect(restored.recordLinks[0].to).toContain('goal=coverage');
+  expect(restored.report.route).toContain('goal=coverage');
+  expect(restored.actions).toBeUndefined();
+  expect(restoreAppGuidance([{role:'assistant',content:restored.content}],{pipekeeper:false})[0].recordLinks).toBeUndefined();
+});
