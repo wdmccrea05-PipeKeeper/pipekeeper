@@ -85,3 +85,12 @@ describe('measurement integrity',()=>{
     expect(p.cylindricalCapacityMl).toBeNull();
   });
 });
+
+it('withholds direct Curator classification actions when linked evidence conflicts',()=>{
+  const pipe={id:'a',name:'A',focus:['Virginia'],bowl_diameter_mm:40,bowl_width_mm:40};
+  const blends=[{id:'b',blend_type:'English'},{id:'v',blend_type:'Virginia'}];
+  const smokingLogs=Array.from({length:6},(_,i)=>({id:'l'+i,pipe_id:'a',blend_id:'b'}));
+  const result=buildCollectionClassificationReview({pipes:[pipe],blends,smokingLogs},['pipekeeper'],{pipekeeper:true});
+  expect(result.actions).toEqual([]);
+  expect(result.content).toContain('verify contradictory pipe or linked blend evidence');
+});

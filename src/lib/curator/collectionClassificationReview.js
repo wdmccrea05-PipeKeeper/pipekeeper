@@ -1,3 +1,4 @@
+import { reviewCatalogEvidence } from '@/lib/collection/catalogEvidenceReview';
 /** Collection-wide catalog review. No saved pairing scores or writes are used. */
 import { isActiveRecord } from '@/lib/collection/activeFilters';
 import { describeCatalogPreferences, pipePreferenceEvidence, recordedBlendCharacteristics } from '@/lib/collection/pipeCatalogPreferences';
@@ -78,6 +79,9 @@ function pipeReview(pipes, context) {
   const blends = new Map((context.blends || []).map(b => [b.id, b]));
   const logs = [...new Map((context.smokingLogs || []).map((log, index) => [log.id || index, log])).values()];
   const actions = [], rows = [];
+  const reviewEvidence=reviewCatalogEvidence(pipes,[...blends.values()]);
+  const conflictingPipes=new Set(reviewEvidence.filter(r=>r.module==='pipe'&&r.materialConflict).map(r=>r.id));
+  const conflictingBlends=new Set(reviewEvidence.filter(r=>r.module==='tobacco'&&r.materialConflict).map(r=>r.id));
   // Catalog-only comparison: labels present on documented blends or cuts but
   // not assigned to any pipe are gaps in labels, not gaps in physical capability.
   const ownedLabels = group(active(context.blends), b => [b.blend_type || b.blend_family]);
@@ -91,14 +95,16 @@ function pipeReview(pipes, context) {
     const profile = pipeCatalogProfile(pipe);
     const physical = [profile.description,...pipePreferenceEvidence(pipe,context.userProfile||{})].join("; ").replace(/[|\r\n]/g, ' ');
     const history = (ranked.map(([k,n]) => label(k) + ' (' + n + ')').join(', ') || 'no classified linked history') + (identities.length ? '; linked records: '+identities.map(([k,n])=>k+' ('+n+')').join(', ') : '') + (cuts.length ? '; recorded cuts: '+cuts.map(([k,n])=>k+' ('+n+')').join(', ') : '') + (notes.length ? '; recorded burn/condition notes: '+notes.map(n=>(n.date?n.date.slice(0,10)+': ':'')+n.note).join('; ') : '');
-    const confident = count >= 5 && count / total >= .6 && count > (ranked[1]?.[1] || 0);
+    const integrityConflict=conflictingPipes.has(pipe.id)||logs.some(log=>log.pipe_id===pipe.id&&conflictingBlends.has(log.blend_id));
+    const confident = !integrityConflict && count >= 5 && count / total >= .6 && count > (ranked[1]?.[1] || 0);
     // Preserve custom, multi-label and collectible-only designations. Historical
     // alignment alone never proves a physical advantage or better pairing score.
     const currentIsFamily = current.length === 0 || (current.length === 1 && [...blends.values()].some(b => designationKey(b.blend_type || b.blend_family) === designationKey(current[0])));
     const candidate = confident && !pipe.ai_excluded && currentIsFamily && !current.some(v => designationKey(v) === designationKey(top)) && !conflicts(current, top) ? top : null;
     let result = pipe.ai_excluded ? 'Collectible-only; no proposal' : 'Keep saved classification; insufficient evidence for change';
     if (confident && current.some(v => designationKey(v) === designationKey(top))) result = 'Recorded history aligns with saved classification';
-    if (!candidate && !pipe.ai_excluded) {
+    if(integrityConflict&&!pipe.ai_excluded)result='Keep saved classification; verify contradictory pipe or linked blend evidence before reviewing any update';
+    if (!candidate && !pipe.ai_excluded && !integrityConflict) {
       const shared = current.filter(v => current.filter(tag=>designationKey(tag)===designationKey(v)).length===1 && !nonAromaticLabel(v) && (currentGroups.get(designationKey(v))?.length || 0) > 1);
       const extra = ranked.find(([family]) => !current.some(v => designationKey(v) === designationKey(family)) && !conflicts(current, family));
       const alternative = extra?.[0];
