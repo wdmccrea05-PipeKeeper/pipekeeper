@@ -541,3 +541,16 @@ describe("continuous chamber geometry",()=>{
     expect(a.components.chamberGeometry.reason).toContain("actual duration is not measured");
   });
 });
+
+describe('explicit collector preferences',()=>{
+  test('No Preference does not introduce artificial personalization',()=>{
+    const result=scorePipeBlendDiagnostic(basePipe,virginiaFlake,{strength_preference:'No Preference',pipe_size_preference:'No Preference',smoke_duration_preference:'No Preference'});
+    expect(result.hasPersonalizationEvidence).toBe(false);
+  });
+  test('recorded size and shape preferences distinguish two measured sizes without inventing duration',()=>{
+    const profile={preferred_shapes:['Pot'],pipe_size_preference:'Small',smoke_duration_preference:'Short (15-30 min)'};
+    const small=scorePipeBlendDiagnostic(pipe({shape:'Pot',bowl_diameter_mm:17,bowl_depth_mm:28}),virginiaFlake,profile);
+    const large=scorePipeBlendDiagnostic(pipe({shape:'Pot',bowl_diameter_mm:26,bowl_depth_mm:50}),virginiaFlake,profile);
+    expect(small.personalFit).toBeGreaterThan(large.personalFit);
+  });
+});

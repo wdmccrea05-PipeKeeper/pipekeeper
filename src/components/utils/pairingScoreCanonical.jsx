@@ -957,6 +957,7 @@ export function normalizePipeForPairing(pipe) {
   return {
     pipeId: p.pipe_id ?? p.id ?? null,
     pipeName: String(p.pipe_name ?? p.name ?? ""),
+    shape: lower(p.shape) === "unknown" ? null : lower(p.shape),
     bowlVariantId: p.bowl_variant_id ?? null,
     dedicationType,
     dedicationStrength,
@@ -1533,29 +1534,34 @@ function scorePersonalFit(pipeN, tobN, userProfile, blend) {
 
   const duration = lower(userProfile.smoke_duration_preference).replace(/^no preference$/, "");
   const volume = pipeN.chamberVolume;
-  if (duration && volume) {
-    evidenceCount += 1;
-    const isLong = /^(long|extended)/.test(duration);
-    const isShort = /^(short|quick)/.test(duration);
-    const isBig = volume === 'large' || volume === 'extraLarge';
-    const isSmall = volume === 'small';
-    if ((isLong && isBig) || (isShort && isSmall)) {
-      score += 1;
-      reasons.push('Chamber capacity matches your usual session length.');
-    } else if ((isLong && isSmall) || (isShort && isBig)) {
-      score -= 1;
-      reasons.push('Chamber capacity does not match your usual session length.');
+  const capacity = pipeN.cylindricalCapacityMl;
+  // Existing volume categories are the fallback. Measured capacity provides
+  // continuous preference evidence, not a prediction of session duration.
+  const relativeCapacity = capacity != null ? clamp((capacity-5)/(13.5-5),0,1)
+    : volume === 'small' ? 0 : volume === 'medium' ? 0.5 : ['large','extraLarge'].includes(volume) ? 1 : null;
+  if (duration && relativeCapacity != null) {
+    const target = /^(long|extended)/.test(duration) ? 1 : /^(short|quick)/.test(duration) ? 0 : /^medium/.test(duration) ? 0.5 : null;
+    if (target != null) {
+      evidenceCount += 1;
+      score += 1-2*Math.abs(target-relativeCapacity);
+      reasons.push('Recorded capacity compared with stated duration preference; actual elapsed time is not measured.');
     }
   }
-
   const sizePref = lower(userProfile.pipe_size_preference).replace(/^no preference$/, "");
-  if (sizePref && volume) {
+  if (sizePref && relativeCapacity != null) {
+    const target = /large|big|magnum/.test(sizePref)?1:/small|pocket|nose/.test(sizePref)?0:/medium/.test(sizePref)?0.5:null;
+    if (target != null) {
+      evidenceCount += 1;
+      score += 0.5*(1-Math.abs(target-relativeCapacity));
+      reasons.push('Recorded capacity compared with stated size preference.');
+    }
+  }
+  const shapePrefs = toArray(userProfile.preferred_shapes).map(lower).filter(Boolean);
+  if (shapePrefs.length && pipeN.shape) {
     evidenceCount += 1;
-    const wantsLarge = /large|big|magnum/.test(sizePref);
-    const wantsSmall = /small|pocket|nose/.test(sizePref);
-    if ((wantsLarge && (volume === 'large' || volume === 'extraLarge')) || (wantsSmall && volume === 'small')) {
+    if (shapePrefs.includes(pipeN.shape)) {
       score += 0.5;
-      reasons.push('Pipe size matches your stated preference.');
+      reasons.push('Matches your recorded preferred shape.');
     }
   }
 
