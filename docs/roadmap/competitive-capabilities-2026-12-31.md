@@ -32,3 +32,10 @@ One collection-management platform: document, organize, understand and protect o
 - Vivino: https://www.vivino.com/en/wine-news/vivino-wine-scanner (label and menu recognition)
 - Smokenotes jar-label claim was supplied in the comparison but not independently verified from a credible first-party listing. Printable private collection labels have standalone product value regardless.
 
+
+## Owner-confirmed experience and scope gates
+- No restaurant-menu scanner, release/drop alerts, marketplace, or consumption encouragement.
+- Upgrade existing workflows in place. Do not add permanent menu entries for each enhancement. Start with Home/Collection, Add, item details and Reports/Help; use contextual controls and progressive disclosure. Keep mobile primary actions visible and large, optional details collapsed, and default layouts uncluttered.
+- Full role and entitlement walkthrough before release: free user, each individually entitled module, multi-module/Pro collector, admin and unauthenticated visitor. Confirm direct-link authorization, private data isolation, correct module navigation, no hidden required actions, no dead ends, complete approve/cancel/retry flows, sensible cross-device behavior and no accidental exposure in shared results.
+- Test representative beginners and experienced collectors; mobile and desktop at narrow and wide viewports, keyboard accessibility, text scaling, locale and currency. Measure task completion, taps, error recovery, time and comprehension rather than feature count. Require real production smoke after rollout.
+- Cigarro's own September 2026 comparison (https://cigarroapp.com/the-best-cigar-apps-in-2026/) highlights detailed searchable catalog attributes, restrained design, private notes, and optional structured journal entries. Its own first-place ranking is marketing rather than independent evidence. Use the underlying principles: fast filtering, optional retrospective observations, privacy by default, complete existing inventory workflows, and no gamified activity or consumption coaching.
