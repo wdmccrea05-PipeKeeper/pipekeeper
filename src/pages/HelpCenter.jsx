@@ -11,6 +11,7 @@ import TutorialSelector from '@/components/help/TutorialSelector';
 import DocumentationSearch from '@/components/help/DocumentationSearch';
 import SelfDiagnosticPanel from '@/components/help/SelfDiagnosticPanel';
 import AiHelpAssistant from '@/components/help/AiHelpAssistant';
+import ProductHelpUpdates from "@/components/help/ProductHelpUpdates";
 import BeginnerGuide from '@/components/help/BeginnerGuide';
 import {BEGINNER_GUIDES, beginnerModules} from '@/components/help/beginnerGuides';
 import {useEnabledModules} from '@/components/hooks/useEnabledModules';
@@ -86,23 +87,23 @@ export default function HelpCenter() {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="flex w-full overflow-x-auto justify-start mb-8 bg-[rgba(20,15,10,0.5)] border border-[rgba(180,140,75,0.15)]">
             <TabsTrigger value="beginners" className="gap-2 shrink-0"><BookOpen className="w-4 h-4"/><span>{t("beginner.tab","Beginner guides")}</span></TabsTrigger>
-            <TabsTrigger value="tutorials" className="gap-2">
+            <TabsTrigger value="tutorials" aria-label={t("help.tutorials","Tutorials")} className="gap-2">
               <BookOpen className="w-4 h-4" />
               <span className="hidden sm:inline">{t('help.tutorials', 'Tutorials')}</span>
             </TabsTrigger>
-            <TabsTrigger value="search" className="gap-2">
+            <TabsTrigger value="search" aria-label={t("help.search","Search")} className="gap-2">
               <Search className="w-4 h-4" />
               <span className="hidden sm:inline">{t('help.search', 'Search')}</span>
             </TabsTrigger>
-            <TabsTrigger value="ai" className="gap-2">
+            <TabsTrigger value="ai" aria-label={t("help.ai","AI Help")} className="gap-2">
               <MessageSquare className="w-4 h-4" />
               <span className="hidden sm:inline">{t('help.ai', 'AI Help')}</span>
             </TabsTrigger>
-            <TabsTrigger value="tips" className="gap-2">
+            <TabsTrigger value="tips" aria-label={t("helpCenterAdditional.item5")} className="gap-2">
               <Lightbulb className="w-4 h-4" />
               <span className="hidden sm:inline">{t("helpCenterAdditional.item5")}</span>
             </TabsTrigger>
-            <TabsTrigger value="diagnostic" className="gap-2">
+            <TabsTrigger value="diagnostic" aria-label={t("help.diagnostic","Diagnostic")} className="gap-2">
               <AlertCircle className="w-4 h-4" />
               <span className="hidden sm:inline">{t('help.diagnostic', 'Diagnostic')}</span>
             </TabsTrigger>
@@ -199,7 +200,8 @@ export default function HelpCenter() {
           </TabsContent>
 
           {/* Tips & Tricks Tab */}
-          <TabsContent value="tips" className="space-y-6">
+          <TabsContent value="tips" className="space-y-6 text-[#F5F1E7]">
+            <ProductHelpUpdates mode="howto"/>
             <Card className="border-[rgba(180,140,75,0.15)] bg-gradient-to-br from-[#34383a] to-[#292c2e]">
               <CardHeader>
                 <CardTitle className="text-[#F5F1E7] flex items-center gap-2">

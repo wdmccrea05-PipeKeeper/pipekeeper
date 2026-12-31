@@ -54,7 +54,7 @@ export const HELP_ARTICLES = [
     module: 'curator',
     category: 'getting-started',
     summary: 'The Curator is an AI advisor that gives you personalised advice about your collection.',
-    body: 'The Curator is your AI collection advisor. Navigate to the Curator page from the top navigation. Type a question or request in the chat input and press Send. The Curator knows your collection — your pipes, tobacco blends, bottles, session history, and preferences — and answers questions specific to your data. You can ask for pairing suggestions, collection gap analysis, value estimates, and acquisition recommendations. Each session is saved so you can refer back to previous conversations. The Curator also surfaces proactive insights on the Hub without you asking. Use Expert Actions (the panel below the chat) to run specialized analytical workflows like Plan Session, Optimize Collection, or Discover Similar items. Expert Actions run silently and return structured, actionable recommendation cards.',
+    body: "Open Curator from the top navigation. Ask about collection records, documented classifications, possible overlap, missing information, recorded condition, or valuation evidence. Curator can summarize active modules, identify missing facts, generate reports, and propose record edits for review. Do not assume a modeled score or AI estimate is verified. For pipe specializations, use Insights \u2192 Pairings \u2192 Balancing & Specialization to choose a goal, review hypotheticals and approve changes. Where an action card is offered, examine expected and proposed values before confirming. The beginner guides explain each module.",
     keywords: ['curator', 'ai', 'advisor', 'chat', 'intelligence', 'recommendations', 'proactive', 'ask', 'insights', 'expert actions', 'plan session'],
     questions: [
       'how do i use the curator',
@@ -71,7 +71,7 @@ export const HELP_ARTICLES = [
       'how do i plan a session',
     ],
     synonyms: ['ai advisor', 'collection curator', 'curator ai', 'ai chat', 'ai assistant', 'intelligent advisor'],
-    relatedArticles: ['curator-expert-actions', 'session-builder', 'tonights-session', 'pipekeeper-ai-pairings'],
+    relatedArticles: ["collection-balancing", "reporting-center", "beginner-pipekeeper", "beginner-cigarkeeper"],
   },
   {
     id: 'curator-expert-actions',
@@ -79,7 +79,7 @@ export const HELP_ARTICLES = [
     module: 'curator',
     category: 'features',
     summary: 'Run specialized AI-powered analytical workflows on your collection.',
-    body: 'Expert Actions are specialized Curator workflows that analyze your collection and provide structured, actionable recommendation cards. From the Curator page, click any action button in the Expert Actions panel. Available actions include: Plan Session (create curated pipe + tobacco, and optionally whiskey sessions when WhiskeyKeeper is active), Optimize Collection (find gaps and redundancies), Recommend Specializations (assign pipes to blend focus areas), Update Pipe Measurements (suggest missing dimension data), Reclassify Tobacco Blends (improve categorization), and module-specific optimizations for WhiskeyKeeper. Click an action to run it — the AI analyzes your data and returns recommendation cards with confidence scores. Each card shows what will change and lets you Apply or Skip with one click.',
+    body: "Expert Actions provide structured collection analysis. Open Curator and choose a workflow. Review missing measurements, categorization, collection coverage and record evidence. A model result is not verified until you check the relevant record or source. For pipe specialization, Balancing & Specialization is the collection-wide workflow: choose a goal, compare before and after, then approve selected or individual changes. Do not interpret confidence as a probability of safe or better use.",
     keywords: ['expert actions', 'curator actions', 'optimization', 'recommendations', 'analytical', 'workflow', 'batch actions', 'plan session', 'confidence'],
     questions: [
       'what are expert actions',
@@ -91,7 +91,7 @@ export const HELP_ARTICLES = [
       'how do i apply a recommendation',
     ],
     synonyms: ['curator workflows', 'analytical actions', 'recommendation engine', 'batch processing'],
-    relatedArticles: ['curator-overview', 'session-builder', 'pipekeeper-ai-pairings'],
+    relatedArticles: ["collection-balancing", "curator-overview", "reporting-center"],
   },
   {
     id: 'session-builder',
@@ -439,7 +439,7 @@ export const HELP_ARTICLES = [
     module: 'cigarkeeper',
     category: 'features',
     summary: 'View session analytics, brand breakdowns, collection value, and AI-powered recommendations.',
-    body: 'The CigarKeeper Insights tab aggregates your collection and session data into actionable analytics. View your session frequency chart, most-smoked brands and vitolas, top-rated cigars, flavor profile breakdown, body and strength distribution, and collection value estimate. The AI can surface recommendations based on your session history — cigars you have enjoyed most, brands worth restocking, and gaps in your collection. Use the Curator to ask for personalised cigar recommendations based on your taste profile.',
+    body: "CigarKeeper Insights summarizes inventory, recorded classifications, vitolas, condition, storage readings, valuations and historical notes. Use the Session History calendar for individual entries and the Reporting Center for a detailed catalog report. Missing readings and dates are unknown, not proof of a condition or non-use.",
     keywords: ['cigar insights', 'analytics', 'session analytics', 'brand breakdown', 'vitola', 'collection value', 'recommendations', 'statistics'],
     questions: [
       'how do i see cigar insights',
@@ -449,7 +449,7 @@ export const HELP_ARTICLES = [
       'how do i see cigar collection value',
     ],
     synonyms: ['cigar analytics', 'cigar stats', 'session stats', 'cigar dashboard'],
-    relatedArticles: ['cigarkeeper-overview', 'log-cigar-session', 'add-cigar'],
+    relatedArticles: ["beginner-cigarkeeper", "cigar-stopwatch", "reporting-center"],
   },
 
   // ─── PIPE CLUB ───────────────────────────────────────────────────────────────

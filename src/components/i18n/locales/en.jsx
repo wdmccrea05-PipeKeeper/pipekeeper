@@ -706,6 +706,15 @@ export default {
     noBottlesInCollection: "No bottles in collection",
   },
 
+  beginner: {
+    tab: "Beginner guides", reference: "Beginner guide and setup checklist", checklist: "Setup checklist",
+    completed: "completed", local: "Saved on this device only.", reset: "Restart checklist",
+    referenceTitle: "Beginner reference", sources: "Reference sources", onboardingTitle: "New to collecting?",
+    onboardingIntro: "Choose the optional beginner guides you want to explore. They stay available in Help, with a restartable checklist. You can skip them or explore more than one.",
+    skip: "Skip beginner guides",
+    pipekeeper: {title: "For New Pipe Smokers"}, cigarkeeper: {title: "For New Cigar Smokers"},
+    whiskeykeeper: {title: "Whiskey, Bourbon & Scotch Basics"}, winekeeper: {title: "Wine Tasting & Cellar Basics"},
+  },
   help: {
     howTo: "How-To",
     faq: "FAQ",
