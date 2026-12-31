@@ -240,6 +240,84 @@ describe('bulk import system', () => {
     expect(mockScoped.Pipe.create).toHaveBeenCalledTimes(1);
   });
 
+  test('an invalid earlier row does not shadow an otherwise valid record', async () => {
+    const parsed = parseCsvText('maker,shape,purchase_price\nPeterson,Billiard,bad\nPeterson,Billiard,120\n');
+    const definition = importDefinitions.pipekeeper_pipes;
+    const analysis = await analyzeImportRows({ ...parsed, definition, userEmail: 'user@example.com' });
+    expect(analysis.rows[0].status).toBe('error');
+    expect(analysis.rows[1].duplicateState).toBe('none');
+    const result = await executeImportRows({ definition, analyzedRows: analysis.rows, userEmail: 'user@example.com' });
+    expect(result).toMatchObject({ imported: 1, skipped: 1, failed: 0 });
+    expect(mockScoped.Pipe.create).toHaveBeenCalledTimes(1);
+  });
+
+  test('distinguishes repeated rows from changing quantities in the same CSV, with no merging', async () => {
+    const definition = importDefinitions.whiskeykeeper_bottles;
+    const parsed = parseCsvText('brand,expression,bottle_count\nMaker,Expression,1\nMaker,Expression,1\nMaker,Expression,3\n');
+    const analysis = await analyzeImportRows({ ...parsed, definition, userEmail: 'user@example.com' });
+    expect(analysis.rows.map((row) => row.duplicateKind)).toEqual([null, 'in_file', 'conflict']);
+    expect(analysis.rows[2]).toMatchObject({
+      duplicateState: 'batch',
+      relatedRowNumber: 2,
+      conflictingValues: [{ field: 'bottle_count', existing: 1, incoming: 3 }],
+    });
+    const result = await executeImportRows({ definition, analyzedRows: analysis.rows, userEmail: 'user@example.com' });
+    expect(result).toMatchObject({ imported: 1, skipped: 2, failed: 0 });
+    expect(mockBase44.entities.Bottle.create).toHaveBeenCalledWith(expect.objectContaining({ bottle_count: 1 }));
+    expect(mockBase44.entities.Bottle.create).toHaveBeenCalledTimes(1);
+  });
+
+  test('chooses an exact owned match across multiple same-identity records', async () => {
+    const definition = importDefinitions.pipekeeper_pipes;
+    const parsed = parseCsvText('maker,shape,notes\nPeterson,Billiard,Exact note\n');
+    const initial = await analyzeImportRows({ ...parsed, definition, userEmail: 'user@example.com' });
+    const exact = initial.rows[0].payload;
+    mockBase44.entities.Pipe.filter.mockResolvedValue([
+      { id: 'exact', ...exact },
+      { id: 'conflict', ...exact, notes: 'Different note' },
+    ]);
+    const reviewed = await analyzeImportRows({ ...parsed, definition, userEmail: 'user@example.com' });
+    expect(reviewed.rows[0]).toMatchObject({ duplicateState: 'existing', duplicateKind: 'exact', conflictingValues: [] });
+    expect(reviewed.rows[0].warnings.join(' ')).toContain('2 matching saved records');
+  });
+
+  test.each([
+    ['pipekeeper_pipes', 'maker,shape,shape_code\nMaker,Billiard,320KS\nMaker,Billiard,320EX\n'],
+    ['pipekeeper_blends', 'manufacturer,blend_name,package_type,package_size,quantity\nMaker,Blend,tin,2,1\nMaker,Blend,tin,4,1\n'],
+    ['whiskeykeeper_bottles', 'brand,expression,bottle_size,abv\nMaker,Expression,750ml,43\nMaker,Expression,750ml,46\n'],
+    ['cigarkeeper_cigars', 'brand,line,vitola,package_type,cigars_per_package,current_quantity\nMaker,Line,Vitola,box,10,1\nMaker,Line,Vitola,box,20,1\n'],
+    ['winekeeper_wines', 'producer,name,vintage,bottle_size\nMaker,Wine,2022,750ml\nMaker,Wine,2022,1.5L\n'],
+  ])('preserves documented variants during preview and execution in %s', async (definitionId, csv) => {
+    const definition = importDefinitions[definitionId];
+    const parsed = parseCsvText(csv);
+    // Use the definition's real parser and duplicate keys while recording writes
+    // locally for all five modules, including wine (which normally uses Base44).
+    const persisted = [];
+    const variantDefinition = {
+      ...definition,
+      listForUser: async () => persisted,
+      create: async (payload) => { persisted.push(payload); },
+    };
+    const analysis = await analyzeImportRows({ ...parsed, definition: variantDefinition, userEmail: 'user@example.com' });
+    expect(analysis.rows.map((row) => row.duplicateState)).toEqual(['none', 'none']);
+    expect(analysis.rows.map((row) => row.errors)).toEqual([[], []]);
+    expect(analysis.rows[1].warnings.join(' ')).toContain('documented variant differs');
+    const first = await executeImportRows({ definition: variantDefinition, analyzedRows: analysis.rows, userEmail: 'user@example.com' });
+    expect(first).toMatchObject({ imported: 2, skipped: 0, failed: 0 });
+    expect(persisted).toHaveLength(2);
+    const repeated = await analyzeImportRows({ ...parsed, definition: variantDefinition, userEmail: 'user@example.com' });
+    expect(repeated.rows.map((row) => row.duplicateState)).toEqual(['existing', 'existing']);
+    const retry = await executeImportRows({ definition: variantDefinition, analyzedRows: analysis.rows, userEmail: 'user@example.com' });
+    expect(retry).toMatchObject({ imported: 0, skipped: 2, failed: 0 });
+  });
+
+  test('does not treat missing or differently formatted wine sizes as new variants', async () => {
+    const definition = importDefinitions.winekeeper_wines;
+    const parsed = parseCsvText('producer,name,vintage,bottle_size\nMaker,Wine,2022,750ml\nMaker,Wine,2022,0.75 L\nMaker,Wine,2022,\n');
+    const analysis = await analyzeImportRows({ ...parsed, definition, userEmail: 'user@example.com' });
+    expect(analysis.rows.map((row) => row.duplicateState)).toEqual(['none', 'batch', 'batch']);
+  });
+
   test('resolves humidor by exact name for cigar imports', async () => {
     const definition = importDefinitions.cigarkeeper_cigars;
     mockBase44.entities.HumidorLocation.filter.mockResolvedValueOnce([

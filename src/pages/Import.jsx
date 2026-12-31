@@ -64,7 +64,10 @@ function formatRowNotes(row, t) {
         incoming: incoming ?? '—',
       }))
       .join('; ');
-    return t('import.conflictSummary', { differences });
+    const summary = row.duplicateState === 'batch'
+      ? differences
+      : t('import.conflictSummary', { differences });
+    return [row.warnings.join(' • '), summary].filter(Boolean).join(' — ');
   }
   if (row.warnings.length > 0) return `Warnings: ${row.warnings.join(' • ')}`;
   return '—';
@@ -78,7 +81,7 @@ function ImportPreview({ analysis, mappings, t }) {
       <CardHeader>
         <CardTitle className="text-lg text-stone-100">Import Preview</CardTitle>
         <CardDescription className="text-stone-300">
-          Review rows before import. Errors are blocked; warnings can still be imported.
+          Review rows before import. Errors and duplicate candidates are skipped; other warnings can still be imported.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -142,7 +145,7 @@ function ImportPreview({ analysis, mappings, t }) {
                           ? 'bg-yellow-900/50 text-yellow-100'
                           : 'bg-red-900/50 text-red-100'
                     }`}>
-                      {row.status.toUpperCase()}
+                      {(row.status !== 'error' && row.duplicateState !== 'none' ? 'skipped' : row.status).toUpperCase()}
                     </span>
                   </td>
                   <td className="p-2 text-xs text-stone-300">
@@ -329,7 +332,7 @@ export default function ImportPage() {
 
   const importableRows = useMemo(() => {
     if (!analysis) return [];
-    return analysis.rows.filter((row) => row.status !== 'error');
+    return analysis.rows.filter((row) => row.status !== 'error' && row.duplicateState === 'none');
   }, [analysis]);
 
   // Sync resolvedImportType back into state when the available list changes
@@ -429,8 +432,12 @@ export default function ImportPage() {
       setUnresolvedRows(currentAnalysis.rows
         .filter((row) => row.status === 'error' || row.duplicateState !== 'none')
         .map((row) => row.rowNumber));
-      if (currentAnalysis.blockingHeaderErrors.length > 0) {
-        toast.error('The import preview changed. Fix the file errors before continuing.');
+      const nextImportableRows = currentAnalysis.rows
+        .filter((row) => row.status !== 'error' && row.duplicateState === 'none');
+      if (currentAnalysis.blockingHeaderErrors.length > 0
+          || nextImportableRows.length !== importableRows.length
+          || nextImportableRows.some((row, index) => row.rowNumber !== importableRows[index].rowNumber)) {
+        toast.warning('The import preview changed. Review the updated preview and resolve file errors before confirming again.');
         return;
       }
       const result = await executeImportRows({
@@ -573,7 +580,7 @@ export default function ImportPage() {
                 <li>Use the template and keep one record per row.</li>
                 <li>Required fields: {definition?.requiredColumns.join(', ')}.</li>
                 <li>Optional fields help enrich records and improve matching.</li>
-                <li>Warnings can import; errors are blocked until corrected.</li>
+                <li>Warnings can import; duplicate candidates and validation errors are skipped.</li>
               </ul>
             </div>
 

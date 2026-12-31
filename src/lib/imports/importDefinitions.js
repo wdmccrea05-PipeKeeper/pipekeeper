@@ -24,6 +24,7 @@ import {
   parseStringList,
   toNoteLines,
 } from './csvImportUtils';
+import { addDuplicateCandidate, indexDuplicateCandidates, reviewDuplicateCandidates } from './duplicateReview';
 
 const PIPE_CONDITIONS = ['Mint', 'Excellent', 'Very Good', 'Good', 'Fair', 'Poor', 'Estate - Unrestored'];
 const PIPE_FINISHES = ['Smooth', 'Sandblast', 'Rusticated', 'Partially Rusticated', 'Carved', 'Natural', 'Other'];
@@ -880,16 +881,7 @@ export async function analyzeImportRows({
   ];
 
   const existingRows = await definition.listForUser(userEmail);
-  const existingRowsByKey = new Map(
-    (Array.isArray(existingRows) ? existingRows : [])
-      .map((record) => [definition.duplicateKey(record), record])
-      .filter(([key]) => Boolean(key))
-  );
-  const existingDuplicateKeys = new Set(
-    (Array.isArray(existingRows) ? existingRows : [])
-      .map((existing) => definition.duplicateKey(existing))
-      .filter(Boolean)
-  );
+  const existingCandidates = indexDuplicateCandidates(definition, existingRows);
 
   const humidorMap = {};
   if (definition.id === 'cigarkeeper_cigars') {
@@ -900,7 +892,7 @@ export async function analyzeImportRows({
     });
   }
 
-  const seenBatchKeys = new Map();
+  const batchCandidates = new Map();
   const analyzedRows = rows.map(({ rowNumber, values }) => {
     const canonicalRow = mapRowToCanonical(headers, values, definition);
     const unsupportedColumns = Object.keys(canonicalRow)
@@ -931,40 +923,37 @@ export async function analyzeImportRows({
 
     const dupeKey = definition.duplicateKey(payload);
     let duplicateState = 'none';
-    if (dupeKey) {
-      if (existingDuplicateKeys.has(dupeKey)) duplicateState = 'existing';
-      if (seenBatchKeys.has(dupeKey)) duplicateState = 'batch';
-      seenBatchKeys.set(dupeKey, rowNumber);
-    }
+    let duplicateKind = null;
+    let conflictingValues = [];
+    let relatedRowNumber = null;
 
-    const existingRecord = duplicateState === 'existing' ? existingRowsByKey.get(dupeKey) : null;
-    const conflictingValues = existingRecord
-      ? Object.entries(payload)
-          .filter(([field, incoming]) => {
-            if (field === 'created_by' || incoming == null || incoming === '') return false;
-            if (Array.isArray(incoming) && incoming.length === 0) return false;
-            return JSON.stringify(incoming) !== JSON.stringify(existingRecord[field]);
-          })
-          .map(([field, incoming]) => ({
-            field,
-            existing: existingRecord[field] ?? null,
-            incoming,
-          }))
-      : [];
-    const duplicateKind = duplicateState === 'batch'
-      ? 'in_file'
-      : conflictingValues.length
-        ? 'conflict'
-        : duplicateState === 'existing'
-          ? 'exact'
-          : null;
+    // Invalid rows cannot prevent a later, valid row from being added.
+    if (errors.length === 0) {
+      const existingReview = reviewDuplicateCandidates(definition, existingCandidates, payload);
+      const batchReview = reviewDuplicateCandidates(definition, batchCandidates, payload);
+      const review = existingReview.match ? existingReview : batchReview;
+      if (review.match) {
+        duplicateState = existingReview.match ? 'existing' : 'batch';
+        conflictingValues = review.match.conflictingValues;
+        relatedRowNumber = review.match.rowNumber;
+        duplicateKind = conflictingValues.length ? 'conflict' : duplicateState === 'batch' ? 'in_file' : 'exact';
 
-    if (duplicateState !== 'none') {
-      warnings.push(duplicateState === 'existing'
-        ? duplicateKind === 'conflict'
-          ? 'Conflicting values found; existing record will be kept'
-          : 'Exact duplicate of existing record'
-        : 'Possible duplicate in uploaded file');
+        if (duplicateState === 'batch') {
+          warnings.push(duplicateKind === 'conflict'
+            ? `Conflicting values in CSV row ${relatedRowNumber}; this row will be skipped`
+            : `Repeats CSV row ${relatedRowNumber}; this row will be skipped`);
+        } else {
+          warnings.push(duplicateKind === 'conflict'
+            ? 'Conflicting values found; existing record will be kept'
+            : 'Exact duplicate of existing record');
+          if (review.matchCount > 1) warnings.push(`${review.matchCount} matching saved records; none will be changed`);
+        }
+      } else {
+        if (existingReview.distinctCount || batchReview.distinctCount) {
+          warnings.push('Same catalog identity, but documented variant differs; this row will be added separately');
+        }
+        addDuplicateCandidate(definition, batchCandidates, payload, rowNumber);
+      }
     }
 
     const status = errors.length > 0 ? 'error' : warnings.length > 0 ? 'warning' : 'valid';
@@ -983,6 +972,7 @@ export async function analyzeImportRows({
       duplicateKind,
       duplicateKey: dupeKey,
       conflictingValues,
+      relatedRowNumber,
       previewName: payload.name || payload.blend_name || payload.expression || payload.brand || 'Imported item',
     };
   });
@@ -1019,11 +1009,7 @@ export async function executeImportRows({
   const ownerEmail = userEmail || analyzedRows.find((row) => row.payload?.created_by)?.payload.created_by;
   if (!ownerEmail) throw new Error('A signed-in owner is required to execute an import.');
   const existingRows = await definition.listForUser(ownerEmail);
-  const knownKeys = new Set(
-    (Array.isArray(existingRows) ? existingRows : [])
-      .map((record) => definition.duplicateKey(record))
-      .filter(Boolean)
-  );
+  const knownCandidates = indexDuplicateCandidates(definition, existingRows);
 
   const result = {
     processed: analyzedRows.length,
@@ -1040,11 +1026,15 @@ export async function executeImportRows({
       continue;
     }
 
-    const duplicateKey = definition.duplicateKey(row.payload);
-    if (row.duplicateState !== 'none' || (duplicateKey && knownKeys.has(duplicateKey))) {
+    const review = reviewDuplicateCandidates(definition, knownCandidates, row.payload);
+    if (row.duplicateState !== 'none' || review.match) {
       result.skipped += 1;
+      const conflict = row.duplicateKind === 'conflict' || (review.match?.conflictingValues.length || 0) > 0;
+      const context = row.duplicateState === 'batch'
+        ? `earlier CSV row ${row.relatedRowNumber ?? ''} was selected`.trim()
+        : 'existing record kept';
       result.details.push(
-        `Row ${row.rowNumber}: skipped ${row.duplicateKind === 'conflict' ? 'conflict' : 'duplicate'}; existing record kept (${row.previewName})`
+        `Row ${row.rowNumber}: skipped ${conflict ? 'conflict' : 'duplicate'}; ${context} (${row.previewName})`
       );
       continue;
     }
@@ -1055,7 +1045,7 @@ export async function executeImportRows({
         : row.payload;
       await definition.create(payload);
       result.imported += 1;
-      if (duplicateKey) knownKeys.add(duplicateKey);
+      addDuplicateCandidate(definition, knownCandidates, row.payload, row.rowNumber);
     } catch (error) {
       result.failed += 1;
       result.details.push(`Row ${row.rowNumber}: failed to import (${error?.message || 'unknown error'})`);

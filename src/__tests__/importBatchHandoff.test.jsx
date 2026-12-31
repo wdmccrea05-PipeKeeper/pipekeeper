@@ -84,6 +84,33 @@ describe('Curator import batch handoff', () => {
     mocks.scoped.TobaccoBlend.create.mockReset();
   });
 
+  it('counts only rows eligible for creation and re-reviews if a new duplicate appears', async () => {
+    mocks.entities.Pipe.filter.mockResolvedValue([
+      { id: 'saved-1', maker: 'Peterson', shape: 'Billiard', name: 'Peterson Billiard' },
+    ]);
+    const { container } = renderImport('/Import?batch=import-batch-123456&type=pipekeeper_pipes');
+    const csvText = 'maker,shape\nPeterson,Billiard\nMaker,Apple\n';
+    const file = new File([csvText], 'pipes.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'text', { value: async () => csvText });
+    const fileInput = container.querySelector('input[type="file"]');
+    await waitFor(() => expect(fileInput.disabled).toBe(false));
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const confirm = await screen.findByRole('button', { name: 'Confirm and import 1 row(s)' });
+    expect(screen.getByText('SKIPPED')).toBeTruthy();
+    expect(confirm.disabled).toBe(false);
+
+    // Another tab/process added the second record after the initial preview.
+    mocks.entities.Pipe.filter.mockResolvedValue([
+      { id: 'saved-1', maker: 'Peterson', shape: 'Billiard', name: 'Peterson Billiard' },
+      { id: 'saved-2', maker: 'Maker', shape: 'Apple', name: 'Maker Apple' },
+    ]);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm and import 0 row(s)' }).disabled).toBe(true));
+    expect(screen.getAllByText('SKIPPED')).toHaveLength(2);
+    expect(mocks.scoped.Pipe.create).not.toHaveBeenCalled();
+  });
+
   it('saves an uploaded CSV, opens Curator with the batch, and restores it on return', async () => {
     const batchId = 'import-batch-123456';
     const path = `/Import?batch=${batchId}&type=pipekeeper_pipes`;
