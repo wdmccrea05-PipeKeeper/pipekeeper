@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import { appraisalAmount } from '@/lib/valuation/applyPipeAppraisal';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -20,9 +21,16 @@ export default function ValueLookup({ pipe, onUpdateValue }) {
   const [loading, setLoading] = useState(false);
   const [valuation, setValuation] = useState(null);
   const [collapsed, setCollapsed] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [applied, setApplied] = useState(null);
+  const [applyError, setApplyError] = useState('');
+  const applyLock = useRef(false);
+  const amount = appraisalAmount(valuation?.estimated_value_mid);
 
   const lookupValue = async () => {
     setLoading(true);
+    setApplied(null);
+    setApplyError('');
     try {
       const condition = pipe.condition_tracking?.overall_condition || pipe.condition || 'Unknown';
       const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
@@ -108,12 +116,32 @@ Provide a detailed valuation in JSON format with:
     }
   };
 
-  const handleApplyValue = () => {
-    const mid = valuation?.estimated_value_mid;
-    if (mid != null && !isNaN(Number(mid))) {
-      onUpdateValue(Math.round(Number(mid)));
+  const handleApplyValue = async () => {
+    if (applyLock.current || amount == null || applied === amount) return;
+    applyLock.current = true;
+    setApplying(true);
+    setApplyError('');
+    try {
+      const saved = await onUpdateValue(amount);
+      if (appraisalAmount(saved?.estimated_value) !== amount || String(saved?.id) !== String(pipe.id)) {
+        throw new Error('The saved value could not be verified.');
+      }
+      setApplied(amount);
+      toast.success(t("matching.appraisalValueSaved", "Appraisal value saved"));
+    } catch (err) {
+      const message = err?.message || t("matching.appraisalSaveFailed", "Could not save the appraisal value. Please try again.");
+      setApplyError(message);
+      toast.error(message);
+    } finally {
+      applyLock.current = false;
+      setApplying(false);
     }
   };
+
+  const surface = { background: '#303638', color: '#F5F1E7', borderColor: '#766245' };
+  const estimateSurface = { background: '#20372F', color: '#F5F1E7', borderColor: '#66A78B' };
+  const noteSurface = { background: '#293940', color: '#F5F1E7', borderColor: '#7397A9' };
+  const bodyColor = '#E7E1D6';
 
   const confidenceColors = {
     high: "bg-emerald-100 text-emerald-800 border-emerald-200",
@@ -122,9 +150,9 @@ Provide a detailed valuation in JSON format with:
   };
 
   const trendIcons = {
-    rising: <TrendingUp className="w-4 h-4 text-emerald-600" />,
+    rising: <TrendingUp className="w-4 h-4 text-[#6EE7B7]" />,
     stable: <div className="w-4 h-4 border-t-2 border-stone-400" />,
-    declining: <TrendingUp className="w-4 h-4 text-rose-600 rotate-180" />
+    declining: <TrendingUp className="w-4 h-4 text-[#FCA5A5] rotate-180" />
   };
 
   if (!hasPremium) {
@@ -141,16 +169,16 @@ Provide a detailed valuation in JSON format with:
       {!valuation && (
         <div className="text-center py-8">
           <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-emerald-100 to-emerald-200 flex items-center justify-center">
-            <DollarSign className="w-8 h-8 text-emerald-600" />
+            <DollarSign className="w-8 h-8 text-[#6EE7B7]" />
           </div>
-          <h3 className="text-lg font-semibold text-stone-800 mb-2">{t("matching.marketValueLookup")}</h3>
-          <p className="text-stone-600 mb-6 max-w-md mx-auto">
+          <h3 className="text-lg font-semibold text-[#F5F1E7] mb-2">{t("matching.marketValueLookup")}</h3>
+          <p className="text-[#E7E1D6] mb-6 max-w-md mx-auto">
             {t("matching.searchMarketDesc")}
           </p>
           <Button
             onClick={lookupValue}
             disabled={loading}
-            className="bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800"
+            className="min-h-11 text-white" style={{ background: "#047857", color: "#fff" }}
           >
             {loading ? (
               <>
@@ -174,8 +202,8 @@ Provide a detailed valuation in JSON format with:
             animate={{ opacity: 1, y: 0 }}
             className="space-y-4"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-stone-800">{t("matching.results")}</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold text-[#F5F1E7]">{t("matching.results")}</h3>
               <Button 
                 variant="ghost" 
                 size="sm"
@@ -188,19 +216,19 @@ Provide a detailed valuation in JSON format with:
             {!collapsed && (
               <div className="space-y-6">
             {/* Value Estimate */}
-            <Card className="border-emerald-200 bg-gradient-to-br from-emerald-50 to-white overflow-hidden">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
+            <Card className="overflow-hidden" style={estimateSurface}>
+              <CardHeader className="p-4 sm:p-6 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-lg flex items-center gap-2">
-                    <DollarSign className="w-5 h-5 text-emerald-600" />
+                    <DollarSign className="w-5 h-5 text-[#6EE7B7]" />
                     {t("matching.estimatedValue")}
                   </CardTitle>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge className={confidenceColors[valuation.confidence]}>
                       {valuation.confidence} {t("matching.confidence")}
                     </Badge>
                     {valuation.value_trend && (
-                      <div className="flex items-center gap-1 text-sm text-stone-600">
+                      <div className="flex items-center gap-1 text-sm text-[#E7E1D6]">
                         {trendIcons[valuation.value_trend]}
                         <span className="capitalize">{valuation.value_trend}</span>
                       </div>
@@ -208,35 +236,38 @@ Provide a detailed valuation in JSON format with:
                   </div>
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="px-4 sm:px-6 pb-5">
                 <div className="text-center py-4">
-                  <div className="text-4xl font-bold text-emerald-700 mb-2">
-                    {formatFromBase(valuation.estimated_value_mid)}
+                  <div className="text-3xl sm:text-4xl font-bold text-[#A7F3D0] mb-2 break-words">
+                    {amount == null ? "—" : formatFromBase(amount)}
                   </div>
-                  <div className="text-sm text-stone-500">
+                  <div className="text-sm text-[#E7E1D6]">
                     {t("matching.range")} {formatFromBase(valuation.estimated_value_low)} - {formatFromBase(valuation.estimated_value_high)}
                   </div>
                 </div>
                 <Button 
                   onClick={handleApplyValue}
-                  className="w-full mt-4 bg-emerald-600 hover:bg-emerald-700"
+                  type="button" disabled={applying || amount == null || applied === amount} className="w-full min-h-11 mt-4 text-white" style={{ background: "#047857", color: "#fff" }}
                 >
-                  {t("matching.applyThisValue")}
+                  {applying ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />{t("common.saving", "Saving…")}</> : applied === amount && amount != null ? t("matching.appraisalApplied", "Value applied") : t("matching.applyThisValue")}
                 </Button>
+                {applied != null && <p role="status" className="mt-3 text-sm text-[#A7F3D0] font-medium">{t("matching.appraisalSavedToRecord", "Saved to this pipe:")} {formatFromBase(applied)}.</p>}
+                {applyError && <p role="alert" className="mt-3 text-sm text-[#FECACA] break-words">{applyError}</p>}
+                {amount == null && <p role="status" className="mt-3 text-sm text-[#FECACA]">{t("matching.invalidAppraisal", "No valid appraisal amount was returned. Search again.")}</p>}
               </CardContent>
             </Card>
 
             {/* Market Factors */}
-            <Card className="border-stone-200">
-              <CardHeader className="pb-3">
+            <Card style={surface}>
+              <CardHeader className="p-4 sm:p-6 pb-3">
                 <CardTitle className="text-lg">{t("matching.marketFactors")}</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="px-4 sm:px-6 pb-5">
                 <ul className="space-y-2">
                   {valuation.market_factors?.map((factor, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-stone-600">
+                    <li key={idx} className="flex items-start gap-2 leading-relaxed min-w-0" style={{ color: bodyColor }}>
                       <div className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-2 shrink-0" />
-                      {factor}
+                      <span className="min-w-0 break-words">{factor}</span>
                     </li>
                   ))}
                 </ul>
@@ -244,32 +275,32 @@ Provide a detailed valuation in JSON format with:
             </Card>
 
             {/* Comparable Sales */}
-            <Card className="border-stone-200">
-              <CardHeader className="pb-3">
+            <Card style={surface}>
+              <CardHeader className="p-4 sm:p-6 pb-3">
                 <CardTitle className="text-lg">{t("matching.comparableSales")}</CardTitle>
               </CardHeader>
-              <CardContent>
-                <p className="text-stone-600">{(valuation.comparable_sales || '').replace(/https?:\/\/\S+/g, '[link removed]')}</p>
+              <CardContent className="px-4 sm:px-6 pb-5">
+                <p className="leading-relaxed break-words" style={{ color: bodyColor }}>{(valuation.comparable_sales || '').replace(/https?:\/\/\S+/g, '[link removed]')}</p>
               </CardContent>
             </Card>
 
             {/* Notes */}
             {valuation.notes && (
-              <Card className="border-blue-200 bg-gradient-to-br from-blue-50 to-white">
-                <CardHeader className="pb-3">
+              <Card style={noteSurface}>
+                <CardHeader className="p-4 sm:p-6 pb-3">
                   <CardTitle className="text-lg flex items-center gap-2">
-                    <AlertCircle className="w-5 h-5 text-blue-600" />
+                    <AlertCircle className="w-5 h-5 text-[#BAE6FD]" />
                     {t("matching.importantNotes")}
                   </CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <p className="text-stone-600">{valuation.notes}</p>
+                <CardContent className="px-4 sm:px-6 pb-5">
+                  <p className="leading-relaxed break-words" style={{ color: bodyColor }}>{valuation.notes}</p>
                 </CardContent>
               </Card>
             )}
 
               <div className="text-center">
-                <Button variant="outline" onClick={() => setValuation(null)}>
+                <Button variant="outline" disabled={applying} onClick={() => {setValuation(null); setApplied(null); setApplyError('');}}>
                   {t("matching.searchAgain")}
                 </Button>
               </div>

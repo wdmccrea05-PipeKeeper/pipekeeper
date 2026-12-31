@@ -3,6 +3,9 @@ import { MODULE_ASSETS } from '@/components/branding/moduleAssets';
 import { getHighlightPhotos } from '@/lib/images/getItemPhoto';
 import { parseDisplayDate } from '@/shared/utils/calculations/parseDisplayDate';
 import React, { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { invalidatePipeQueries } from '@/components/utils/cacheInvalidation';
+import { applyPipeAppraisal } from '@/lib/valuation/applyPipeAppraisal';
 import { useMeasurement } from '@/components/utils/measurementConversion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -494,6 +497,7 @@ function EditPipeValuationModal({ pipe, onClose, onSaved }) {
 export default function PipeDetail() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user } = useCurrentUser();
   const isPaidUser = hasModuleProAccess(user, 'pipekeeper');
   const { formatLength, formatWeight } = useMeasurement();
@@ -673,6 +677,20 @@ export default function PipeDetail() {
       toast.error(e?.message || t('errors.updateFailed') || 'Failed to update pipe');
       if(throwOnError) throw e;
     }
+  };
+
+  const handleApplyAppraisal = async (value) => {
+    const fresh = await applyPipeAppraisal({
+      pipeId: pipe?.id,
+      userEmail: user?.email,
+      value,
+      update: safeUpdate,
+      read: id => base44.entities.Pipe.get(id),
+    });
+    setPipe(previous => previous?.id === fresh.id ? fresh : previous);
+    invalidatePipeQueries(queryClient, user.email);
+    queryClient.invalidateQueries({ predicate: q => ['rc-pipes', 'valuation-center', 'collection-hub', 'collection-summary'].includes(q.queryKey[0]) });
+    return fresh;
   };
 
   async function handleFindSimilar() {
@@ -978,8 +996,9 @@ export default function PipeDetail() {
                   <div className="rounded-xl p-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(180,140,75,0.14)' }}>
                     {computedValuation && <ValuationCredibility valuation={computedValuation} />}
                     <ValueLookup
+                      key={pipe.id}
                       pipe={pipe}
-                      onUpdateValue={(newValue) => handlePipeUpdate({ estimated_value: newValue })}
+                      onUpdateValue={handleApplyAppraisal}
                     />
                   </div>
                 ) : null}
