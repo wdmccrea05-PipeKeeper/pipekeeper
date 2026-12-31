@@ -350,14 +350,14 @@ const RECORD_ENUMS = {
     ]
   }
 };
-function schemaSafeModelFields(raw, itemType, detailSentences) {
+export function schemaSafeModelFields(raw, itemType, detailSentences, sourceLabel = 'Published') {
   for (const [field, allowed] of Object.entries(RECORD_ENUMS[itemType])) {
     if (raw[field] === undefined) continue;
     const published = raw[field];
     let mapped = typeof published === 'string' ? allowed.find(value => nameIdentity(value) === nameIdentity(published)) : undefined;
     if (itemType === 'pipe' && field === 'bend' && nameIdentity(published) === 'half bent') mapped = '1/2 Bent';
     if (mapped !== published) {
-      detailSentences.push('Published ' + field.replaceAll('_', ' ') + ': ' + published + '.');
+      detailSentences.push(sourceLabel + ' ' + field.replaceAll('_', ' ') + ': ' + published + '.');
     }
     if (mapped === undefined) delete raw[field];
     else raw[field] = mapped;
@@ -374,7 +374,7 @@ function schemaSafeModelFields(raw, itemType, detailSentences) {
     const value = raw[field];
     const min = (field === 'age' || field === 'abv') ? 0 : Number.MIN_VALUE;
     if (typeof value === 'number' && Number.isFinite(value) && value >= min && (field !== 'abv' || value <= 100)) continue;
-    detailSentences.push('Published ' + field.replaceAll('_', ' ') + ': ' + value + '.');
+    detailSentences.push(sourceLabel + ' ' + field.replaceAll('_', ' ') + ': ' + value + '.');
     delete raw[field]; // do not guess units or parse undocumented numeric values
   }
 }

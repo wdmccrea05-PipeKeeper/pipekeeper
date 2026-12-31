@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -15,15 +15,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import FeatureGate from '@/components/subscription/FeatureGate';
+import { useEntitlements } from '@/components/hooks/useEntitlements';
 import { useTranslation } from '@/components/i18n/safeTranslation';
 import {
   identifyByUPC,
-  identifyByImageUrls,
-  uploadIdentifyImages,
+  identifyByImage,
   normalizeSingleCandidate,
 } from '@/components/identify/identifyEngine';
 import BarcodeScannerModal, { canAttemptLiveBarcodeScan } from '@/components/identify/BarcodeScannerModal';
-import { searchForRecord } from '@/lib/search/unifiedSearchService';
+import { lookupCommercialReferenceName } from '@/components/identify/referenceLookup';
+import { validateIdentifyImages } from '@/components/identify/imageLookup';
 
 // ── Sub-mode selector ─────────────────────────────────────────────────────────
 
@@ -268,42 +269,50 @@ function UPCPanel({ itemType, typeLabel, onResult, onBack, onManual }) {
 
 function PhotoPanel({ itemType, typeLabel, onResult, onBack, onManual }) {
   const { t } = useTranslation();
-  const [photoUrls, setPhotoUrls] = useState([]);
-  const [uploading, setUploading] = useState(false);
+  const [files, setFiles] = useState([]);
+  const [previews, setPreviews] = useState([]);
   const [analyzing, setAnalyzing] = useState(false);
+  const requestRef = useRef(null);
 
-  const handleFileChange = async (e) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    setUploading(true);
+  useEffect(() => {
+    const objectUrls = files.map(file => typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : '');
+    setPreviews(objectUrls);
+    return () => objectUrls.forEach(url => { if (url) URL.revokeObjectURL(url); });
+  }, [files]);
+
+  useEffect(() => () => requestRef.current?.abort(), []);
+
+  const handleFileChange = (e) => {
+    const selected = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!selected.length || analyzing) return;
+    const next = [...files, ...selected];
     try {
-      const urls = await uploadIdentifyImages(files);
-      setPhotoUrls((prev) => [...prev, ...urls]);
-    } catch (err) {
-      console.error('Upload error:', err);
-      toast.error(err?.userMessage || t('addFlowIdentify.uploadError', 'Failed to upload photos'));
-    } finally {
-      setUploading(false);
-      // reset so same file can be re-selected
-      e.target.value = '';
+      validateIdentifyImages(next);
+      setFiles(next);
+    } catch (error) {
+      toast.error(error.userMessage || t('photoReview.invalidPhotos'));
     }
   };
 
   const removePhoto = (idx) => {
-    setPhotoUrls((prev) => prev.filter((_, i) => i !== idx));
+    if (!analyzing) setFiles(prev => prev.filter((_, i) => i !== idx));
   };
 
   const handleAnalyze = async () => {
-    if (!photoUrls.length) return;
+    if (!files.length || requestRef.current) return;
+    const controller = new AbortController();
+    requestRef.current = controller;
     setAnalyzing(true);
     try {
-      const result = await identifyByImageUrls(photoUrls, itemType);
-      onResult(result);
-    } catch (err) {
-      console.error('Photo identify error:', err);
-      toast.error(err?.userMessage || t('addFlowIdentify.analyzeError', 'Photo identification failed. Please try again.'));
+      // Files remain local until this explicit action. No public URL or record is saved.
+      const result = await identifyByImage(files, itemType, { signal: controller.signal });
+      if (!controller.signal.aborted) onResult(result);
+    } catch (error) {
+      if (!controller.signal.aborted) toast.error(error.userMessage || t('addFlowIdentify.analyzeError'));
     } finally {
-      setAnalyzing(false);
+      if (requestRef.current === controller) requestRef.current = null;
+      if (!controller.signal.aborted) setAnalyzing(false);
     }
   };
 
@@ -330,19 +339,20 @@ function PhotoPanel({ itemType, typeLabel, onResult, onBack, onManual }) {
       <div className="mx-6" style={{ height: 1, background: 'rgba(180,140,75,0.12)' }} />
 
       <div className="px-6 py-5 flex flex-col gap-4">
+        <p className="text-xs leading-relaxed" style={{ color: '#E0D8C8' }}>{t('photoReview.privacyHint')}</p>
         {/* Large mobile-friendly camera + upload buttons */}
         <div className="grid grid-cols-2 gap-3">
           <label
             className="rounded-2xl border-2 border-dashed cursor-pointer flex flex-col items-center justify-center gap-2 py-7 transition-colors"
             style={{
-              borderColor: uploading ? 'rgba(180,140,75,0.2)' : 'rgba(86,122,160,0.45)',
+              borderColor: analyzing ? 'rgba(180,140,75,0.2)' : 'rgba(86,122,160,0.45)',
               background: 'rgba(86,122,160,0.06)',
               color: 'rgba(140,180,220,0.85)',
             }}
           >
-            {uploading ? <Loader2 className="w-7 h-7 animate-spin" /> : <Camera className="w-7 h-7" />}
+            {analyzing ? <Loader2 className="w-7 h-7 animate-spin" /> : <Camera className="w-7 h-7" />}
             <span className="text-sm font-medium">
-              {uploading ? t('common.uploading') : t('common.takePhoto')}
+              {analyzing ? t('addFlowIdentify.analyzing') : t('common.takePhoto')}
             </span>
             <input
               type="file"
@@ -350,20 +360,20 @@ function PhotoPanel({ itemType, typeLabel, onResult, onBack, onManual }) {
               capture="environment"
               className="hidden"
               onChange={handleFileChange}
-              disabled={uploading || analyzing}
+              disabled={analyzing}
             />
           </label>
           <label
             className="rounded-2xl border-2 border-dashed cursor-pointer flex flex-col items-center justify-center gap-2 py-7 transition-colors"
             style={{
-              borderColor: uploading ? 'rgba(180,140,75,0.2)' : 'rgba(180,140,75,0.4)',
+              borderColor: analyzing ? 'rgba(180,140,75,0.2)' : 'rgba(180,140,75,0.4)',
               background: 'rgba(180,140,75,0.06)',
               color: 'rgba(212,165,116,0.85)',
             }}
           >
-            {uploading ? <Loader2 className="w-7 h-7 animate-spin" /> : <Upload className="w-7 h-7" />}
+            {analyzing ? <Loader2 className="w-7 h-7 animate-spin" /> : <Upload className="w-7 h-7" />}
             <span className="text-sm font-medium">
-              {uploading ? t('common.uploading') : t('common.uploadPhoto', 'Upload Photo')}
+              {analyzing ? t('addFlowIdentify.analyzing') : t('common.uploadPhoto', 'Upload Photo')}
             </span>
             <input
               type="file"
@@ -371,7 +381,7 @@ function PhotoPanel({ itemType, typeLabel, onResult, onBack, onManual }) {
               multiple
               className="hidden"
               onChange={handleFileChange}
-              disabled={uploading || analyzing}
+              disabled={analyzing}
             />
           </label>
         </div>
@@ -383,15 +393,17 @@ function PhotoPanel({ itemType, typeLabel, onResult, onBack, onManual }) {
         )}
 
         {/* Uploaded photo thumbnails */}
-        {photoUrls.length > 0 && (
+        {files.length > 0 && (
           <div className="grid grid-cols-4 gap-2">
-            {photoUrls.map((url, idx) => (
+            {files.map((file, idx) => (
               <div key={idx} className="aspect-square rounded-xl overflow-hidden relative" style={{ border: '1px solid rgba(180,140,75,0.3)' }}>
-                <img src={url} alt="" className="w-full h-full object-cover" />
+                {previews[idx] ? <img src={previews[idx]} alt="" className="w-full h-full object-cover" /> : <p className="p-1 text-xs break-all text-stone-300">{file.name}</p>}
                 {/* Always-visible remove on mobile */}
                 <button
                   onClick={() => removePhoto(idx)}
-                  className="absolute top-1 right-1 w-6 h-6 rounded-full flex items-center justify-center"
+                  disabled={analyzing}
+                  aria-label={t('photoReview.removePhoto')}
+                  className="absolute top-1 right-1 w-7 h-7 rounded-full flex items-center justify-center"
                   style={{ background: 'rgba(0,0,0,0.65)', border: '1px solid rgba(255,255,255,0.2)' }}
                 >
                   <X className="w-3 h-3 text-white" />
@@ -401,10 +413,10 @@ function PhotoPanel({ itemType, typeLabel, onResult, onBack, onManual }) {
           </div>
         )}
 
-        {photoUrls.length > 0 && (
+        {files.length > 0 && (
           <Button
             onClick={handleAnalyze}
-            disabled={analyzing || uploading}
+            disabled={analyzing}
             className="w-full h-12 text-base"
             style={{
               background: 'linear-gradient(135deg, rgba(86,122,160,1), rgba(66,100,140,1))',
@@ -420,7 +432,7 @@ function PhotoPanel({ itemType, typeLabel, onResult, onBack, onManual }) {
             ) : (
               <>
                 <Sparkles className="w-4 h-4 mr-2" />
-                {t('addFlowIdentify.identifyPhotos', `Identify ${photoUrls.length} Photo${photoUrls.length !== 1 ? 's' : ''}`)}
+                {t('photoReview.analyze', { count: files.length })}
               </>
             )}
           </Button>
@@ -464,52 +476,15 @@ function candidateConfidenceScore(c, fallbackScore) {
   return fallbackScore;
 }
 
-function isBlank(value) {
-  return value === undefined || value === null || value === '';
+function buildCatalogSearchTerms(result) {
+  const candidate = result?.candidates?.[0];
+  if (!candidate?.name) return '';
+  const maker = candidate.maker || '';
+  const name = candidate.name;
+  return (maker && !name.toLowerCase().startsWith(maker.toLowerCase()) ? maker + ' ' + name : name).trim();
 }
 
-function mergeWithQuickSearchCandidate(aiCandidate, quickCandidate, identifyConfidence) {
-  if (!aiCandidate) return quickCandidate;
-  if (!quickCandidate) return aiCandidate;
-  if (identifyConfidence === 'low') return quickCandidate;
-
-  const mergedDetails = { ...(quickCandidate.details || {}) };
-  for (const [key, value] of Object.entries(aiCandidate.details || {})) {
-    if (identifyConfidence === 'high') {
-      if (!isBlank(value)) mergedDetails[key] = value;
-      continue;
-    }
-    if (isBlank(mergedDetails[key]) && !isBlank(value)) {
-      mergedDetails[key] = value;
-    }
-  }
-
-  return {
-    ...quickCandidate,
-    details: mergedDetails,
-    valuationSeed: {
-      ...(quickCandidate.valuationSeed || {}),
-      ...(identifyConfidence === 'high' ? (aiCandidate.valuationSeed || {}) : {}),
-    },
-  };
-}
-
-function buildPipeSearchTerms(result) {
-  if (!result) return '';
-  const candidate = result.candidates?.[0];
-  const details = candidate?.details || {};
-  const terms = [
-    candidate?.maker,
-    details.line_series,
-    details.shape_number,
-    details.shape,
-    details.stamping,
-    result.fallbackSearchTerms,
-  ].filter(Boolean).join(' ').trim();
-  return terms;
-}
-
-function ResultsPanel({ result, quickSearchMatches, quickSearchQuery, searchingQuickSearch, onSelect, onSelectQuickSearch, onBack, onManual }) {
+function ResultsPanel({ result, quickSearchMatches, quickSearchQuery, searchingQuickSearch, quickSearchAttempted, onQueryChange, onCatalogSearch, onSelect, onSelectQuickSearch, onBack, onManual }) {
   const { t } = useTranslation();
   const { confidence, candidates = [] } = result || {};
 
@@ -607,42 +582,29 @@ function ResultsPanel({ result, quickSearchMatches, quickSearchQuery, searchingQ
           </p>
         )}
 
-        {(searchingQuickSearch || quickSearchMatches.length > 0) && (
-          <div className="rounded-xl p-3 mt-1" style={{ border: '1px solid rgba(86,122,160,0.3)', background: 'rgba(86,122,160,0.08)' }}>
-            <div className="flex items-center gap-2 mb-2">
-              <Search className="w-3.5 h-3.5" style={{ color: 'rgba(140,180,220,0.85)' }} />
-              <p className="text-xs font-semibold" style={{ color: '#F5F1E7' }}>
-                {t('addFlowIdentify.quickSearchTitle', 'Database matches from extracted terms')}
-              </p>
+        {!result?.referenceSource && !result?.multipleItems && candidates.length > 0 && (
+          <div className="rounded-xl p-3 mt-1 space-y-2" style={{ border: '1px solid rgba(86,122,160,0.3)', background: 'rgba(86,122,160,0.08)' }}>
+            <p className="text-xs" style={{ color: '#E0D8C8' }}>{t('photoReview.catalogHint')}</p>
+            <div className="flex gap-2 flex-wrap">
+              <Input aria-label={t('photoReview.catalogQuery')} value={quickSearchQuery}
+                onChange={e => onQueryChange(e.target.value)} disabled={searchingQuickSearch}
+                className="flex-1 min-w-0" />
+              <Button onClick={onCatalogSearch} disabled={searchingQuickSearch || quickSearchQuery.trim().length < 3}>
+                {searchingQuickSearch ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4 mr-1" />}
+                {t('photoReview.catalogSearch')}
+              </Button>
             </div>
-            {searchingQuickSearch && (
-              <div className="flex items-center gap-2 py-1" style={{ color: 'rgba(224,216,200,0.55)' }}>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span className="text-xs">Searching…</span>
-              </div>
+            {quickSearchAttempted && !searchingQuickSearch && quickSearchMatches.length === 0 && (
+              <p className="text-xs text-stone-300">{t('photoReview.noCatalogMatches')}</p>
             )}
-            {!searchingQuickSearch && quickSearchMatches.length === 0 && quickSearchQuery && (
-              <p className="text-xs" style={{ color: 'rgba(224,216,200,0.5)' }}>
-                No quick-search matches found.
-              </p>
-            )}
-            {!searchingQuickSearch && quickSearchMatches.length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                {quickSearchMatches.map((item, index) => (
-                  <button
-                    key={item.id || `${item.title}-${index}`}
-                    onClick={() => onSelectQuickSearch(item)}
-                    className="w-full text-left rounded-lg px-2.5 py-2 transition-colors hover:bg-white/10"
-                    style={{ border: '1px solid rgba(255,255,255,0.1)' }}
-                  >
-                    <p className="text-xs font-semibold" style={{ color: '#F5F1E7' }}>{item.title || item.metadata?.name}</p>
-                    <p className="text-[11px]" style={{ color: 'rgba(224,216,200,0.55)' }}>
-                      {(item.metadata?.maker || item.metadata?.manufacturer || item.metadata?.subtitle || '').trim()}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            )}
+            {quickSearchMatches.map(item => (
+              <button key={item.reference.id} onClick={() => onSelectQuickSearch(item)}
+                className="w-full text-left rounded-lg px-2.5 py-2 transition-colors hover:bg-white/10"
+                style={{ border: '1px solid rgba(180,140,75,0.35)' }}>
+                <p className="text-xs font-semibold text-stone-100">{item.raw.name}</p>
+                <p className="text-xs text-stone-300">{[item.reference.variant, item.reference.sourceName].filter(Boolean).join(' · ')}</p>
+              </button>
+            ))}
           </div>
         )}
 
@@ -670,7 +632,23 @@ function ResultsPanel({ result, quickSearchMatches, quickSearchQuery, searchingQ
  *   onManual   () => void  — fall through to manual add
  *   onSelected (candidate, identifyResult) => void  — user confirmed a candidate
  */
-export default function AddFlowIdentify({ itemType, typeLabel, onBack, onManual, onSelected, initialMode = 'selector' }) {
+export default function AddFlowIdentify(props) {
+  const { t } = useTranslation();
+  const entitlements = useEntitlements();
+  if (entitlements.tier === null) return null;
+  if (!entitlements.canUse('AI_IDENTIFY')) return (
+    <div className="p-4 space-y-3">
+      <Button variant="outline" onClick={props.onBack}><ArrowLeft className="w-4 h-4 mr-2" />{t('common.back')}</Button>
+      <FeatureGate feature="AI_IDENTIFY" featureName={t('addFlowIdentify.featureName')} description={t('addFlowIdentify.featureDescription')}>
+        <div />
+      </FeatureGate>
+      <Button variant="outline" className="w-full" onClick={props.onManual}>{t('addFlow.addManually')}</Button>
+    </div>
+  );
+  return <AddFlowIdentifyContent {...props} />;
+}
+
+function AddFlowIdentifyContent({ itemType, typeLabel, onBack, onManual, onSelected, initialMode = 'selector' }) {
   const { t } = useTranslation();
   const MAX_QUICK_SEARCH_RESULTS = 5;
   const [subMode, setSubMode] = useState(initialMode); // 'selector' | 'upc' | 'photo' | 'results'
@@ -678,38 +656,40 @@ export default function AddFlowIdentify({ itemType, typeLabel, onBack, onManual,
   const [searchingQuickSearch, setSearchingQuickSearch] = useState(false);
   const [quickSearchMatches, setQuickSearchMatches] = useState([]);
   const [quickSearchQuery, setQuickSearchQuery] = useState('');
+  const [quickSearchAttempted, setQuickSearchAttempted] = useState(false);
+  const searchRequest = useRef(0);
+  useEffect(() => () => { searchRequest.current += 1; }, []);
 
-  const handleResult = async (result) => {
+  const handleResult = (result) => {
+    searchRequest.current += 1;
     setIdentifyResult(result);
     setQuickSearchMatches([]);
-    setQuickSearchQuery('');
+    setQuickSearchAttempted(false);
+    setSearchingQuickSearch(false);
+    setQuickSearchQuery(result?.referenceSource ? '' : buildCatalogSearchTerms(result));
+    // Every interpretation is reviewed. No secondary paid request or selection occurs here.
+    setSubMode('results');
+  };
 
-    if (itemType === 'pipe' && !result?.referenceSource) {
-      const query = buildPipeSearchTerms(result);
-      if (query) {
-        setQuickSearchQuery(query);
-        setSearchingQuickSearch(true);
-        try {
-          const { results: pipeResults, errorCategory: pipeSearchErr } = await searchForRecord(query, 'pipe', { maxResults: MAX_QUICK_SEARCH_RESULTS });
-          // If search failed (not just zero results), still allow manual proceed —
-          // the photo identification itself already succeeded.
-          setQuickSearchMatches(pipeResults || []);
-        } catch {
-          setQuickSearchMatches([]);
-        } finally {
-          setSearchingQuickSearch(false);
-        }
-      }
-    }
-
-    if (!result?.referenceSource && result?.confidence === 'high' && result?.candidates?.length === 1) {
-      onSelected(result.candidates[0], result);
-    } else {
-      setSubMode('results');
+  const handleCatalogSearch = async () => {
+    if (searchingQuickSearch || quickSearchQuery.trim().length < 3) return;
+    const id = ++searchRequest.current;
+    setSearchingQuickSearch(true);
+    setQuickSearchAttempted(true);
+    setQuickSearchMatches([]);
+    try {
+      const matches = await lookupCommercialReferenceName(quickSearchQuery.trim(), itemType, { maxResults: MAX_QUICK_SEARCH_RESULTS });
+      if (id === searchRequest.current) setQuickSearchMatches(matches || []);
+    } catch {
+      if (id === searchRequest.current) setQuickSearchMatches([]);
+    } finally {
+      if (id === searchRequest.current) setSearchingQuickSearch(false);
     }
   };
 
   const backToSelector = () => {
+    searchRequest.current += 1;
+    setSearchingQuickSearch(false);
     // If we came from a direct-launch mode (upc/photo), go all the way back
     if (initialMode !== 'selector') onBack();
     else setSubMode('selector');
@@ -720,21 +700,9 @@ export default function AddFlowIdentify({ itemType, typeLabel, onBack, onManual,
   };
 
   const handleSelectQuickSearch = (item) => {
-    const quickCandidate = normalizeSingleCandidate(
-      { ...(item?.metadata || {}), name: item?.title || item?.metadata?.name || '' },
-      itemType,
-      'search'
-    );
-    const merged = mergeWithQuickSearchCandidate(
-      identifyResult?.candidates?.[0],
-      quickCandidate,
-      identifyResult?.confidence
-    );
-    onSelected(merged, {
-      ...identifyResult,
-      selectedMatchSource: 'quickSearch',
-      quickSearchQuery,
-      quickSearchCandidates: quickSearchMatches.length,
+    const referenceCandidate = normalizeSingleCandidate(item.raw, itemType, 'reference');
+    onSelected({ ...referenceCandidate, referenceReviewPayload: item.raw }, {
+      ...identifyResult, selectedMatchSource: 'reference', referenceSource: true,
     });
   };
 
@@ -787,6 +755,9 @@ export default function AddFlowIdentify({ itemType, typeLabel, onBack, onManual,
         quickSearchMatches={quickSearchMatches}
         quickSearchQuery={quickSearchQuery}
         searchingQuickSearch={searchingQuickSearch}
+        quickSearchAttempted={quickSearchAttempted}
+        onQueryChange={value => { setQuickSearchQuery(value); setQuickSearchMatches([]); setQuickSearchAttempted(false); }}
+        onCatalogSearch={handleCatalogSearch}
         onSelect={handleSelectCandidate}
         onSelectQuickSearch={handleSelectQuickSearch}
         onBack={backToSelector}

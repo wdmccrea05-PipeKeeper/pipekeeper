@@ -146,6 +146,17 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
               onBack={goBack}
               onManual={() => setStep('manualBasic')}
               onSelected={(candidate, identifyResult) => {
+                // A reviewed photo draft or explicitly chosen verified reference has
+                // a bounded schema-safe payload and source notes. No inferred value
+                // or temporary photo URL is written into the collector's record.
+                const reviewedPayload = candidate.referenceReviewPayload || candidate.photoReviewPayload;
+                if (reviewedPayload) {
+                  const draft = { ...reviewedPayload, _fromIdentify: true, _identifyConfidence: candidate.candidateConfidence || identifyResult?.confidence };
+                  setSearchResult(draft);
+                  saveStepData(draft);
+                  setStep('identifyConfirm');
+                  return;
+                }
                 const basePayload = buildQuickAddPayload(candidate, itemType);
                 const payload = applyIdentifyConfidencePolicy(itemType, basePayload, identifyResult);
                 const valuationSeed = buildValuationSeedData(candidate, itemType);

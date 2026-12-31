@@ -10,7 +10,7 @@ vi.mock('@/api/base44Client', () => ({
   base44: {
     integrations: {
       Core: {
-        UploadFile: uploadFileMock,
+        UploadPrivateFile: uploadFileMock,
         InvokeLLM: invokeLLMMock,
       },
     },
