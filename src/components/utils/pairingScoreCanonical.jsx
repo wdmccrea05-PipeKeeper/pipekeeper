@@ -1504,7 +1504,7 @@ function scorePersonalFit(pipeN, tobN, userProfile, blend) {
     }
   }
 
-  const strengthPref = lower(userProfile.strength_preference);
+  const strengthPref = lower(userProfile.strength_preference).replace(/^no preference$/, "");
   if (strengthPref && tobN.strength) {
     evidenceCount += 1;
     if (strengthPref.includes(tobN.strength)) {
@@ -1513,12 +1513,12 @@ function scorePersonalFit(pipeN, tobN, userProfile, blend) {
     }
   }
 
-  const duration = lower(userProfile.smoke_duration_preference);
+  const duration = lower(userProfile.smoke_duration_preference).replace(/^no preference$/, "");
   const volume = pipeN.chamberVolume;
   if (duration && volume) {
     evidenceCount += 1;
-    const isLong = /long|extended|hour/.test(duration);
-    const isShort = /short|quick|15|20|30/.test(duration);
+    const isLong = /^(long|extended)/.test(duration);
+    const isShort = /^(short|quick)/.test(duration);
     const isBig = volume === 'large' || volume === 'extraLarge';
     const isSmall = volume === 'small';
     if ((isLong && isBig) || (isShort && isSmall)) {
@@ -1530,7 +1530,7 @@ function scorePersonalFit(pipeN, tobN, userProfile, blend) {
     }
   }
 
-  const sizePref = lower(userProfile.pipe_size_preference);
+  const sizePref = lower(userProfile.pipe_size_preference).replace(/^no preference$/, "");
   if (sizePref && volume) {
     evidenceCount += 1;
     const wantsLarge = /large|big|magnum/.test(sizePref);

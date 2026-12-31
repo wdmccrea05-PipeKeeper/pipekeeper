@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { usePipeCatalogPreferences } from "@/hooks/usePipeCatalogPreferences";
 import { buildCollectionReport } from "@/lib/reports/pairingInsightsEngine";
 import PipePairingChartReport from "@/components/reports/PipePairingChartReport";
 
@@ -10,13 +11,14 @@ import PipePairingChartReport from "@/components/reports/PipePairingChartReport"
  * specialization, photos and the scorer's reasoning.
  */
 export default function AdvancedPairingReport({ user, pipes, blends, smokingLogs = [] }) {
+  const userProfile = usePipeCatalogPreferences(user);
   const rows = useMemo(() => {
     const report = buildCollectionReport({
       data: {
         pipes,
         blends,
         smokingLogs,
-        userProfile: user,
+        userProfile,
       },
       options: {
         modules: { pipe: true, whiskey: false, cigar: false, wine: false },
@@ -26,7 +28,7 @@ export default function AdvancedPairingReport({ user, pipes, blends, smokingLogs
       },
     });
     return report.pairingChart;
-  }, [pipes, blends, smokingLogs, user]);
+  }, [pipes, blends, smokingLogs, userProfile]);
 
   return <PipePairingChartReport rows={rows} includePhotos includeExplanations />;
 }

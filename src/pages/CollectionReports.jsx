@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { usePipeCatalogPreferences } from "@/hooks/usePipeCatalogPreferences";
 import { useCurrentUser } from "@/components/hooks/useCurrentUser";
 import { useEnabledModules } from "@/components/hooks/useEnabledKeeperModules";
 import { useEntitlements } from "@/components/hooks/useEntitlements";
@@ -54,6 +55,7 @@ function buildInitialOptions() {
 export default function CollectionReports() {
   const { t } = useTranslation();
   const { user } = useCurrentUser();
+  const userProfile = usePipeCatalogPreferences(user);
   const { enabled, isLoading: modulesLoading } = useEnabledModules();
   const entitlements = useEntitlements();
 
@@ -97,7 +99,7 @@ export default function CollectionReports() {
           cigarSessions: data.cigarSessions,
           wines: data.wines,
           wineTastings: data.wineTastings,
-          userProfile: user,
+          userProfile,
         },
         options: {
           modules: effectiveModules,
@@ -118,6 +120,7 @@ export default function CollectionReports() {
       data.cigarSessions,
       data.wines,
       data.wineTastings,
+      userProfile,
       effectiveModules,
       options.pipeId,
       options.specialization,

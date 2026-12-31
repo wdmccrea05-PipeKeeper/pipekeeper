@@ -37,6 +37,8 @@ import useCuratorRecordProposals from '@/components/curator/useCuratorRecordProp
 import { answerNamedWinePairing } from '@/lib/curator/pairingEngine.js';
 import { routeCuratorRequest } from '@/lib/curator/curatorRequestRouter.js';
 import { restoreAppGuidance } from '@/lib/curator/curatorAppGuidance.js';
+import { getCanonicalUserProfile } from '@/utils/getCanonicalUserProfile';
+import { catalogPreferences } from '@/lib/collection/pipeCatalogPreferences';
 import { collectionClassificationScope, buildCollectionClassificationReview } from '@/lib/curator/collectionClassificationReview.js';
 import { detectPurchaseBoundaryRequest } from '@/lib/curator/curatorGrounding.js';
 import { loadStrategyRecords } from '@/lib/reports/strategyData.js';
@@ -1923,7 +1925,8 @@ export default function ExpertTobacconistChat({
           const requested = scope.filter(key => activeModules?.[key]);
           const data = await Promise.all(requested.map(key => loadStrategyRecords(base44.entities, profile, activeModules, key)));
           if (cancelRef.current) return;
-          const review = buildCollectionClassificationReview(Object.assign({}, ...data), scope, activeModules);
+          const preferences = requested.includes("pipekeeper") ? await getCanonicalUserProfile({userId:profile.id,userEmail:profile.email}) : null;
+          const review = buildCollectionClassificationReview(Object.assign({userProfile:catalogPreferences(profile,preferences?.profile)}, ...data), scope, activeModules);
           const actions = review.actions;
           setEntityContext(prev => ({ ...prev, subject: null, topicIntent: 'collection_classification' }));
           setMessages(prev => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: review.content,

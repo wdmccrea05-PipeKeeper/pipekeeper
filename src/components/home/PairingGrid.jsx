@@ -9,6 +9,7 @@ import { expandPipesToVariants, getVariantFromPipe } from "@/components/utils/pi
 import { toast } from "sonner";
 import { regeneratePairingsConsistent } from "@/components/utils/pairingRegeneration";
 import { getCurrentPairingMatrix } from "@/components/utils/pairingPolicy";
+import { usePipeCatalogPreferences } from "@/hooks/usePipeCatalogPreferences";
 import { pipeCatalogProfile } from "@/lib/collection/pipeCatalogProfile";
 import { scorePipeBlend } from "@/components/utils/pairingScoreCanonical";
 import { isAppleBuild } from "@/components/utils/appVariant";
@@ -18,6 +19,7 @@ import { useTranslation } from "@/components/i18n/safeTranslation";
 export default function PairingGrid({ user, pipes, blends, profile }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const resolvedProfile = usePipeCatalogPreferences(user, profile);
   const [regenerating, setRegenerating] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [hasAutoRegenerated, setHasAutoRegenerated] = useState(false);
@@ -138,7 +140,7 @@ export default function PairingGrid({ user, pipes, blends, profile }) {
       const result = await regeneratePairingsConsistent({
         pipes: allPipes,
         blends: allBlends,
-        profile,
+        profile: resolvedProfile,
         user,
         queryClient,
         activePairings,
@@ -216,7 +218,7 @@ export default function PairingGrid({ user, pipes, blends, profile }) {
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               {rows.map((r) => (
-                <PipeCard key={r.key} row={r} allBlends={allBlends} userProfile={profile} />
+                <PipeCard key={r.key} row={r} allBlends={allBlends} userProfile={resolvedProfile} />
               ))}
             </div>
           )}

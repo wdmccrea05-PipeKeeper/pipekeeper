@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { usePipeCatalogPreferences } from "@/hooks/usePipeCatalogPreferences";
 import { useCurrentUser } from "@/components/hooks/useCurrentUser";
 import { useEnabledModules } from "@/components/hooks/useEnabledKeeperModules";
 import { useEntitlements } from "@/components/hooks/useEntitlements";
@@ -34,6 +35,7 @@ function initialFilters(module) {
 export default function ReportingCenter() {
   const { t } = useTranslation();
   const { user } = useCurrentUser();
+  const userProfile = usePipeCatalogPreferences(user);
   const { enabled, isLoading: modulesLoading } = useEnabledModules();
   const entitlements = useEntitlements();
   const { states: findingStates, setState: setFindingState, error: findingStateError } = useFindingStates(user);
@@ -116,11 +118,11 @@ export default function ReportingCenter() {
       buildReportContext({
         data,
         filters: { ...filters, modules: effectiveModules },
-        userProfile: user,
+        userProfile,
         currency,
         curatorQuestion: filters.curatorQuestion || "",
       }),
-    [data, filters, effectiveModules, user, currency]
+    [data, filters, effectiveModules, userProfile, currency]
   );
 
   const result = useMemo(() => runReport(activeReportId || "overview", context), [activeReportId, context]);

@@ -1,3 +1,4 @@
+import { describeCatalogPreferences,pipePreferenceEvidence,recordedBlendCharacteristics } from "@/lib/collection/pipeCatalogPreferences";
 import { pipeCatalogProfile, catalogDesignations, catalogOverlap } from "@/lib/collection/pipeCatalogProfile";
 import { percent, round } from "./reportModel";
 
@@ -63,7 +64,7 @@ export function analyzeSpecializations(ctx) {
       groups.set(key, entry);
     }
     return {
-      ...pipeRow(pipe), focus: focus.map(label).join(", ") || "Not recorded", focusCount: focus.length, physical: profile.description, completeness: profile.completeness, aliases: profile.designations.filter(d=>d.aliases.length>1).map(d=>d.aliases.join(" / ")).join("; ") || "None",
+      ...pipeRow(pipe), focus: focus.map(label).join(", ") || "Not recorded", focusCount: focus.length, physical: [profile.description,...pipePreferenceEvidence(raw,ctx.userProfile||{})].join("; "), completeness: profile.completeness, aliases: profile.designations.filter(d=>d.aliases.length>1).map(d=>d.aliases.join(" / ")).join("; ") || "None",
       sessions: history?.count || 0, last: history?.last || null,
       evaluated: matches.length, strong: comparable ? strong.length : null, bestScore: comparable ? matches[0].score : null,
       topMatches: matches.slice(0, 5).map(match => match.blendName + " (" + match.score.toFixed(1) + "/10" + (match.confidence != null ? ", "+Math.round(match.confidence*100)+"% confidence" : "") + ")").join("; ") || "Not evaluated",
@@ -85,6 +86,8 @@ export function analyzeSpecializations(ctx) {
     meanBest: entry.best.length ? round(entry.best.reduce((a,b)=>a+b,0)/entry.best.length, 1) : null,
     sessions: entry.logs, ids: entry.ids,
   })).sort((a,b)=>b.pipes-a.pipes || a.name.localeCompare(b.name));
+  const rawBlendById = new Map((ctx.data?.blends || []).map(b=>[b.id,b]));
+  const blendProfileRows=blends.map(b=>({name:b.name,characteristics:recordedBlendCharacteristics(rawBlendById.get(b.id)||{}).join("; ")||"Not recorded"}));
   const blendRows = (ctx.pairing?.blendRows || []).map(row => ({
     id: row.blendId, module: "tobacco", detailPath: "/TobaccoDetail?id=" + encodeURIComponent(row.blendId),
     name: row.name, family: row.type || "Unclassified", best: row.bestPipeName, score: row.score,
@@ -127,12 +130,14 @@ export function analyzeSpecializations(ctx) {
       { id: "physical-overlap", title: "Shared labels: physical differentiation", columns:[col("name","Pipe records"),col("overlap","Shared labels"),col("status","Assessment"),col("differences","Recorded differences"),col("missing","Unavailable comparison fields")], rows:overlapRows, note:"Similar catalog labels do not prove physical redundancy; no missing data is imputed." },
       { id: "pipe-coverage", title: "Every pipe: modeled cellar coverage", columns:[col("name","Pipe"),col("evaluated","Pairs scored","number"),col("strong","Strong blends","number"),col("bestScore","Best /10","number"),col("status","Review status")], rows },
       { id: "pipe-matches", title: "Modeled relationships and observed pair history", columns:[col("name","Pipe"),col("topMatches","Top 5 modeled fits"),col("observedBlends","Previously logged owned blends (count)")], rows:rows.filter(row=>row.evaluated || row.observedBlends!=="No linked logs"), note:"Modeled scores are estimates, not observed preferences. Confidence describes record completeness, not certainty of fit. Logged counts cover linked in-scope blend records only." },
+      { id: "blend-properties", title: "Recorded blend properties", columns:[col("name","Blend record"),col("characteristics","Recorded family, cut, components, condition and treatment")], rows:blendProfileRows, note:"Documented characteristics are not a prediction of actual combustion behavior." },
       { id: "cellar-composition", title: "Cellar family and cut coverage", columns:[col("dimension","Dimension"),col("name","Classification"),col("records","Records","number"),col("stocked","Positive stock","number"),col("ounces","Owned oz","number"),col("evaluated","Evaluated","number"),col("strong","Strong fit","number"),col("meanBest","Mean best /10","number")], rows:cellarRows, note:"A blend is represented once in each dimension. Zero or unknown inventory and excluded records are not scored; unknown best scores are blank." },
       { id: "cellar-gaps", title: "Eligible blend records without a strong modeled pipe fit", columns:[col("name","Blend"),col("family","Family"),col("best","Best modeled pipe"),col("score","Score /10","number")], rows:weakBlends, note:"A low score is a reason to verify classification or measurements; it does not establish a need for another pipe." },
       { id: "unspecialized", title: "Pipes without a specialization", columns:[col("name","Pipe"),col("maker","Maker"),col("shape","Shape"),col("sessions","Linked logs","number")], rows:unspecialized },
       { id: "changes", title: "Recorded specialization changes", columns:[col("name","Pipe"),col("at","Date","date"),col("change","Change"),col("detail","Recorded detail")], rows:changeRows },
     ],
     insights: [
+      { title:"Explicit collector preferences", text:describeCatalogPreferences(ctx.userProfile||{}).join("; ") || "No explicit preferences recorded." },
       { title:"Designation coverage", text:specialized.length+" of "+pipes.length+" pipes have a recorded designation; "+multiple.length+" have more than one. The collection has "+groups.size+" distinct designation(s) across "+specialized.reduce((sum,row)=>sum+row.focusCount,0)+" assignment(s)." },
       { title:"Concentration", text:groupRows.length ? groupRows[0].name+" appears on "+groupRows[0].pipes+" pipe(s) ("+groupRows[0].share+"%). "+groupRows.filter(row=>row.pipes===1).length+" designations appear on just one pipe. Overlap alone does not imply redundancy." : "No designation distribution can be established." },
       { title:"Cellar alignment", text:evaluated.length ? supported.length+" of "+evaluated.length+" evaluated pipes have at least one modeled score of 8/10 or higher; "+noStrong.length+" do not. "+weakBlends.length+" of "+blendRows.length+" eligible blend records have no strong modeled pipe fit." : "No eligible pipe/blend pairs could be evaluated; coverage is unknown, not zero." },

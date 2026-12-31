@@ -1,5 +1,6 @@
 /** Collection-wide catalog review. No saved pairing scores or writes are used. */
 import { isActiveRecord } from '@/lib/collection/activeFilters';
+import { describeCatalogPreferences, pipePreferenceEvidence, recordedBlendCharacteristics } from '@/lib/collection/pipeCatalogPreferences';
 import { catalogDesignations, designationKey, pipeCatalogProfile, catalogOverlap } from '@/lib/collection/pipeCatalogProfile';
 import { buildSpecializationActions } from './curatorActionPresenter.js';
 
@@ -86,7 +87,7 @@ function pipeReview(pipes, context) {
     const { total, ranked, identities, cuts } = observations(pipe, logs, blends);
     const [top, count] = ranked[0] || [];
     const profile = pipeCatalogProfile(pipe);
-    const physical = profile.description.replace(/[|\r\n]/g, ' ');
+    const physical = [profile.description,...pipePreferenceEvidence(pipe,context.userProfile||{})].join("; ").replace(/[|\r\n]/g, ' ');
     const history = (ranked.map(([k,n]) => label(k) + ' (' + n + ')').join(', ') || 'no classified linked history') + (identities.length ? '; linked records: '+identities.map(([k,n])=>k+' ('+n+')').join(', ') : '') + (cuts.length ? '; recorded cuts: '+cuts.map(([k,n])=>k+' ('+n+')').join(', ') : '');
     const confident = count >= 5 && count / total >= .6 && count > (ranked[1]?.[1] || 0);
     // Preserve custom, multi-label and collectible-only designations. Historical
@@ -148,6 +149,11 @@ function pipeReview(pipes, context) {
     pipes.length + ' active pipe records; ' + pipes.filter(p => !focusOf(p).length).length + ' without a saved designation. Distinct designations are counted independently; equivalent aliases count once per pipe.',
     'Current distribution: ' + summary(currentGroups) + '.',
     'Recorded blend family labels with no exact saved pipe designation: ' + (unrepresented.map(label).join(', ') || 'none') + '. These are label gaps only, not performance gaps; broad or custom designations may already include them.',
+    '### Explicit collector preferences',
+    describeCatalogPreferences(context.userProfile||{}).join('; ') || 'No explicit preference fields available; no preference is inferred.',
+    '### Recorded tobacco properties (catalog evidence, not predicted burn behavior)',
+    active(context.blends).map(b=>'- '+name(b)+': '+(recordedBlendCharacteristics(b).join('; ')||'No characteristics documented')).join('\n') || 'No active blend records.',
+    'Cut, components, treatment and documented moisture/condition are separate evidence. An actual burn observation requires a recorded note; it is not inferred from shape or label alone.',
     '### Shared designations (potential overlap, not confirmed redundancy)',
     overlap.join('\n') || 'No repeated recorded specialization labels.',
     'Shared labels can be intentional; recorded shape, material, size, construction and measurements distinguish records. Equivalent labels are grouped for analysis only. Missing values are not evidence of equality.',
