@@ -9,6 +9,7 @@
 
 import { trackedInvokeLLM } from '@/lib/integrationTelemetry';
 import { normalizeIdentifiedItem } from './normalizeIdentifiedItem';
+import { lookupCommercialReference } from './referenceLookup';
 
 // ── LLM prompts per item type ─────────────────────────────────────────────────
 
@@ -17,6 +18,7 @@ function buildUPCPrompt(code, itemType) {
   if (itemType === 'blend') typeHint = 'The item is expected to be a tobacco blend.';
   else if (itemType === 'bottle') typeHint = 'The item is expected to be a whiskey/spirits bottle.';
   else if (itemType === 'cigar') typeHint = 'The item is expected to be a premium cigar.';
+  else if (itemType === 'wine') typeHint = 'The item is expected to be a wine bottle. Distinguish producer, cuvée, vintage and bottle format; leave unknown fields empty.';
   else if (itemType === 'pipe') typeHint = 'The item is expected to be a tobacco pipe.';
   else typeHint = 'The item may be a tobacco pipe, tobacco blend, whiskey/spirits bottle, or premium cigar.';
 
@@ -83,6 +85,8 @@ For premium cigars also include:
 - retail_price (approximate MSRP in USD if known)
 - rarity_hint (e.g. "limited release", "standard", or null)
 
+For wine also include producer, vintage (if verified), varietal, region, appellation, style and abv.
+
 If the UPC cannot be identified, return confidence "low" and leave fields empty.`;
 }
 
@@ -140,12 +144,18 @@ const UPC_RESPONSE_SCHEMA = {
     body: { type: 'string' },
     release_type: { type: 'string' },
     limited_hint: { type: 'string' },
+    producer: { type: 'string' },
+    vintage: { type: 'number' },
+    varietal: { type: 'string' },
+    appellation: { type: 'string' },
+    style: { type: 'string' },
   },
 };
 
 // ── Detect item type from UPC result when no hint provided ────────────────────
 
 function detectItemTypeFromResult(raw) {
+  if (raw.producer || raw.vintage || raw.appellation || raw.varietal) return 'wine';
   if (raw.distillery || raw.abv || raw.bottle_size) return 'bottle';
   if (raw.manufacturer || raw.blend_type || raw.cut || raw.packaging_size) return 'blend';
   if (raw.identified_maker || raw.bowl_material || raw.stem_material) return 'pipe';
@@ -173,6 +183,9 @@ export async function identifyByUPC(code, itemTypeHint = null) {
       selected: null,
     };
   }
+
+  const reference = await lookupCommercialReference(trimmedCode, itemTypeHint);
+  if (reference) return reference;
 
   const raw = await trackedInvokeLLM({
     prompt: buildUPCPrompt(trimmedCode, itemTypeHint),

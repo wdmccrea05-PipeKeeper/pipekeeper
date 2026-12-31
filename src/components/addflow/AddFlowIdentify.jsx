@@ -684,7 +684,7 @@ export default function AddFlowIdentify({ itemType, typeLabel, onBack, onManual,
     setQuickSearchMatches([]);
     setQuickSearchQuery('');
 
-    if (itemType === 'pipe') {
+    if (itemType === 'pipe' && !result?.referenceSource) {
       const query = buildPipeSearchTerms(result);
       if (query) {
         setQuickSearchQuery(query);
@@ -702,7 +702,7 @@ export default function AddFlowIdentify({ itemType, typeLabel, onBack, onManual,
       }
     }
 
-    if (result?.confidence === 'high' && result?.candidates?.length === 1) {
+    if (!result?.referenceSource && result?.confidence === 'high' && result?.candidates?.length === 1) {
       onSelected(result.candidates[0], result);
     } else {
       setSubMode('results');
