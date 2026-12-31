@@ -65,5 +65,10 @@ describe('module-specific beginner guides',()=>{
   expect(searchHelpArticles('collection balancing')[0].id).toBe('collection-balancing');
   expect(searchHelpArticles('whiskey basics')[0].id).toBe('beginner-whiskeykeeper');
   expect(searchHelpArticles('wine basics')[0].id).toBe('beginner-winekeeper');
+  expect(searchHelpArticles('search more sources')[0].id).toBe('verified-catalog-quick-add');
+  expect(searchHelpArticles('duplicate csv import')[0].id).toBe('csv-duplicate-review');
+  expect(searchHelpArticles('jar labels')[0].id).toBe('tobacco-label-printing');
+  expect(getArticleById('tobacco-label-printing').body).toContain('Cellar Documentation');
+
  });
 });

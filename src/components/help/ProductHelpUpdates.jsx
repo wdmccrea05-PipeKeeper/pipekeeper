@@ -5,6 +5,9 @@ const itemClass="border border-[#b48c4b]/30 rounded-xl p-4 bg-[#292c2e] text-[#f
 export default function ProductHelpUpdates({mode='faq'}){
  const troubleshooting=mode==='troubleshooting';
  const prompts={
+  'verified-catalog-quick-add':'How do I use the verified catalog or search more sources?',
+  'csv-duplicate-review':'Why are some CSV import rows skipped?',
+  'tobacco-label-printing':'How do I print labels for my cellar containers?',
   'pipe-stopwatch':'Where is the pipe stopwatch and how do I control it?',
   'cigar-stopwatch':'Can I use the stopwatch with CigarKeeper?',
   'collection-balancing':'How do I review the whole collection and apply specializations?',
@@ -19,6 +22,6 @@ export default function ProductHelpUpdates({mode='faq'}){
       <p><strong>Inventory adjustment needs review:</strong> Check the saved receipt and actual stock before retrying. Do not create a duplicate entry or deduct sealed inventory to force the quantity to match.</p>
       <p><strong>Suggestions changed or won't save:</strong> Regenerate Balancing &amp; Specialization after editing records or preferences. Check the evidence warnings, selection preview, and confirmation step. Overlap alone does not prove duplication.</p>
       <Link className="underline text-[#edcb8f]" to="/HelpCenter?article=collection-balancing">Read the balancing guide</Link>
-   </div>:FEATURE_GUIDE_ARTICLES.map(a=><details className={itemClass} key={a.id}><summary className="cursor-pointer font-semibold">{mode==='faq'?prompts[a.id]:a.title}</summary><p className="text-sm whitespace-pre-line text-[#e0d8c8] mt-3 leading-relaxed">{a.body}</p><Link to={'/HelpCenter?article='+a.id} className="inline-block mt-2 text-sm underline text-[#edcb8f]">Open full documentation</Link></details>)}
+   </div>:FEATURE_GUIDE_ARTICLES.map(a=><details className={itemClass} key={a.id}><summary className="cursor-pointer font-semibold">{mode==='faq'?(prompts[a.id]||a.title):a.title}</summary><p className="text-sm whitespace-pre-line text-[#e0d8c8] mt-3 leading-relaxed">{a.body}</p><Link to={'/HelpCenter?article='+a.id} className="inline-block mt-2 text-sm underline text-[#edcb8f]">Open full documentation</Link></details>)}
  </section>;
 }
