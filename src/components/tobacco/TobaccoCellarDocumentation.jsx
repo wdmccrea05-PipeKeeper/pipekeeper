@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Archive, Loader2, Plus, Trash2, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import AttachmentManager from '@/components/collection/AttachmentManager';
+import TobaccoLabelButton from './TobaccoLabelButton';
 import { useCurrentUser } from '@/components/hooks/useCurrentUser';
 import {
   PACKAGING_CONDITION_LABELS,
@@ -300,6 +301,7 @@ export default function TobaccoCellarDocumentation({ blend, onUpdate }) {
 
       <div className="pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.07)' }}>
         <p className="text-sm font-semibold mb-2" style={{ color: '#E0D8C8' }}>Labels and supporting documents</p>
+        <div className="mb-3"><TobaccoLabelButton blend={blend} user={user} /></div>
         <AttachmentManager entityName="TobaccoBlend" record={blend} />
       </div>
     </div>
