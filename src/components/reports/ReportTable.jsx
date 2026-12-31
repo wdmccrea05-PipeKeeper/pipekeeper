@@ -32,14 +32,15 @@ export default function ReportTable({ table }) {
     );
   }
 
+  const evidenceLayout = ["coverage-evidence","identical-top-five","near-overlap","catalog-evidence-review","coverage-scenarios"].includes(table.id);
   return (
-    <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(180,140,75,0.16)" }}>
+    <div className="rounded-xl overflow-hidden min-w-0" style={{ border: "1px solid rgba(180,140,75,0.16)" }}>
       <div className="px-4 py-3" style={{ borderBottom: "1px solid rgba(180,140,75,0.14)" }}>
         <h3 className="text-sm font-semibold" style={{ color: TEXT_PRIMARY }}>{table.title}</h3>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
+        <table className={evidenceLayout ? "w-full text-sm max-md:block" : "w-full text-sm"}>
+          <thead className={evidenceLayout ? "max-md:sr-only" : undefined}>
             <tr>
               {table.columns.map((column) => (
                 <th
@@ -53,18 +54,19 @@ export default function ReportTable({ table }) {
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className={evidenceLayout ? "max-md:block" : undefined}>
             {table.rows.map((row, index) => (
-              <tr key={`${table.id}-${row.id || index}-${index}`} style={{ borderTop: "1px solid rgba(180,140,75,0.10)" }}>
+              <tr key={`${table.id}-${row.id || index}-${index}`} className={evidenceLayout ? "max-md:block max-md:p-3" : undefined} style={{ borderTop: "1px solid rgba(180,140,75,0.10)" }}>
                 {table.columns.map((column, columnIndex) => {
                   const value = formatValue(row[column.key], column);
                   const isName = columnIndex === 0 && row.detailPath;
                   return (
                     <td
                       key={column.key}
-                      className="px-3 py-2 align-top"
+                      className={evidenceLayout ? "px-3 py-2 align-top max-md:block max-md:!text-left max-md:break-words max-md:px-0" : "px-3 py-2 align-top"}
                       style={{ color: TEXT_PRIMARY, textAlign: column.align === "right" ? "right" : "left", minWidth: 70 }}
                     >
+                      {evidenceLayout && <span className="hidden max-md:block text-xs font-semibold mb-1" aria-hidden="true" style={{color:TEXT_CAPTION}}>{column.label}</span>}
                       {isName ? (
                         <Link to={row.detailPath} className="underline decoration-dotted underline-offset-2" style={{ color: "#D4A574" }}>
                           {value}

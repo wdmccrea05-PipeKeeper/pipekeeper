@@ -84,3 +84,39 @@ describe('shared catalog comparison scope',()=>{
     expect(e.bestPipeIds).toEqual(['a']);
   });
 });
+
+import {reviewCatalogEvidence} from '@/lib/collection/catalogEvidenceReview';
+import {explainReport} from '@/lib/curator/curatorReporting';
+describe('coverage evidence verification',()=>{
+ it('flags geometric contradictions and missing recorded evidence without mutating the catalog',()=>{
+   const p=pipe('a',{bowl_width_mm:18,bowl_height_mm:38,focus:['Virginia','Va']});
+   const b=blend('b',{blend_type:'Aromatic',is_aromatic:false});
+   const input=JSON.stringify([p,b]);
+   const records=reviewCatalogEvidence([p],[b]);
+   const pr=records.find(r=>r.id==='a'),br=records.find(r=>r.id==='b');
+   expect(pr.issues).toContain('Internal diameter');
+   expect(pr.issues).toContain('Internal depth');
+   expect(br.issues).toContain('explicit non-aromatic flag differ');
+   expect(br.missing).toContain('Recognized strength');
+   expect(JSON.stringify([p,b])).toBe(input);
+ });
+ it('detects four-of-five overlap without treating distinct ranking sets as duplicate identities',()=>{
+   const matrix=['a','b'].map((id,i)=>({pipeId:id,name:'Pipe '+id,matches:[...blends.slice(0,4),blends[i?5:4],blends[i?4:5]].map((b,j)=>({blendId:b.id,blendName:b.name,score:10-j*.3}))}));
+   const ctx=buildReportContext({data,pairing:{pairingChart:matrix}});
+   const r=analyzeBlendCoverage(ctx);
+   expect(r.tables.find(t=>t.id==='identical-top-five').rows).toHaveLength(0);
+   const near=r.tables.find(t=>t.id==='near-overlap').rows;
+   expect(near).toHaveLength(1);
+   expect(near[0].distinct).toContain('Blend e');
+   expect(r.tables.find(t=>t.id==='coverage-scenarios').rows).toHaveLength(0);
+ });
+ it('makes confidence, review outcomes and follow-up evidence available in the actual report',()=>{
+   const r=result({...data,pipes:[pipe('a',{bowl_width_mm:18}),pipe('b')]});
+   expect(rows(r).find(b=>b.id==='v0').evidenceQuality).toContain('recorded-data confidence');
+   expect(r.tables.find(t=>t.id==='identical-top-five').rows[0].scenarioReview).toContain('compared');
+   const explanation=explainReport({result:r,question:'What measurements should I verify?'});
+   expect(explanation.answer).toContain('Internal diameter');
+   expect(explanation.groundedOn).toContain('Catalog evidence verification register');
+   expect(explanation.answer).toContain('no saved classification has been changed');
+ });
+});
