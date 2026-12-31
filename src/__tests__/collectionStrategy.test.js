@@ -131,7 +131,7 @@ describe("shared strategy-informed designation evidence",()=>{
     expect(rows(strategy).length).toBeGreaterThan(0);
     expect(rows(balance)).toEqual(rows(strategy));
     expect(rows(spec)).toEqual(rows(strategy));
-    expect(rows(balance).find(r=>r.name==="Cut: Flake family")).toMatchObject({status:"Specialization gap",goal:"Most blend coverage",coverage:"2/2",gain:2});
+    expect(rows(balance).find(r=>r.name==="Cut: Flake family")).toMatchObject({status:"Specialization gap",goal:"Most Blend Coverage",coverage:"2/2",gain:2});
     expect(rows(balance).find(r=>r.name==="Cut: Flake family").review).toContain("No score change modeled");
     expect(rows(balance).every(r=>r.candidateId!=="private")).toBe(true);
     expect(JSON.stringify(fixture)).toBe(before);
