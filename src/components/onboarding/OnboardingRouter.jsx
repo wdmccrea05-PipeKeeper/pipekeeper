@@ -115,7 +115,7 @@ function MultiModuleStarter({ onSelectPipe, onSelectWhiskey, onSelectCigar, onSk
 // ── Main router ───────────────────────────────────────────────────────────────
 
 export default function OnboardingRouter({ initialSelection = null }) {
-  const { user, isLoading: userLoading } = useCurrentUser();
+  const { user, authAccount, isLoading: userLoading } = useCurrentUser();
   const { enabled, isLoading: modulesLoading } = useEnabledModules();
 
   // Track which flow is currently visible
@@ -200,7 +200,7 @@ export default function OnboardingRouter({ initialSelection = null }) {
 
   if (!activeFlow) return null;
 
-  if(activeFlow==='beginner_choice')return <BeginnerOnboardingChoice account={user} modules={guideModules} onContinue={()=>{const next=afterBeginner.current;if(!next)clearAutoLaunchOnboarding();setActiveFlow(next);}}/>;
+  if(activeFlow==='beginner_choice')return <BeginnerOnboardingChoice account={authAccount} modules={guideModules} onContinue={()=>{const next=afterBeginner.current;if(!next)clearAutoLaunchOnboarding();setActiveFlow(next);}}/>;
 
   if (activeFlow === 'pipe') {
     return (

@@ -17,6 +17,14 @@ describe('account checklist synchronization',()=>{
   expect(env.auth.updateMe).toHaveBeenCalledOnce();expect(JSON.parse(env.remote()[field]).completed).toEqual(['pipe']);
   expect(await env.store().load()).toEqual(loaded);
  });
+ it('migrates progress keyed by the authenticated account’s former profile ID without confusing the two identities',async()=>{
+  const env=setup(),device=storage(),legacy={id:'profile-a'};
+  saveBeginnerProgress(device,legacy,'pipekeeper',{selected:true,completed:['pipe']});
+  const result=await env.store(device,'pipekeeper',{...account,beginnerLegacyProfileId:legacy.id}).load();
+  expect(result).toEqual({status:'synced',progress:{selected:true,completed:['pipe']}});
+  expect(JSON.parse(env.remote()[field]).completed).toEqual(['pipe']);
+  expect(await env.store(device).load()).toEqual(result);
+ });
  it('honors remote reset over an older local cache and preserves other modules',async()=>{
   const env=setup({[field]:state([]),[otherField]:state(['cigar'])}),device=storage();saveBeginnerProgress(device,account,'pipekeeper',{selected:true,completed:['pipe']});
   expect((await env.store(device).load()).progress.completed).toEqual([]);

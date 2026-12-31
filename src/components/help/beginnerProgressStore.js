@@ -24,10 +24,16 @@ const safe=(fn,fallback)=>{try{return fn();}catch{return fallback;}};
  * device's whole checklist with a stale local snapshot. */
 export function createBeginnerProgressStore({auth,storage,account,module}){
   const field=beginnerAccountField(module),key=beginnerProgressKey(account,module),pendingKey=key?key+':pending':null;
-  const getLocal=()=>readBeginnerProgress(storage,account,module);
-  const getPending=()=>safe(()=>{const a=JSON.parse(storage?.getItem(pendingKey)||'[]');return Array.isArray(a)?a:[];},[]);
+  // The previous guide used the merged UserProfile ID; it is not the auth User ID.
+  // Migrate that account's known local alias only when a canonical cache is absent.
+  const legacyAccount=account?.beginnerLegacyProfileId&&account.beginnerLegacyProfileId!==account.id?{id:account.beginnerLegacyProfileId}:null;
+  const legacyKey=legacyAccount?beginnerProgressKey(legacyAccount,module):null;
+  const localKeyExists=k=>safe(()=>!!(k&&storage?.getItem(k)!=null),false);
+  const getLocal=()=>readBeginnerProgress(storage,!localKeyExists(key)&&localKeyExists(legacyKey)?legacyAccount:account,module);
+  const readPending=k=>safe(()=>{const a=JSON.parse(storage?.getItem(k)||'[]');return Array.isArray(a)?a:[];},[]);
+  const getPending=()=>readPending(pendingKey).concat(!localKeyExists(key)&&legacyKey?readPending(legacyKey+':pending'):[]);
   const putPending=ops=>safe(()=>{if(!pendingKey||!storage)return false;ops.length?storage.setItem(pendingKey,JSON.stringify(ops)):storage.removeItem(pendingKey);return true;},false);
-  const hasLocal=()=>safe(()=>!!(key&&storage?.getItem(key)!=null),false);
+  const hasLocal=()=>localKeyExists(key)||localKeyExists(legacyKey);
   const persist=p=>saveBeginnerProgress(storage,account,module,p);
   const assertAccount=async()=>{const user=await auth.me();if(!sameAccount(account,user))throw new Error('Account changed');return user;};
   const sync=async(op)=>{
@@ -46,7 +52,7 @@ export function createBeginnerProgressStore({auth,storage,account,module}){
         const fresh=await assertAccount(),verified=decode(module,fresh[field]);
         if(!verified||!same(verified,next))throw new Error('Checklist save was not verified');
       }
-      persist(next);putPending([]);
+      persist(next);putPending([]);if(legacyKey)safe(()=>storage?.removeItem(legacyKey+':pending'),null);
       return {progress:next,status:'synced'};
     }catch{
       return {progress:optimistic,status:queued&&cached?'local':'unsaved'};

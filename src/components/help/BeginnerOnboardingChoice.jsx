@@ -10,7 +10,7 @@ export default function BeginnerOnboardingChoice({account,modules,onContinue}){
   const [selected,setSelected]=useState(()=>new Set(modules.filter(m=>beginnerStore(account,m).local().selected)));
   const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[warning,setWarning]=useState(false);
   const lock=useRef(false),identity=account?.id||account?.email,moduleKey=modules.join('|');
-  useEffect(()=>{let active=true;setLoading(true);Promise.all(modules.map(async m=>[m,await beginnerStore(account,m).load()])).then(results=>{if(!active)return;setSelected(new Set(results.filter(([,r])=>r.progress.selected).map(([m])=>m)));setLoading(false);});return()=>{active=false;};},[identity,moduleKey]);
+  useEffect(()=>{let active=true;setLoading(true);Promise.all(modules.map(async m=>[m,await beginnerStore(account,m).load()])).then(results=>{if(!active)return;setSelected(new Set(results.filter(([,r])=>r.progress.selected).map(([m])=>m)));setLoading(false);});return()=>{active=false;};},[identity,account?.beginnerLegacyProfileId,moduleKey]);
   const finish=async choices=>{if(lock.current||loading)return;lock.current=true;setSaving(true);const results=await Promise.all(modules.map(m=>beginnerStore(account,m).change({kind:'select',value:choices.has(m)})));setSaving(false);lock.current=false;if(results.some(r=>r.status!=='synced')){setWarning(true);return;}onContinue();};
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="beginner-onboarding-title">
     <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-[#b48c4b]/40 bg-[#211d19] text-[#f5f1e7] p-5 sm:p-6 space-y-4">

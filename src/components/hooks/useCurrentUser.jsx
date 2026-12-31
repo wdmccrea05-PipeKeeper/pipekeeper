@@ -378,6 +378,8 @@ export function useCurrentUser() {
 
   return {
     user: mergedUser,
+    // Profile rows have independent IDs. Use the authenticated User ID for account-scoped writes.
+    authAccount: user ? { ...user, beginnerLegacyProfileId: userProfile?.id } : null,
     subscription,
     provider, // Canonical provider (stripe, apple, or null)
     tier, // Canonical tier from getEntitlementTier

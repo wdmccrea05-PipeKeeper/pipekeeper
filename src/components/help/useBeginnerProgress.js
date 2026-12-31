@@ -4,7 +4,7 @@ import {createBeginnerProgressStore} from './beginnerProgressStore';
 export function beginnerStorage(){try{return window.localStorage;}catch{return null;}}
 export const beginnerStore=(account,module)=>createBeginnerProgressStore({auth:base44.auth,storage:beginnerStorage(),account,module});
 export function useBeginnerProgress(account,module){
-  const store=useMemo(()=>beginnerStore(account,module),[account?.id,account?.auth_user_id,account?.email,module]);
+  const store=useMemo(()=>beginnerStore(account,module),[account?.id,account?.auth_user_id,account?.email,account?.beginnerLegacyProfileId,module]);
   const [result,setResult]=useState(()=>({progress:store.local(),status:account?'loading':'guest'}));
   const [busy,setBusy]=useState(false);
   const alive=useRef(null),lock=useRef(false);
