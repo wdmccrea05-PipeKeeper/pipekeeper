@@ -8,9 +8,9 @@ import BeginnerGuide from '../BeginnerGuide';
 import BeginnerOnboardingChoice from '../BeginnerOnboardingChoice';
 vi.mock('@/components/i18n/safeTranslation',()=>({useTranslation:()=>({t:(_k,f)=>f})}));
 const owner={id:'owner'},other={id:'other'};
-let remote;
-vi.mock('@/api/base44Client',()=>({base44:{auth:{me:async()=>({...remote}),updateMe:async patch=>{remote={...remote,...patch};return remote;}}}}));
-beforeEach(()=>{localStorage.clear();remote={...owner};});
+let remote,operations;
+vi.mock('@/api/base44Client',()=>({base44:{entities:{BeginnerGuideOperation:{filter:async(q,_s,limit,skip)=>operations.filter(o=>o.module===q.module&&o.created_by_id===q.created_by_id).slice(skip,skip+limit),create:async o=>{operations.push({...o,id:String(operations.length+1).padStart(5,'0'),created_by_id:owner.id,created_date:new Date().toISOString()});}}},auth:{me:async()=>({...remote}),updateMe:async patch=>{remote={...remote,...patch};return remote;}}}}));
+beforeEach(()=>{localStorage.clear();operations=[];remote={...owner};});
 describe('module-specific beginner guides',()=>{
  it('maps only enabled modules to the correct guide and distinct route',()=>{
   expect(beginnerModules({pipekeeper:true,whiskeykeeper:false,cigarkeeper:true})).toEqual(['pipekeeper','cigarkeeper']);
@@ -32,7 +32,7 @@ describe('module-specific beginner guides',()=>{
   const box=screen.getByRole('checkbox',{name:/Catalog a pipe/});
   await waitFor(()=>expect(box.disabled).toBe(false));
   fireEvent.click(box);await waitFor(()=>expect(box.checked).toBe(true));
-  expect(JSON.parse(remote.beginner_pipekeeper_progress).completed).toContain('pipe');
+  expect(operations.some(o=>o.module==='pipekeeper'&&o.kind==='task'&&o.task_id==='pipe'&&o.value)).toBe(true);
   expect(readBeginnerProgress(localStorage,owner,'pipekeeper').completed).toContain('pipe');
   fireEvent.click(screen.getByRole('button',{name:'Restart checklist'}));
   await waitFor(()=>expect(box.checked).toBe(false));
