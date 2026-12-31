@@ -67,6 +67,13 @@ export function compareCatalogProfiles(a,b) {
     if (Math.abs(x-y)>=tolerance) differences.push(label+': '+x+' vs '+y+' '+unit);
     else shared.push(label);
   }
+  // Derived geometry can differentiate records even below individual dimension
+  // tolerances. It is recorded evidence, not a prediction of use duration.
+  const pa=pipeCatalogProfile(a),pb=pipeCatalogProfile(b);
+  for(const [k,label,unit] of [['areaMm2','Chamber opening area','mm²'],['cylindricalCapacityMl','Estimated cylindrical capacity','mL']]){
+    const x=pa[k],y=pb[k];
+    if(x&&y&&Math.abs(x-y)/Math.max(x,y)>=.15)differences.push(label+': '+Math.round(x*10)/10+' vs '+Math.round(y*10)/10+' '+unit);
+  }
   const complete = ['shape','bowl_material'].every(k=>known(a[k])&&known(b[k])) && ['bowl_diameter_mm','bowl_depth_mm'].every(k=>positive(a[k])&&positive(b[k]));
   return {differences,shared,missing, status:differences.length ? 'Physically differentiated' : complete ? 'Similar recorded physical profile; verify identity' : 'Insufficient comparable physical data'};
 }
