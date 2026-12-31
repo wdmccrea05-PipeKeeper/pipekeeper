@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import CollectionBalancingWorkflow from "./CollectionBalancingWorkflow";
 import { useTranslation } from "@/components/i18n/safeTranslation";
 import PairingGrid from "@/components/home/PairingGrid";
 import AdvancedPairingReport from "@/components/pipes/AdvancedPairingReport";
@@ -8,6 +8,7 @@ import { MODULE_ACCENTS } from "@/lib/theme/tokens";
 export default function PairingSection({ user, pipes, blends, smokingLogs = [] }) {
   const { t } = useTranslation();
   const [view, setView] = useState("basic");
+  const [balancing,setBalancing]=useState(false);
   const accent = MODULE_ACCENTS.pipekeeper;
 
   const views = [
@@ -46,7 +47,7 @@ export default function PairingSection({ user, pipes, blends, smokingLogs = [] }
           })}
         </div>
 
-        <Link to="/ReportingCenter?report=blend-coverage&module=pipekeeper" className="inline-flex items-center min-h-11 rounded-xl border border-[#b48c4b]/45 px-4 py-2 text-sm font-semibold text-[#e0c99b] hover:bg-white/5">Collection Balancing &amp; Specialization</Link>
+        <button type="button" onClick={()=>setBalancing(true)} className="inline-flex items-center min-h-11 rounded-xl border border-[#b48c4b]/45 px-4 py-2 text-sm font-semibold text-[#e0c99b] hover:bg-white/5">Balancing &amp; Specialization</button>
         <p className="text-xs" style={{ color: "rgba(224,216,200,0.55)" }}>
           {view === "basic"
             ? t("insights.pairingsBasicHint", "Quick grid: top 3 matches per pipe plus a score for any blend.")
@@ -54,6 +55,7 @@ export default function PairingSection({ user, pipes, blends, smokingLogs = [] }
         </p>
       </div>
 
+      {balancing&&<CollectionBalancingWorkflow user={user} onClose={()=>setBalancing(false)}/>}
       {view === "basic" ? (
         <PairingGrid user={user} pipes={pipes} blends={blends} />
       ) : (
