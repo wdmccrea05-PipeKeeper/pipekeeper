@@ -1197,7 +1197,7 @@ function scoreChamberGeometry(pipeN, tobN) {
   const measuredArea = pipeN.chamberOpeningAreaMm2;
   if (measuredArea != null) {
     const area = mm => Math.PI*(mm/2)**2;
-    const anchors = [[area(15),table.narrow],[area(19.5),table.medium],[area(27),table.wide]];
+    const anchors = [[area(15),table.narrow],[area(20),table.medium],[area(25),table.wide]];
     if (measuredArea <= anchors[0][0]) score=anchors[0][1];
     else if (measuredArea >= anchors[2][0]) score=anchors[2][1];
     else {
