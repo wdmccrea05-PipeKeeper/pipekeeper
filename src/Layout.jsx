@@ -9,12 +9,13 @@ import GlobalReferralBanner from "@/components/referral/GlobalReferralBanner";
 import AppreciationNotificationCenter from "@/components/campaign/AppreciationNotificationCenter";
 import { Menu, X } from "lucide-react";
 import { useCurrentUser } from "@/components/hooks/useCurrentUser";
+import { CollectionCatalogReview } from "@/components/collection/CatalogReview";
 import { useTranslation } from "@/components/i18n/safeTranslation";
 
 export default function Layout({ children, currentPageName }) {
   const [quickAccessOpen, setQuickAccessOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { user } = useCurrentUser();
+  const { user, authAccount } = useCurrentUser();
   const { t } = useTranslation();
 
   return (
@@ -91,6 +92,7 @@ export default function Layout({ children, currentPageName }) {
 
       <main className="flex-1 overflow-y-auto pb-28 md:pb-16" style={{ paddingBottom: 'calc(7rem + env(safe-area-inset-bottom))' }}>
         <div className="ck-page-shell pt-6 md:pt-8 lg:pt-10">
+          {authAccount?.id && ['CollectionHub','PipeKeeper','CigarKeeper','WhiskeyKeeper','WineKeeper'].includes(currentPageName) && <div className="mb-3"><CollectionCatalogReview auto compact /></div>}
           {children}
         </div>
       </main>

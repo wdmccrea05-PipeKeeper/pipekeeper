@@ -5,6 +5,7 @@ import { fetchAllEntities } from '@/lib/base44/fetchAllEntities';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCurrentUser } from '@/components/hooks/useCurrentUser';
+import { CollectionCatalogReview } from '@/components/collection/CatalogReview';
 import BulkEditPanel from '@/components/collection/BulkEditPanel';
 import DuplicateReviewPanel from '@/components/collection/DuplicateReviewPanel';
 import { Download, Loader2, Search, Copy, PencilLine } from 'lucide-react';
@@ -193,6 +194,8 @@ export default function CollectionTools() {
           Bulk documentation editing, duplicate review and inventory export across every collection module.
         </p>
       </header>
+
+      <CollectionCatalogReview />
 
       <div className="flex flex-wrap gap-1.5">
         {COLLECTION_ENTITY_NAMES.map((name) => (
