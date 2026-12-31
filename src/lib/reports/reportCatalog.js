@@ -170,6 +170,7 @@ export function runReport(reportId, context) {
     recommendations: body.recommendations || [],
     disclosures: body.disclosures || [],
     question: body.question || "",
+    ...(definition.id==="blend-coverage"?{balancingCandidates:body.balancingCandidates||[]}:{}),
   };
 }
 

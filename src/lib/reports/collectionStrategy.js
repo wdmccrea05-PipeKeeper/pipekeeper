@@ -97,7 +97,8 @@ export function analyzePipeCoverage(items,pairing,{complete=true}={}){
       const covered=rows.filter(r=>r.status==="Covered").length;
       const gaps=rows.filter(r=>r.status==="Coverage gap").length;
       const uncertain=rows.length-covered-gaps;
-      const designatedCoverage=rows.filter(r=>r.candidates.some(x=>designated.some(p=>p.id===x.pipe.id))).length;
+      const designatedBlendIds=rows.filter(r=>r.candidates.some(x=>designated.some(p=>p.id===x.pipe.id))).map(r=>r.id);
+      const designatedCoverage=designatedBlendIds.length;
       const pool=new Map();
       for(const row of rows)for(const x of row.candidates){
         const entry=pool.get(x.pipe.id)||{pipe:x.pipe,n:0,score:0,confidence:0,strong:0,blendIds:[],undesignatedIds:[]};
@@ -109,7 +110,7 @@ export function analyzePipeCoverage(items,pairing,{complete=true}={}){
       const status=gaps?"Coverage gap present":uncertain?"Coverage uncertain":!complete?"Provisional coverage":!designated.length?"Specialization gap":designatedCoverage===rows.length?"Documented coverage":"Designation mismatch";
       lanes.push({dimension,category:labelFor(key),status,blends:rows.length,covered,gaps,uncertain,designated:designated.length,designatedCoverage,
         best:best?best.pipe.name+" ("+best.n+"/"+rows.length+" blends)":"—",
-        key, blendIds:rows.map(r=>r.id), candidates:[...pool.values()], bestPipe:best?.pipe, designatedNames:designated.map(p=>p.name).join(", ")||"None recorded"});
+        key, designatedBlendIds, blendIds:rows.map(r=>r.id), candidates:[...pool.values()], bestPipe:best?.pipe, designatedNames:designated.map(p=>p.name).join(", ")||"None recorded"});
     }
   }
   return {coverage,lanes,pipes,blends,rowMap};
@@ -134,7 +135,7 @@ export function strategyDesignationReview(pipe,{goal="balanced",userProfile={},c
     });
     const ranked=rankSpecializationScenarios(candidates,objective), best=ranked[0];
     return {name:l.dimension+": "+l.category,dimension:l.dimension,category:l.category,status:l.status,goal:specializationGoalLabel(objective),covered:l.covered,blends:l.blends,designatedCoverage:l.designatedCoverage,designated:l.designatedNames,
-      candidate:best?.name||"No verified candidate",candidateId:best?.id,current:best?currentSpecializations(best.pipe.raw).join("; ")||"Unassigned":"—",coverage:best?best.n+"/"+l.blends:"—",gain:best?.gain??0,strong:best?.strong??0,mean:best?Math.round(best.mean*100)/100:null,confidence:best?Math.round(best.meanConfidence*100):null,
+      candidate:best?.name||"No verified candidate",candidateId:best?.id,candidateOptions:ranked.map(c=>({id:c.id,name:c.name,summary:c.n+"/"+l.blends+" compatible; "+c.strong+" strong; "+c.gain+" additional designated records; mean "+c.mean.toFixed(2)+"/10; "+Math.round(c.meanConfidence*100)+"% confidence",physical:[c.profile.description,...pipePreferenceEvidence(c.pipe.raw,userProfile||{})].join("; "),gain:c.gain,evidenceFit:c.evidenceFit,specificity:c.specificity})),current:best?currentSpecializations(best.pipe.raw).join("; ")||"Unassigned":"—",coverage:best?best.n+"/"+l.blends:"—",gain:best?.gain??0,strong:best?.strong??0,mean:best?Math.round(best.mean*100)/100:null,confidence:best?Math.round(best.meanConfidence*100):null,
       physical:best?[best.profile.description,...pipePreferenceEvidence(best.pipe.raw,userProfile||{})].join("; "):"Verify missing or conflicting catalog evidence",
       alternatives:ranked.slice(1,4).map(c=>c.name+" ("+c.n+"/"+l.blends+" compatible; mean "+c.mean.toFixed(2)+"/10)").join("; ")||"None established",
       review:best?(l.dimension==="Cut"?"Optional cut annotation; preserve family and named-blend designations. No score change modeled.":"Review family designation against saved collector intent; no change modeled here."):"Evidence verification required; do not infer a gap in functional compatibility",
