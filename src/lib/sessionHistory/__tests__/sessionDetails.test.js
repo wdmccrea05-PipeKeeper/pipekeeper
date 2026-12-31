@@ -48,3 +48,12 @@ describe('single cigar duration field', () => {
     expect(cigarDurationFields({duration_minutes:''})).toEqual({});
   });
 });
+
+it('uses a valid actual cigar duration before an estimate and does not turn missing time into zero',async()=>{
+ const {recordedSessionDuration}=await import('../sessionDetails.js');
+ expect(recordedSessionDuration({duration_minutes:60,duration_actual_minutes:48},true)).toBe(48);
+ expect(recordedSessionDuration({duration_minutes:60,duration_actual_minutes:null},true)).toBe(60);
+ expect(recordedSessionDuration({duration_minutes:60,duration_actual_minutes:-1},true)).toBe(60);
+ expect(recordedSessionDuration({duration_minutes:0},true)).toBe(0);
+ expect(recordedSessionDuration({duration_minutes:''},true)).toBeNull();
+});

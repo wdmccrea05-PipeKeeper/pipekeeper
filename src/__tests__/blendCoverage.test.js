@@ -141,3 +141,17 @@ describe('collection-wide evidence integrity',()=>{
    expect(r.tables.find(t=>t.id==='coverage-scenarios').rows.every(s=>!s.approvalEligible)).toBe(true);
  });
 });
+
+it('reports journal evidence by actual bowl without changing model scores or treating absent history as a match',()=>{
+ const multi=pipe('a',{interchangeable_bowls:[{bowl_variant_id:'v',name:'Narrow',bowl_diameter_mm:16,bowl_depth_mm:50},{bowl_variant_id:'e',name:'Wide',bowl_diameter_mm:25,bowl_depth_mm:35}]});
+ const input={...data,pipes:[multi,pipe('b')],smokingLogs:[
+  {id:'v',pipe_id:'a',bowl_variant_id:'v',blend_id:'v0',duration_minutes:15,condition_observation:'seal inspection'},
+  {id:'e',pipe_id:'a',bowl_variant_id:'e',blend_id:'e',duration_minutes:45,residual_aroma_observation:'none'},
+  {id:'p',pipe_id:'a',blend_id:'e',duration_minutes:33},
+  {id:'out',pipe_id:'other',blend_id:'e',duration_minutes:100}
+ ]};
+ const r=result(input),journal=r.tables.find(t=>t.id==='pipe-journal-evidence').rows;
+ expect(journal.map(x=>[x.name,x.scope,x.medianDuration])).toEqual([['Pipe a','Narrow',15],['Pipe a','Wide',45],['Pipe a','Bowl unspecified — parent record only',33],['Pipe b','No linked history',null]]);
+ expect(journal.find(x=>x.scope==='Wide').observations).toContain('Residual aroma: none');
+ expect(rows(r).map(r=>[r.id,r.score,r.bestPipe])).toEqual(rows(result({...input,smokingLogs:[]})).map(r=>[r.id,r.score,r.bestPipe]));
+});
