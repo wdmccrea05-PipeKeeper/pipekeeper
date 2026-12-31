@@ -3,6 +3,7 @@ import { buildPairingInsights } from '@/lib/reports/pairingInsightsEngine';
 import { analyzePipeCoverage } from '@/lib/reports/collectionStrategy';
 import { isCatalogComparisonEligible, compareCatalogBlendRows } from './catalogPairingScope';
 import { pipeCatalogProfile, designationKey } from './pipeCatalogProfile';
+import { uniqueJournalRecords, summarizeJournalEvidence, pipeJournalGroups, journalEvidenceSentence } from '@/lib/sessionHistory/journalEvidence';
 import { currentSpecializations } from './specialization';
 import { resolveSpecializationGoal, rankSpecializationScenarios } from './specializationGoals';
 
@@ -14,8 +15,9 @@ const aromatic=v=>/\baromatics?\b/i.test(String(v||''))&&!/\bnon[- ]aromatic\b/i
 const heavy=v=>/\b(heavy|strong|full|high)\b/i.test(String(v||''));
 export function historicalCaution(pipe, next, data) {
   const byId=new Map((data.blends||[]).map(b=>[b.id,b]));
-  const seen=new Set();
-  const linked=(data.smokingLogs||[]).filter(l=>l.pipe_id===pipe.id).filter(l=>{const id=l.id||[l.pipe_id,l.blend_id,l.date].join(':');if(seen.has(id))return false;seen.add(id);return true;});
+  const linked=uniqueJournalRecords(data.smokingLogs||[]).filter(l=>l.pipe_id===pipe.id);
+  const journal=summarizeJournalEvidence(linked), bowlHistory=pipeJournalGroups(pipe,linked);
+  const observations=journal.conditionCount||journal.residualCount ? 'Recorded condition or residual-aroma observations need review before changing the designation. '+journalEvidenceSentence(journal,{includeNotes:true}) : '';
   const aromatics=linked.filter(l=>{const b=byId.get(l.blend_id);return b&&(b.is_aromatic===true||[b.blend_type,b.blend_family].some(aromatic));});
   const intense=aromatics.filter(l=>{const b=byId.get(l.blend_id);return heavy(b.aromatic_intensity)||heavy(b.blend_type)||heavy(b.blend_family);});
   const prior=currentSpecializations(pipe).filter(aromatic);
@@ -27,8 +29,8 @@ export function historicalCaution(pipe, next, data) {
   }
   const former=[...historicalLabels];
   const addsNonAromatic=next.some(v=>!aromatic(v)&&!currentSpecializations(pipe).some(x=>order(x)===order(v))&&!/specialist$/i.test(v));
-  if(!prior.length&&!former.length&&!aromatics.length)return {logs:linked.length,aromatics:0,heavy:0,warning:'',uncertainty:linked.length?'No linked aromatic blend identified; incomplete records cannot rule out prior exposure.':'No linked history; prior exposure is unknown.'};
-  return {logs:linked.length,aromatics:aromatics.length,heavy:intense.length,warning:(addsNonAromatic?'New family designation may be affected by potential ghosting. ':'Review potential ghosting when interpreting a changed designation. ')+(prior.length?'Recorded aromatic designation: '+prior.join(', ')+'. ':'')+(former.length?'Prior aromatic designation in change history: '+former.join(', ')+'. ':'')+aromatics.length+' linked aromatic history record(s), including '+intense.length+' explicitly high-intensity record(s). Historical exposure does not establish actual residue; verify the record and condition before approval.',priorLabels:prior,formerLabels:former,uncertainty:'Only existing linked records are counted.'};
+  if(!prior.length&&!former.length&&!aromatics.length)return {logs:linked.length,aromatics:0,heavy:0,warning:observations,journal,bowlHistory,aromaticCaution:false,uncertainty:linked.length?'No linked aromatic blend identified; incomplete records cannot rule out prior exposure.':'No linked history; prior exposure is unknown.'};
+  return {logs:linked.length,aromatics:aromatics.length,heavy:intense.length,journal,bowlHistory,aromaticCaution:true,warning:(addsNonAromatic?'New family designation may be affected by potential ghosting. ':'Review potential ghosting when interpreting a changed designation. ')+(prior.length?'Recorded aromatic designation: '+prior.join(', ')+'. ':'')+(former.length?'Prior aromatic designation in change history: '+former.join(', ')+'. ':'')+aromatics.length+' linked aromatic history record(s), including '+intense.length+' explicitly high-intensity record(s). Historical exposure does not establish actual residue; verify the record and condition before approval. '+observations,priorLabels:prior,formerLabels:former,uncertainty:'Only existing linked records are counted.'};
 }
 function metrics(data, profile) {
   const ctx=buildReportContext({data,userProfile:profile});
@@ -105,7 +107,7 @@ export function createBalancingPlan(data,profile,goal) {
   const preferred=report.tables.find(t=>t.id==='coverage-scenarios')?.rows||[];
   const pool=report.balancingCandidates?.length?report.balancingCandidates:preferred;
   const candidates=rankSpecializationScenarios(pool.filter(s=>s.approvalEligible),selectedProfile.specialization_goal);
-  const proposed=(s,p)=>({id:s.id,name:s.name,expected:p.focus||[],next:s.next,reason:s.evidence,cutOnly:false,history:historicalCaution(p,s.next,data),evidenceFit:s.evidenceFit, family:s.family, familyLogs:s.logs, relevantBlendNames:s.relevantBlendNames||[], approvalEligible:s.approvalEligible});
+  const proposed=(s,p)=>({id:s.id,name:s.name,expected:p.focus||[],next:s.next,reason:s.evidence,cutOnly:false,history:historicalCaution(p,s.next,data),evidenceFit:s.evidenceFit, family:s.family, familyLogs:s.logs, familyJournal:s.familyJournal, relevantBlendNames:s.relevantBlendNames||[], approvalEligible:s.approvalEligible});
   let current=evaluator.baseline;
   // Start with evidence-supported candidates from every pipe, not only the
   // highest scoring (possibly unapprovable) option in each duplicate group.
@@ -191,6 +193,7 @@ export function explainBalancingComparison(before,after,suggestions,checked,data
       why.push('These are extra catalog labels, not a change in the existing blend family designations.');
     }else{
       why.push(s.familyLogs>0?'There '+(s.familyLogs===1?'is ':'are ')+plural(s.familyLogs,'linked history record')+' for '+(s.family||listText(added))+' on this pipe. That supports reviewing the label.':'There is no linked history supporting the proposed family label. Physical and blend records support a comparison only, not a confirmed designation.');
+      if(s.familyJournal?.logs)why.push(journalEvidenceSentence(s.familyJournal));
       if(s.relevantBlendNames?.length)why.push('The blend records supporting this comparison include '+listText(s.relevantBlendNames)+'.');
     }
     const impact=[s.cutOnly?'The pipe’s modeled scores and rankings are unchanged.':'The model recalculates this pipe’s rankings using the proposed family label.'];
@@ -214,7 +217,7 @@ export function explainBalancingComparison(before,after,suggestions,checked,data
         const pp=pipeCatalogProfile(peer), sp=pipeCatalogProfile(p);
         if(pp.diameter&&pp.depth&&sp.diameter&&sp.depth&&(pp.diameter!==sp.diameter||pp.depth!==sp.depth))reason+=' Its recorded chamber is '+pp.diameter+' mm wide and '+pp.depth+' mm deep, compared with '+sp.diameter+' mm by '+sp.depth+' mm for '+s.name+'.';
         const retainedKeys=keys(retains), matchingIds=new Set(before.blends.filter(b=>[b.blend_type,b.blend_family].some(v=>retainedKeys.has(designationKey(v)))).map(b=>b.id));
-        const history=new Set((data.smokingLogs||[]).filter(l=>l.pipe_id===peer.id&&matchingIds.has(l.blend_id)).map(l=>l.id||[l.pipe_id,l.blend_id,l.date].join(':'))).size;
+        const history=uniqueJournalRecords(data.smokingLogs||[]).filter(l=>l.pipe_id===peer.id&&matchingIds.has(l.blend_id)).length;
         reason+=' It still carries '+listText(retains)+', which '+s.name+' would remove.'+(history?' Its own history contains '+plural(history,'linked record')+' in the retained category.':' No linked history for that retained category was found.')+' Existing collection coverage is checked separately.';
       }
       if(labelsOverlap.length)reason+=' It also carries '+listText(labelsOverlap)+'.';
@@ -228,8 +231,13 @@ export function explainBalancingComparison(before,after,suggestions,checked,data
 function plainHistory(h){
   if(!h)return '';
   if(!h.logs&&!h.warning)return 'No linked history is available for this pipe, so its prior condition is unknown.';
-  if(!h.warning)return 'There '+(h.logs===1?'is ':'are ')+plural(h.logs,'linked history record')+'. No linked aromatic record was identified; incomplete history cannot rule out prior exposure.';
-  return 'The records include '+plural(h.aromatics,'aromatic history entry')+' ('+h.heavy+' explicitly high-intensity). '+((h.priorLabels?.length||h.formerLabels?.length)?'Current or former aromatic labels: '+listText([...new Set([...(h.priorLabels||[]),...(h.formerLabels||[])])])+'. ':'')+'Residual aroma (ghosting) may affect how this classification is interpreted. The history does not prove residue is present; check the recorded condition before approving.';
+  const lines=[];
+  if(h.journal?.logs)lines.push(journalEvidenceSentence(h.journal,{includeNotes:true}));
+  if(h.bowlHistory?.length&&(h.bowlHistory.length>1||h.bowlHistory.some(b=>b.variantId||b.scope.startsWith('Bowl unspecified'))))lines.push('Bowl-specific documentation: '+h.bowlHistory.map(b=>b.scope+' ('+plural(b.logs,'entry')+')').join('; ')+'. An unspecified bowl cannot establish the condition of an individual bowl.');
+  if(h.aromaticCaution)lines.push('The records include '+plural(h.aromatics,'aromatic history entry')+' ('+h.heavy+' explicitly high-intensity). '+((h.priorLabels?.length||h.formerLabels?.length)?'Current or former aromatic labels: '+listText([...new Set([...(h.priorLabels||[]),...(h.formerLabels||[])])])+'. ':'')+'Residual aroma (ghosting) may affect how this classification is interpreted. The history does not prove residue is present; check the recorded condition before approving.');
+  else lines.push('No linked aromatic record or prior aromatic label was identified; incomplete history cannot rule out prior exposure.');
+  if(h.warning&&!h.aromaticCaution)lines.push('Acknowledge the recorded condition observations before approving. A recorded note is not proof of residue.');
+  return lines.join(' ');
 }
 export function describeRoleReview(role){
   if(!role)return [];

@@ -1,3 +1,4 @@
+import { uniqueJournalRecords, summarizeJournalEvidence, pipeJournalGroups, journalEvidenceSentence } from '@/lib/sessionHistory/journalEvidence';
 import { reviewCatalogEvidence } from '@/lib/collection/catalogEvidenceReview';
 /** Collection-wide catalog review. No saved pairing scores or writes are used. */
 import { isActiveRecord } from '@/lib/collection/activeFilters';
@@ -77,7 +78,7 @@ function pipeReview(pipes, context) {
   const overlapCapped = overlapDetails.length>10000;
   const comparisons = overlapDetails.slice(0,10000);
   const blends = new Map((context.blends || []).map(b => [b.id, b]));
-  const logs = [...new Map((context.smokingLogs || []).map((log, index) => [log.id || index, log])).values()];
+  const logs = uniqueJournalRecords(context.smokingLogs || []);
   const actions = [], rows = [];
   const reviewEvidence=reviewCatalogEvidence(pipes,[...blends.values()]);
   const conflictingPipes=new Set(reviewEvidence.filter(r=>r.module==='pipe'&&r.materialConflict).map(r=>r.id));
@@ -94,7 +95,10 @@ function pipeReview(pipes, context) {
     const [top, count] = ranked[0] || [];
     const profile = pipeCatalogProfile(pipe);
     const physical = [profile.description,...pipePreferenceEvidence(pipe,context.userProfile||{})].join("; ").replace(/[|\r\n]/g, ' ');
-    const history = (ranked.map(([k,n]) => label(k) + ' (' + n + ')').join(', ') || 'no classified linked history') + (identities.length ? '; linked records: '+identities.map(([k,n])=>k+' ('+n+')').join(', ') : '') + (cuts.length ? '; recorded cuts: '+cuts.map(([k,n])=>k+' ('+n+')').join(', ') : '') + (notes.length ? '; recorded burn/condition notes: '+notes.map(n=>(n.date?n.date.slice(0,10)+': ':'')+n.note).join('; ') : '');
+    const documented=logs.filter(l=>l.pipe_id===pipe.id);
+    const journal=journalEvidenceSentence(summarizeJournalEvidence(documented),{includeNotes:true});
+    const bowlScopes=pipeJournalGroups(pipe,documented).map(g=>g.scope+' ('+g.logs+')').join(', ');
+    const history = (ranked.map(([k,n]) => label(k) + ' (' + n + ')').join(', ') || 'no classified linked history') + (identities.length ? '; linked records: '+identities.map(([k,n])=>k+' ('+n+')').join(', ') : '') + (cuts.length ? '; recorded cuts: '+cuts.map(([k,n])=>k+' ('+n+')').join(', ') : '') + (notes.length ? '; recorded burn/condition notes: '+notes.map(n=>(n.date?n.date.slice(0,10)+': ':'')+n.note).join('; ') : '') + '; '+journal+(bowlScopes?'; bowl attribution: '+bowlScopes:'');
     const integrityConflict=conflictingPipes.has(pipe.id)||logs.some(log=>log.pipe_id===pipe.id&&conflictingBlends.has(log.blend_id));
     const confident = !integrityConflict && count >= 5 && count / total >= .6 && count > (ranked[1]?.[1] || 0);
     // Preserve custom, multi-label and collectible-only designations. Historical
