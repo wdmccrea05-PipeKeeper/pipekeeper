@@ -9,6 +9,7 @@ import { expandPipesToVariants, getVariantFromPipe } from "@/components/utils/pi
 import { toast } from "sonner";
 import { regeneratePairingsConsistent } from "@/components/utils/pairingRegeneration";
 import { getCurrentPairingMatrix } from "@/components/utils/pairingPolicy";
+import { pipeCatalogProfile } from "@/lib/collection/pipeCatalogProfile";
 import { scorePipeBlend } from "@/components/utils/pairingScoreCanonical";
 import { isAppleBuild } from "@/components/utils/appVariant";
 import InfoTooltip from "@/components/ui/InfoTooltip";
@@ -105,7 +106,7 @@ export default function PairingGrid({ user, pipes, blends, profile }) {
           pipe_id: pv.id,
           bowl_variant_id: pv.bowl_variant_id || null,
           name: variant?.variant_name || pv.variant_name || pv.name || t('common.unknown'),
-          focus: Array.isArray(variant?.focus) ? variant.focus : [],
+          focus: Array.isArray(variant?.focus) && variant.focus.length ? variant.focus : Array.isArray(variant?.specialization) ? variant.specialization : variant?.specialization ? [variant.specialization] : [],
           // Complete resolved pipe/bowl record — the canonical scorer reads
           // chamber geometry, material, shape and usage characteristics, so it
           // must never receive a stripped {focus, id, name} object.
@@ -239,15 +240,17 @@ function PipeCard({ row, allBlends, userProfile }) {
     focus: row.focus || [],
   }), [row]);
 
+  const catalog = useMemo(() => pipeCatalogProfile(pipeForScore), [pipeForScore]);
+
   // Top matches: always recompute locally to ensure up-to-date scores (artifact may be stale)
   const topMatches = useMemo(() => {
     const scored = (allBlends || []).map((b) => {
-      const { score } = scorePipeBlend(
+      const { score, confidence } = scorePipeBlend(
         pipeForScore,
         { ...b, tobacco_id: String(b.id), tobacco_name: b.name },
         userProfile
       );
-      return { tobacco_id: String(b.id), tobacco_name: b.name, score };
+      return { tobacco_id: String(b.id), tobacco_name: b.name, score, confidence };
     });
     return scored.filter(s => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
   }, [pipeForScore, allBlends, userProfile]);
@@ -257,23 +260,7 @@ function PipeCard({ row, allBlends, userProfile }) {
 
     const sid = String(selectedBlendId);
 
-    // ✅ Normalize ids to strings to avoid "number vs string" misses
-    const match = row.recommendations?.find((r) => {
-      const rid = r?.tobacco_id ?? r?.blend_id ?? r?.id ?? null;
-      return rid != null && String(rid) === sid;
-    });
-
-    // If we have a match but the score is 0, recompute locally.
-    // This prevents stale/incorrect AI zeros from "sticking" in the UI.
-    if (match && match.score != null) {
-      const s = Number(match.score);
-      if (!Number.isNaN(s) && s > 0) return s;
-      // else fall through to local recompute
-    }
-
-    // Absence from the cached PairingMatrix means "not in the cached top-N",
-    // never "incompatible" — always fall back to the canonical live score.
-    // See src/components/utils/pairingPolicy.jsx (rule R1).
+    // Use the same live model as the grid; cached scores can predate record edits.
     const selectedBlend = (allBlends || []).find((b) => String(b.id) === sid);
     if (selectedBlend) {
       const { score } = scorePipeBlend(
@@ -285,7 +272,7 @@ function PipeCard({ row, allBlends, userProfile }) {
     }
 
     return calculatedScore;
-  }, [selectedBlendId, row.recommendations, calculatedScore, allBlends, pipeForScore, userProfile]);
+  }, [selectedBlendId, calculatedScore, allBlends, pipeForScore, userProfile]);
 
   const calculateScore = () => {
     if (!selectedBlendId) {
@@ -325,20 +312,25 @@ function PipeCard({ row, allBlends, userProfile }) {
     }}>
       <div className="font-semibold text-white">{row.name}</div>
       <div className="text-xs text-[#E0D8C8]/80 mt-1">
-        {t("pairingGrid.focus")} {row.focus?.length ? row.focus.join(", ") : "—"}
+        {t("pairingGrid.focus")} {catalog.designations.length ? catalog.designations.map(d=>d.label).join(", ") : "—"}
       </div>
       <div className="text-xs text-[#E0D8C8]/80">
-        {t("pairingGrid.dim")} {row.bowl_diameter_mm ?? "—"}mm × {row.bowl_depth_mm ?? "—"}mm (vol {row.chamber_volume ?? "—"})
+        {catalog.dimensions}
+        {catalog.attributes.length > 0 && <div className="break-words">{catalog.attributes.map(a=>a.value).join(" · ")}</div>}
+        {catalog.aspectRatio != null && <div>Depth/diameter: {catalog.aspectRatio}</div>}
+        {catalog.designations.some(d=>d.aliases.length>1) && <div>{t("pairingGrid.aliasNote", { defaultValue: "Equivalent catalog labels grouped; saved records unchanged." })}</div>}
+        {(!catalog.diameter || !catalog.depth) && <div>{t("pairingGrid.partialProfile", { defaultValue: "Scores are estimates; internal measurements are incomplete." })}</div>}
       </div>
 
       <div className="mt-3 space-y-2">
         <div className="text-xs font-semibold text-white">{t("pairingGrid.topMatches")}</div>
+        <div className="text-xs text-[#E0D8C8]/80">{t("pairingGrid.confidenceNote", {defaultValue: "Modeled scores; percentages indicate data confidence. Ties can be valid."})}</div>
         {topMatches.length > 0 ? (
           <div className="text-sm space-y-1">
             {topMatches.map((rec, idx) => (
               <div key={`${row.key}-top-${idx}`} className="flex justify-between gap-2">
-                <span className="truncate text-[#E0D8C8]">{rec.tobacco_name || rec.name || t("common.tobacco")}</span>
-                 <span className="font-medium text-white">{rec.score ?? "—"}</span>
+                <span className="min-w-0 break-words text-[#E0D8C8]">{rec.tobacco_name || rec.name || t("common.tobacco")}</span>
+                 <span className="shrink-0 font-medium text-white">{rec.score ?? "—"}{rec.confidence != null && <span className="block text-xs text-[#E0D8C8]/80">{Math.round(rec.confidence*100)}%</span>}</span>
               </div>
             ))}
           </div>

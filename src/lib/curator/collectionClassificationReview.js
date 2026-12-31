@@ -1,5 +1,6 @@
 /** Collection-wide catalog review. No saved pairing scores or writes are used. */
 import { isActiveRecord } from '@/lib/collection/activeFilters';
+import { catalogDesignations, designationKey, pipeCatalogProfile, catalogOverlap } from '@/lib/collection/pipeCatalogProfile';
 import { buildSpecializationActions } from './curatorActionPresenter.js';
 
 const CATALOGS = {
@@ -67,39 +68,41 @@ function observations(pipe, logs, blends) {
 }
 
 function pipeReview(pipes, context) {
-  const currentGroups = group(pipes, focusOf);
+  const currentGroups = group(pipes, p => catalogDesignations(p).map(d=>d.key));
+  const comparisons = catalogOverlap(pipes);
   const blends = new Map((context.blends || []).map(b => [b.id, b]));
   const logs = [...new Map((context.smokingLogs || []).map((log, index) => [log.id || index, log])).values()];
   const actions = [], rows = [];
   // Catalog-only comparison: labels present on documented blends or cuts but
   // not assigned to any pipe are gaps in labels, not gaps in physical capability.
-  const ownedLabels = group(active(context.blends), b => [b.blend_type, b.cut]);
-  const unrepresented = [...ownedLabels].filter(([v]) => !currentGroups.has(v))
+  const ownedLabels = group(active(context.blends), b => [b.blend_type || b.blend_family]);
+  const unrepresented = [...ownedLabels].filter(([v]) => !currentGroups.has(designationKey(v)))
     .sort((a,b) => b[1].length-a[1].length || a[0].localeCompare(b[0])).map(([v]) => v);
   const proposed = new Map();
   for (const pipe of pipes) {
     const current = focusOf(pipe);
     const { total, ranked } = observations(pipe, logs, blends);
     const [top, count] = ranked[0] || [];
-    const physical = ['shape','bowl_material','chamber_volume','bowl_diameter_mm','bowl_depth_mm'].filter(k => known(pipe[k])).map(k => label(k) + ': ' + label(pipe[k])).join(', ');
+    const profile = pipeCatalogProfile(pipe);
+    const physical = profile.description.replace(/[|\r\n]/g, ' ');
     const history = ranked.map(([k,n]) => label(k) + ' (' + n + ')').join(', ') || 'no classified linked history';
     const confident = count >= 5 && count / total >= .6 && count > (ranked[1]?.[1] || 0);
     // Preserve custom, multi-label and collectible-only designations. Historical
     // alignment alone never proves a physical advantage or better pairing score.
     const currentIsFamily = current.length === 0 || (current.length === 1 && [...blends.values()].some(b => norm(b.blend_type || b.blend_family) === norm(current[0])));
-    const candidate = confident && !pipe.ai_excluded && currentIsFamily && !current.some(v => norm(v) === norm(top)) && !conflicts(current, top) ? top : null;
+    const candidate = confident && !pipe.ai_excluded && currentIsFamily && !current.some(v => designationKey(v) === designationKey(top)) && !conflicts(current, top) ? top : null;
     let result = pipe.ai_excluded ? 'Collectible-only; no proposal' : 'Keep saved classification; insufficient evidence for change';
-    if (confident && current.some(v => norm(v) === norm(top))) result = 'Recorded history aligns with saved classification';
+    if (confident && current.some(v => designationKey(v) === designationKey(top))) result = 'Recorded history aligns with saved classification';
     if (!candidate && !pipe.ai_excluded) {
-      const shared = current.filter(v => !nonAromaticLabel(v) && (currentGroups.get(norm(v))?.length || 0) > 1);
-      const extra = ranked.find(([family]) => !current.some(v => norm(v) === norm(family)) && !conflicts(current, family));
-      const alternative = extra ? extra[0] : unrepresented.find(v => !conflicts(current, v));
+      const shared = current.filter(v => !nonAromaticLabel(v) && (currentGroups.get(designationKey(v))?.length || 0) > 1);
+      const extra = ranked.find(([family]) => !current.some(v => designationKey(v) === designationKey(family)) && !conflicts(current, family));
+      const alternative = extra?.[0];
       if (alternative && (!current.length || shared.length || extra)) {
-        const destination = currentGroups.get(norm(alternative))?.length || 0;
+        const destination = currentGroups.get(designationKey(alternative))?.length || 0;
         // A multi-label record is not an exclusive family. Preview replacing
         // only one shared label, keeping the other saved designations intact.
-        const replace = shared.slice().sort((a,b) => currentGroups.get(norm(b)).length-currentGroups.get(norm(a)).length)[0];
-        const sourceCount = replace ? currentGroups.get(norm(replace)).length : 0;
+        const replace = shared.slice().sort((a,b) => currentGroups.get(designationKey(b)).length-currentGroups.get(designationKey(a)).length)[0];
+        const sourceCount = replace ? currentGroups.get(designationKey(replace)).length : 0;
         const next = [...current.filter(v => v !== replace), alternative];
         const change = (replace ? label(replace) + ' ' + sourceCount + '→' + (sourceCount-1) + '; ' : '') + label(alternative) + ' ' + destination + '→' + (destination+1);
         result += '; label-only what-if: ' + change + (current.length ? '; resulting labels: ' + next.map(label).join(', ') : '') +
@@ -122,8 +125,8 @@ function pipeReview(pipes, context) {
       }
     }
     if (candidate) {
-      const sourceCount = current.length ? currentGroups.get(norm(current[0]))?.length || 0 : 0;
-      const destCount = currentGroups.get(norm(candidate))?.length || 0;
+      const sourceCount = current.length ? currentGroups.get(designationKey(current[0]))?.length || 0 : 0;
+      const destCount = currentGroups.get(designationKey(candidate))?.length || 0;
       result = 'Hypothetical ' + label(candidate) + ': ' + count + '/' + total + ' linked logs; ' + (current.length ? label(current[0]) + ' ' + sourceCount + '→' + (sourceCount-1) + '; ' : '') + label(candidate) + ' ' + destCount + '→' + (destCount+1);
       const rationale = count + ' of ' + total + ' linked logs have recorded classification ' + candidate + '. This is a documentation alignment option, not a performance prediction.';
       const [action] = buildSpecializationActions({ pipe, review: { alternatives: [{ classification: candidate, confidence: 'high', basis: 'recorded history', rationale }], proposed: { focus: [candidate], confidence: 'high' }, evidence: { families: ranked.map(([family,count]) => ({family,count})) } } });
@@ -137,15 +140,20 @@ function pipeReview(pipes, context) {
     rows.push('| ' + name(pipe) + ' | ' + (current.map(label).join(', ') || 'Not recorded') + ' | ' + (physical || 'Not recorded') + ' | ' + total + ' logs: ' + history + ' | ' + result + ' |');
   }
   const overlap = [...currentGroups].filter(([,v]) => v.length>1).map(([k,v]) => '- **' + label(k) + '** (' + v.length + '): ' + v.map(name).join(', '));
-  const hypothetical = group(pipes, p => proposed.get(p.id) || focusOf(p));
+  const hypothetical = group(pipes, p => (proposed.get(p.id) || focusOf(p)).map(designationKey));
   return { actions, headline: pipes.length + ' pipes, ' + overlap.length + ' shared designation groups, ' + proposed.size + ' high-confidence historical alignments; ' + actions.length + ' optional review cards.', text: [
     '### Pipe specialization review',
     pipes.length + ' active pipe records; ' + pipes.filter(p => !focusOf(p).length).length + ' without a saved designation. Multiple designations are counted independently.',
     'Current distribution: ' + summary(currentGroups) + '.',
-    'Recorded blend family/cut labels with no exact saved pipe designation: ' + (unrepresented.map(label).join(', ') || 'none') + '. These are label gaps only, not performance gaps; broad or custom designations may already include them.',
+    'Recorded blend family labels with no exact saved pipe designation: ' + (unrepresented.map(label).join(', ') || 'none') + '. These are label gaps only, not performance gaps; broad or custom designations may already include them.',
     '### Shared designations (potential overlap, not confirmed redundancy)',
     overlap.join('\n') || 'No repeated recorded specialization labels.',
-    'Shared labels can be intentional; recorded shape, material and chamber differences below help distinguish records. Missing measurements or logs prevent a functional redundancy conclusion.',
+    'Shared labels can be intentional; recorded shape, material, size, construction and measurements distinguish records. Equivalent labels are grouped for analysis only. Missing values are not evidence of equality.',
+    '### Physical differentiation among shared classifications',
+    comparisons.length ? comparisons.map(c=>'- **'+name(c.a)+' / '+name(c.b)+'** ('+c.overlap.join(', ')+'): '+c.status+(c.differences.length?'; '+c.differences.join('; '):'')+(c.missing.length?'; unavailable comparison fields: '+c.missing.join(', '):'')+'.').join('\n') : 'No shared designation pairs.',
+    '### Catalog label normalization',
+    pipes.flatMap(p=>catalogDesignations(p).filter(d=>d.aliases.length>1).map(d=>'- '+name(p)+': '+d.aliases.join(' / ')+' — equivalent labels; retain original saved values until explicitly approved.')).join('\n') || 'No synonymous duplicate labels recorded.',
+    'Physical differences do not establish a preferred tobacco use or justify changing historical classification. Missing evidence is not filled with invented measurements.',
     '### Hypothetical classification comparison',
     proposed.size ? 'If all ' + proposed.size + ' evidence-supported documentation proposals were accepted: ' + summary(hypothetical) + '. Individual comparisons assume only that one change; no scores are recalculated.' : 'No evidence-supported default changes identified. Existing labels may be intentional; no saved pairing scores were used.',
     '| Pipe | Current | Recorded characteristics | Historical evidence | Assessment |\n|---|---|---|---|---|\n' + rows.join('\n'),

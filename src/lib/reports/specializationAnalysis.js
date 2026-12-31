@@ -1,3 +1,4 @@
+import { pipeCatalogProfile, catalogDesignations, catalogOverlap } from "@/lib/collection/pipeCatalogProfile";
 import { percent, round } from "./reportModel";
 
 const norm = value => String(value || "").trim().replace(/[_-]+/g, " ").replace(/\s+/g, " ").toLowerCase();
@@ -40,9 +41,14 @@ export function analyzeSpecializations(ctx) {
     list.add(log.blend_id);
     observed.set(log.pipe_id, list);
   }
+  const rawById = new Map((ctx.data?.pipes || []).map(p=>[p.id,p]));
+  const rawPipes = pipes.map(p=>rawById.get(p.id) || {...p,shape:p.category,focus:p.specialization});
+  const overlapRows = catalogOverlap(rawPipes).map(c=>({name:c.a.name+" / "+c.b.name, overlap:c.overlap.join(", "), status:c.status, differences:c.differences.join("; ") || "None established", missing:c.missing.join(", ") || "None"}));
   const groups = new Map();
   const rows = pipes.map(pipe => {
-    const focus = [...new Set((pipe.specialization || []).map(norm).filter(Boolean))];
+    const raw = rawById.get(pipe.id) || {...pipe,shape:pipe.category,focus:pipe.specialization};
+    const profile = pipeCatalogProfile(raw);
+    const focus = catalogDesignations(raw).map(d=>d.key);
     const pairing = matrix.get(keyOf(pipe));
     const matches = pairing?.matches || [];
     const strong = matches.filter(match => match.score >= 8);
@@ -58,7 +64,7 @@ export function analyzeSpecializations(ctx) {
       groups.set(key, entry);
     }
     return {
-      ...pipeRow(pipe), focus: focus.map(label).join(", ") || "Not recorded", focusCount: focus.length,
+      ...pipeRow(pipe), focus: focus.map(label).join(", ") || "Not recorded", focusCount: focus.length, physical: profile.description, completeness: profile.completeness, aliases: profile.designations.filter(d=>d.aliases.length>1).map(d=>d.aliases.join(" / ")).join("; ") || "None",
       sessions: history?.count || 0, last: history?.last || null,
       evaluated: matches.length, strong: comparable ? strong.length : null, bestScore: comparable ? matches[0].score : null,
       topMatches: matches.slice(0, 5).map(match => match.blendName + " (" + match.score.toFixed(1) + "/10" + (match.confidence != null ? ", "+Math.round(match.confidence*100)+"% confidence" : "") + ")").join("; ") || "Not evaluated",
@@ -118,7 +124,8 @@ export function analyzeSpecializations(ctx) {
     ],
     tables: [
       { id: "designations", title: "Designation coverage and concentration", columns:[col("name","Designation"),col("pipes","Pipes","number"),col("share","Share of pipes","percent"),col("evaluated","Evaluated","number"),col("covered","Strong fit pipes","number"),col("strongBlends","Unique strong blends","number"),col("meanBest","Mean best /10","number")], rows:groupRows, note:"Counts overlap for multi-designation pipes. Compatibility is calculated for each entire pipe, not independently for each tag." },
-      { id: "pipe-detail", title: "Every pipe: designation and logged history", columns:[col("name","Pipe"),col("maker","Maker"),col("shape","Shape"),col("focus","Designation"),col("sessions","Logs","number"),col("last","Last logged","date")], rows },
+      { id: "pipe-detail", title: "Every pipe: designation and logged history", columns:[col("name","Pipe"),col("maker","Maker"),col("shape","Shape"),col("focus","Designation"),col("physical","Recorded physical profile"),col("completeness","Measurement coverage"),col("aliases","Grouped equivalent labels"),col("sessions","Logs","number"),col("last","Last logged","date")], rows },
+      { id: "physical-overlap", title: "Shared labels: physical differentiation", columns:[col("name","Pipe records"),col("overlap","Shared labels"),col("status","Assessment"),col("differences","Recorded differences"),col("missing","Unavailable comparison fields")], rows:overlapRows, note:"Similar catalog labels do not prove physical redundancy; no missing data is imputed." },
       { id: "pipe-coverage", title: "Every pipe: modeled cellar coverage", columns:[col("name","Pipe"),col("evaluated","Pairs scored","number"),col("strong","Strong blends","number"),col("bestScore","Best /10","number"),col("status","Review status")], rows },
       { id: "pipe-matches", title: "Modeled relationships and observed pair history", columns:[col("name","Pipe"),col("topMatches","Top 5 modeled fits"),col("observedBlends","Previously logged owned blends (count)")], rows:rows.filter(row=>row.evaluated || row.observedBlends!=="No linked logs"), note:"Modeled scores are estimates, not observed preferences. Confidence describes record completeness, not certainty of fit. Logged counts cover linked in-scope blend records only." },
       { id: "cellar-composition", title: "Cellar family and cut coverage", columns:[col("dimension","Dimension"),col("name","Classification"),col("records","Records","number"),col("stocked","Positive stock","number"),col("ounces","Owned oz","number"),col("evaluated","Evaluated","number"),col("strong","Strong fit","number"),col("meanBest","Mean best /10","number")], rows:cellarRows, note:"A blend is represented once in each dimension. Zero or unknown inventory and excluded records are not scored; unknown best scores are blank." },
