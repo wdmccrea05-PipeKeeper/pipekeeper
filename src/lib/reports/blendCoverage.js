@@ -65,7 +65,7 @@ export function analyzeBlendCoverage(ctx) {
     const bestProfile=best?pipeCatalogProfile(rawPipes.get(best.pipeId)||{}):null;
     const breakdown=best?.componentScores||{};
     const evidenceFields=best?.confidenceDetails;
-    const evidenceQuality=best?[(best.confidence==null?'Confidence unavailable':Math.round(best.confidence*100)+'% recorded-data confidence'),best.tier?'Tier: '+best.tier.replaceAll('_',' ').toLowerCase():null,best.personalFit!=null?'Explicit preference component: '+best.personalFit:null,evidenceFields?.geometrySource?'Geometry source: '+evidenceFields.geometrySource:null,evidenceFields?.missingFields?.length?'Unavailable: '+evidenceFields.missingFields.join(', '):null,evidenceFields?.inferredFields?.length?'Inferred: '+evidenceFields.inferredFields.join(', '):null].filter(Boolean).join('; '):'Not evaluated';
+    const evidenceQuality=best?[(best.confidence==null?'Confidence unavailable':Math.round(best.confidence*100)+'% recorded-data confidence'),typeof best.tier==='string'?'Tier: '+best.tier.replaceAll('_',' ').toLowerCase():null,best.personalFit!=null?'Explicit preference component: '+best.personalFit:null,evidenceFields?.geometrySource?'Geometry source: '+evidenceFields.geometrySource:null,evidenceFields?.missingFields?.length?'Unavailable: '+evidenceFields.missingFields.join(', '):null,evidenceFields?.inferredFields?.length?'Inferred: '+evidenceFields.inferredFields.join(', '):null].filter(Boolean).join('; '):'Not evaluated';
     const secondary=valid(raw.blend_family)&&key(raw.blend_family)!==key(raw.blend_type)?'Recorded family: '+raw.blend_family:valid(raw.cut)?'Secondary cut classification: '+raw.cut:'Verify recorded family and cut';
     const explanation=partial?'Only '+matches.length+' of '+eligiblePipeIds.size+' eligible pipes evaluated; highest observed model score is provisional.':!best?((raw.ai_excluded||raw.scope==='collector_only')?'Excluded by collector':!eligible(raw)?'Inactive or excluded catalog record':!(blend.quantity>0)?'No positive recorded inventory':'No eligible modeled relationship') : !top.length ? (matches.some(m=>Math.abs(m.margin)<0.00001)?'Tied with a top-five cutoff; secondary technical evidence, confidence and stable ordering resolve the displayed top-five list.':'All modeled positions are below five; best listed rank '+Math.min(...matches.map(m=>m.rank))+'.') : 'Appears in '+top.length+' of '+assessed.length+' evaluated pipe lists.';
     return {...blend,name:blend.name,category,secondary,topFive:top.length,rank:best?Math.min(...matches.map(m=>m.rank)):null,score:best?.score??null,confidence:best?.confidence??null,gapMargin,evidenceQuality,
@@ -141,16 +141,18 @@ export function analyzeBlendCoverage(ctx) {
       const ids=p.matches.slice(0,5).map(m=>String(m.blendId)).sort();
       for(let skip=0;skip<5;skip++){
         const subset=JSON.stringify(ids.filter((_,i)=>i!==skip));
-        const others=index.get(subset)||[];
-        for(const q of others){
-          if(signature(p)===signature(q))continue;
+        const bySignature=index.get(subset)||new Map(), sig=signature(p);
+        for(const [otherSig,others] of bySignature){
+          if(sig===otherSig)continue;
+          for(const q of others){
           const pairKey=JSON.stringify([String(p.pipeId),String(q.pipeId)].sort());if(seen.has(pairKey))continue;seen.add(pairKey);
           const left=p.matches.slice(0,5),right=q.matches.slice(0,5),aIds=new Set(left.map(m=>m.blendId)),bIds=new Set(right.map(m=>m.blendId));
           const profile=compareCatalogProfiles(rawPipes.get(p.pipeId)||{},rawPipes.get(q.pipeId)||{});
           nearPairs.push({name:p.name+' / '+q.name,common:left.filter(m=>bIds.has(m.blendId)).map(m=>m.blendName).join('; '),distinct:p.name+': '+left.filter(m=>!bIds.has(m.blendId)).map(m=>m.blendName).join('; ')+' / '+q.name+': '+right.filter(m=>!aIds.has(m.blendId)).map(m=>m.blendName).join('; '),physical:profile.status+(profile.differences.length?'; '+profile.differences.join('; '):''),missing:profile.missing.join(', ')||'None among checked fields'});
           if(nearPairs.length>=2000){nearLimit=true;break outer;}
         }
-        others.push(p);index.set(subset,others);
+        }
+        const same=bySignature.get(sig)||[];same.push(p);bySignature.set(sig,same);index.set(subset,bySignature);
       }
     }
   }
