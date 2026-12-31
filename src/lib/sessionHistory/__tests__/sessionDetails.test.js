@@ -23,3 +23,9 @@ describe('session journal fields',()=>{
   expect(()=>pipeSessionDetails({recorded_quantity_grams:-1})).toThrow();
  });
 });
+import { summarizeSessionHistory } from '../sessionDetails';
+it('compares only earlier matching known records and never invents durations',()=>{
+ const selected={id:'3',moduleType:'pipe',comparisonKey:'pair',date:'2026-12-31',duration:30};
+ const row={moduleType:'pipe',comparisonKey:'pair',date:'2026-12-30'};
+ expect(summarizeSessionHistory(selected,[{...row,id:'1',duration:20},{...row,id:'2',duration:40},{...row,id:'4',duration:null},{...row,id:'5',comparisonKey:'other',duration:100},{...row,id:'6',date:'2027-01-01',duration:100},selected])).toEqual({count:2,median:30});
+});

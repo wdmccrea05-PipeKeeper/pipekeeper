@@ -8,6 +8,13 @@ export default function SessionDurationField({ form, onChange, disabled = false 
   const { t } = useTranslation();
   const id = useId();
   const [now, setNow] = useState(Date.now);
+  const [showTips, setShowTips] = useState(() => {
+    try { return localStorage.getItem('ck-journal-guide') === '1'; } catch { return false; }
+  });
+  const toggleTips = (enabled) => {
+    setShowTips(enabled);
+    try { localStorage.setItem('ck-journal-guide', enabled ? '1' : '0'); } catch { /* private browsing */ }
+  };
   const timer = form._timer;
   const running = timer?.startedAt != null;
   useEffect(() => {
@@ -32,5 +39,11 @@ export default function SessionDurationField({ form, onChange, disabled = false 
       {timer && <Button type="button" variant="outline" disabled={disabled} onClick={() => onChange({_timer:null,duration_minutes:''})}>{t('sessionRecorder.reset','Reset')}</Button>}
     </div>
     <p className="text-xs text-[#e0d8c8]">{t('sessionRecorder.help','Record elapsed time or enter minutes manually. The timer does not send reminders. Saving records the elapsed time.')}</p>
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showTips} onChange={e=>toggleTips(e.target.checked)} />{t('sessionRecorder.showTips','Show journal tips')}</label>
+    {showTips && <ul className="list-disc pl-5 text-sm text-[#e0d8c8] space-y-1">
+      <li>{t('sessionRecorder.tip1','For a reliable record, enter the actual elapsed time; leave it blank if unknown.')}</li>
+      <li>{t('sessionRecorder.tip2','Use the same catalog item and bowl record when comparing your historical entries.')}</li>
+      <li>{t('sessionRecorder.tip3','Record condition and personal observations separately from estimated characteristics. A short or long session is not a performance score.')}</li>
+    </ul>}
   </div>;
 }

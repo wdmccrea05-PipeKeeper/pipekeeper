@@ -356,7 +356,7 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
           ? [selectedCigar.brand, selectedCigar.name].filter(Boolean).join(' ')
           : undefined,
         duration_minutes: recordedDuration ?? undefined,
-        duration_actual_minutes: form.duration_actual_minutes !== '' ? Number(form.duration_actual_minutes) : undefined,
+        duration_actual_minutes: form._timer ? recordedDuration ?? undefined : form.duration_actual_minutes !== '' ? Number(form.duration_actual_minutes) : undefined,
         touch_ups: form.touch_ups !== '' ? Number(form.touch_ups) : undefined,
         relights: form.relights !== '' ? Number(form.relights) : undefined,
         overall_enjoyment: form.overall_enjoyment || undefined,

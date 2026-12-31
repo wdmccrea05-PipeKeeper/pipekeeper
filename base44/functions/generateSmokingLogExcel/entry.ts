@@ -90,6 +90,12 @@ Deno.serve(async (req) => {
         Pipe: log.pipe_name || 'Unknown',
         Tobacco: log.blend_name || 'Unknown',
         Bowls: log.bowls_used || log.bowls_smoked || 1,
+        'Duration (min)': log.duration_minutes ?? '',
+        'Session rating': log.session_rating ?? '',
+        'Recorded quantity (g)': log.recorded_quantity_grams ?? '',
+        Condition: log.condition_observation || '',
+        'Residual aroma': log.residual_aroma_observation || '',
+        Location: log.session_location || '',
         Notes: log.notes || ''
       };
     });
@@ -103,6 +109,7 @@ Deno.serve(async (req) => {
       { wch: 25 },
       { wch: 30 },
       { wch: 8 },
+      { wch: 16 }, { wch: 16 }, { wch: 20 }, { wch: 25 }, { wch: 25 }, { wch: 25 },
       { wch: 40 }
     ];
 

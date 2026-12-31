@@ -228,7 +228,7 @@ export default function SessionHistory() {
           onClick={() => setSelectedSession(null)}
         >
           <div
-            className="relative w-full max-w-md rounded-2xl border border-[rgba(180,140,75,0.35)] bg-[#1d1511] p-6 shadow-2xl"
+            className="relative w-full max-w-md max-h-[85vh] overflow-y-auto rounded-2xl border border-[rgba(180,140,75,0.35)] bg-[#1d1511] p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -260,6 +260,17 @@ export default function SessionHistory() {
                 <span className="ml-1 text-sm text-[#D8C7A6]/70">{selectedSession.rating} / 5</span>
               </div>
             )}
+
+            {['pipe','cigar'].includes(selectedSession.moduleType) && (() => {
+              const history = summarizeSessionHistory(selectedSession, sessions);
+              return <section className="mt-4 rounded-xl bg-[#302b25] border border-[#78664b] text-[#f5f1e7] p-3 space-y-2">
+                <h4 className="font-semibold">Session recap</h4>
+                <p className="text-sm">{selectedSession.duration != null ? `Recorded duration: ${selectedSession.duration} minutes.` : 'Duration was not recorded.'}</p>
+                {history.count ? <p className="text-sm">Earlier comparable records: {history.count}. Median recorded duration: {Math.round(history.median * 10) / 10} minutes. This is historical context, not a target.</p> : <p className="text-sm">There are no earlier comparable records with a recorded duration.</p>}
+                {selectedSession.journalDetails?.map((detail, i) => <p key={i} className="text-sm break-words">{detail}</p>)}
+                {selectedSession.rating == null && <p className="text-xs text-[#e0d8c8]">No rating was recorded. Add a personal observation if you have one.</p>}
+              </section>;
+            })()}
 
             {selectedSession.notes ? (
               <div className="mt-4 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(180,140,75,0.15)] p-3">
