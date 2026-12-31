@@ -54,6 +54,7 @@ import jaGenerated from './locales/ja.generated.json';
 import zhHansGenerated from './locales/zh-Hans.generated.json';
 import { docsCurrentTranslations } from './docsCurrent.jsx';
 import { proTrialTranslations } from './locales/proTrialOverrides.jsx';
+import { beginnerUI } from './locales/beginnerUI.jsx';
 import { appreciationTranslations } from './locales/appreciationOverrides.jsx';
 
 const GENERATED_PACKS = {
@@ -231,7 +232,7 @@ export const translations = Object.fromEntries(Object.entries(rawLocales).map(([
   const withProTrial = deepOverride(withCriticals, proTrialTranslations[lang] || {});
   // Collector appreciation campaign copy, applied last in every language.
   const withAppreciation = deepOverride(withProTrial, appreciationTranslations[lang] || {});
-  return [lang, lang === 'en' ? deepMerge(withAppreciation, enMigratedFallbacks) : withAppreciation];
+  return [lang, deepOverride(lang === 'en' ? deepMerge(withAppreciation, enMigratedFallbacks) : withAppreciation, beginnerUI[lang]||{})];
 }));
 
 const I18nContext = createContext(null);

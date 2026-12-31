@@ -179,7 +179,7 @@ export default function SessionHistory() {
           {isLoading ? (
             <p className="text-[#D8C7A6]/75">{t("common.loading")}</p>
           ) : chronologicalRows.length === 0 ? (
-            <p className="text-[#D8C7A6]/75">No sessions logged.</p>
+            <p className="text-[#D8C7A6]/75">{failed.length?"No records retrieved; history is incomplete.":"No sessions logged."}</p>
           ) : (
             <div className="space-y-2">
               {chronologicalRows.map((row) => (

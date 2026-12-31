@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useCurrentUser } from '@/components/hooks/useCurrentUser';
 import { useTranslation } from '@/components/i18n/safeTranslation';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/components/utils/createPageUrl';
 import { BookOpen, MessageSquare, AlertCircle, Search, Mail, ExternalLink, Lightbulb } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -19,7 +19,7 @@ import {useEnabledModules} from '@/components/hooks/useEnabledModules';
 export default function HelpCenter() {
   const { t } = useTranslation();
   const { user, subscription } = useCurrentUser();
-  const location=useLocation(), requested=new URLSearchParams(location.search).get('beginner'), articleId=new URLSearchParams(location.search).get('article');
+  const navigate=useNavigate(), location=useLocation(), requested=new URLSearchParams(location.search).get('beginner'), articleId=new URLSearchParams(location.search).get('article');
   const {enabled,isLoading:modulesLoading}=useEnabledModules();
   const guides=beginnerModules(enabled);
   const [activeTab, setActiveTab] = useState(()=>requested?'beginners':'tutorials');
@@ -111,8 +111,8 @@ export default function HelpCenter() {
 
           <TabsContent value="beginners" className="space-y-4 min-w-0">
             <h2 className="text-xl font-bold text-[#F5F1E7]">{t("beginner.tab","Beginner guides")}</h2>
-            <p className="text-sm text-[#D7C9B2]">Learn collection terminology and explore the tools in your enabled modules. These guides are optional and can be revisited at any time.</p>
-            {modulesLoading?<p className="text-[#D7C9B2]">Loading your modules…</p>:guides.length?<><div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{guides.map(m=><button type="button" key={m} aria-pressed={activeGuide===m} onClick={()=>setGuide(m)} className={'text-left rounded-xl border p-3 min-h-11 text-[#F5F1E7] '+(m===activeGuide?'border-[#d4a574] bg-[#b48c4b]/20':'border-[#b48c4b]/30')}>{t('beginner.'+m+'.title',BEGINNER_GUIDES[m].title)}</button>)}</div>{guide&&!guides.includes(guide)&&<p className="text-amber-200 text-sm">That module is not enabled. Choose an available module below or manage modules in Profile.</p>}<BeginnerGuide key={activeGuide+':'+(user?.id||user?.email||'guest')} module={activeGuide} account={user}/></>:<p className="text-[#D7C9B2]">Enable a collection module in <Link className="underline" to="/Profile">Profile</Link> to open its guided checklist.</p>}
+            <p className="text-sm text-[#D7C9B2]">{t('beginner.guideIntro','Learn collection terminology and explore the tools in your enabled modules. These guides are optional and can be revisited at any time.')}</p>
+            {modulesLoading?<p className="text-[#D7C9B2]">{t('beginner.loadingModules','Loading your modules…')}</p>:guides.length?<><div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{guides.map(m=><button type="button" key={m} aria-pressed={activeGuide===m} onClick={()=>{setGuide(m);const params=new URLSearchParams(location.search);params.set('beginner',m);params.delete('article');navigate({pathname:location.pathname,search:'?'+params.toString()},{replace:true});}} className={'text-left rounded-xl border p-3 min-h-11 text-[#F5F1E7] '+(m===activeGuide?'border-[#d4a574] bg-[#b48c4b]/20':'border-[#b48c4b]/30')}>{t('beginner.'+m+'.title',BEGINNER_GUIDES[m].title)}</button>)}</div>{guide&&!guides.includes(guide)&&<p className="text-amber-200 text-sm">{t('beginner.notEnabled','That module is not enabled. Choose an available module below or manage modules in Profile.')}</p>}<BeginnerGuide key={activeGuide+':'+(user?.id||user?.email||'guest')} module={activeGuide} account={user}/></>:<p className="text-[#D7C9B2]">{t('beginner.enableModule','Enable a collection module in Profile to open its guided checklist.')} <Link className="underline" to="/Profile">{t('nav.profile','Profile')}</Link></p>}
           </TabsContent>
           {/* Tutorials Tab */}
           <TabsContent value="tutorials" className="space-y-6">
