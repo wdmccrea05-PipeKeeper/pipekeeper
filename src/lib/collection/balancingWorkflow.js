@@ -17,7 +17,7 @@ export function historicalCaution(pipe, next, data) {
   const byId=new Map((data.blends||[]).map(b=>[b.id,b]));
   const linked=uniqueJournalRecords(data.smokingLogs||[]).filter(l=>l.pipe_id===pipe.id);
   const journal=summarizeJournalEvidence(linked), bowlHistory=pipeJournalGroups(pipe,linked);
-  const observations=journal.conditionCount||journal.residualCount ? 'Recorded condition or residual-aroma observations need review before changing the designation. '+journalEvidenceSentence(journal,{includeNotes:true}) : '';
+  const observations=journal.conditionCount||journal.residualCount ? 'Recorded condition or residual-aroma observations need review before changing the designation. '+journalEvidenceSentence(journal) : '';
   const aromatics=linked.filter(l=>{const b=byId.get(l.blend_id);return b&&(b.is_aromatic===true||[b.blend_type,b.blend_family].some(aromatic));});
   const intense=aromatics.filter(l=>{const b=byId.get(l.blend_id);return heavy(b.aromatic_intensity)||heavy(b.blend_type)||heavy(b.blend_family);});
   const prior=currentSpecializations(pipe).filter(aromatic);

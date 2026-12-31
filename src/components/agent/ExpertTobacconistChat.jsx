@@ -39,7 +39,7 @@ import { routeCuratorRequest } from '@/lib/curator/curatorRequestRouter.js';
 import { restoreAppGuidance } from '@/lib/curator/curatorAppGuidance.js';
 import { getCanonicalUserProfile } from '@/utils/getCanonicalUserProfile';
 import { balancingReviewLink } from '@/lib/collection/balancingRoute';
-import { withSpecializationGoal, parseSpecializationGoal } from '@/lib/collection/specializationGoals';
+import { withSpecializationGoal } from '@/lib/collection/specializationGoals';
 import { catalogPreferences } from '@/lib/collection/pipeCatalogPreferences';
 import { isBlendCoverageRequest } from '@/lib/reports/blendCoverage';
 import { buildReportContext, runReport } from '@/lib/reports/reportCatalog';

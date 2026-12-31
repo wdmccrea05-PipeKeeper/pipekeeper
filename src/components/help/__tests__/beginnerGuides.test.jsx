@@ -1,6 +1,6 @@
 import React from 'react';
 import {describe,it,expect,vi,beforeEach} from 'vitest';
-import {render,screen,fireEvent} from '@testing-library/react';
+import {render,screen,fireEvent,waitFor} from '@testing-library/react';
 import {MemoryRouter} from 'react-router-dom';
 import {BEGINNER_GUIDES,BEGINNER_ARTICLES,FEATURE_GUIDE_ARTICLES,beginnerModules,beginnerRoute,readBeginnerProgress,saveBeginnerProgress} from '../beginnerGuides';
 import {HELP_ARTICLES,searchHelpArticles,getArticleById} from '../documentationRegistry';
@@ -8,7 +8,9 @@ import BeginnerGuide from '../BeginnerGuide';
 import BeginnerOnboardingChoice from '../BeginnerOnboardingChoice';
 vi.mock('@/components/i18n/safeTranslation',()=>({useTranslation:()=>({t:(_k,f)=>f})}));
 const owner={id:'owner'},other={id:'other'};
-beforeEach(()=>localStorage.clear());
+let remote;
+vi.mock('@/api/base44Client',()=>({base44:{auth:{me:async()=>({...remote}),updateMe:async patch=>{remote={...remote,...patch};return remote;}}}}));
+beforeEach(()=>{localStorage.clear();remote={...owner};});
 describe('module-specific beginner guides',()=>{
  it('maps only enabled modules to the correct guide and distinct route',()=>{
   expect(beginnerModules({pipekeeper:true,whiskeykeeper:false,cigarkeeper:true})).toEqual(['pipekeeper','cigarkeeper']);
@@ -24,29 +26,34 @@ describe('module-specific beginner guides',()=>{
   expect(readBeginnerProgress(localStorage,owner,'cigarkeeper').completed).toEqual([]);
   expect(saveBeginnerProgress(localStorage,null,'pipekeeper',{selected:true,completed:[]})).toBe(false);
  });
- it('marks and restarts the checklist without mutating any other account/module data',()=>{
+ it('marks and restarts the checklist without mutating any other account/module data',async()=>{
   saveBeginnerProgress(localStorage,other,'pipekeeper',{completed:['pipe']});
   render(<MemoryRouter><BeginnerGuide module="pipekeeper" account={owner}/></MemoryRouter>);
   const box=screen.getByRole('checkbox',{name:/Catalog a pipe/});
-  fireEvent.click(box);expect(box.checked).toBe(true);
+  await waitFor(()=>expect(box.disabled).toBe(false));
+  fireEvent.click(box);await waitFor(()=>expect(box.checked).toBe(true));
+  expect(JSON.parse(remote.beginner_pipekeeper_progress).completed).toContain('pipe');
   expect(readBeginnerProgress(localStorage,owner,'pipekeeper').completed).toContain('pipe');
   fireEvent.click(screen.getByRole('button',{name:'Restart checklist'}));
-  expect(box.checked).toBe(false);
+  await waitFor(()=>expect(box.checked).toBe(false));
   expect(readBeginnerProgress(localStorage,other,'pipekeeper').completed).toEqual(['pipe']);
  });
- it('onboards only the selected modules, with independent opt-in and skip',()=>{
+ it('onboards only the selected modules, with independent opt-in and skip',async()=>{
   const next=vi.fn();
   const {unmount}=render(<BeginnerOnboardingChoice account={owner} modules={['cigarkeeper','winekeeper']} onContinue={next}/>);
   expect(screen.queryByText('For New Pipe Smokers')).toBeNull();
+  await waitFor(()=>expect(screen.getByRole('checkbox',{name:/For New Cigar Smokers/}).disabled).toBe(false));
   fireEvent.click(screen.getByRole('checkbox',{name:/For New Cigar Smokers/}));
   expect(screen.getByText('Learn the session journal and stopwatch')).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Continue'}));
-  expect(next).toHaveBeenCalledTimes(1);
+  await waitFor(()=>expect(next).toHaveBeenCalledTimes(1));
   expect(readBeginnerProgress(localStorage,owner,'cigarkeeper').selected).toBe(true);
   expect(readBeginnerProgress(localStorage,owner,'winekeeper').selected).toBe(false);
   unmount();
   render(<BeginnerOnboardingChoice account={owner} modules={['cigarkeeper']} onContinue={next}/>);
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Skip beginner guides'}).disabled).toBe(false));
   fireEvent.click(screen.getByRole('button',{name:'Skip beginner guides'}));
+  await waitFor(()=>expect(next).toHaveBeenCalledTimes(2));
   expect(readBeginnerProgress(localStorage,owner,'cigarkeeper').selected).toBe(false);
  });
  it('indexes canonical, unique beginner and new functionality articles',()=>{
