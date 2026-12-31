@@ -69,6 +69,7 @@ export default function AddFlowQuickSearch({ itemType, typeLabel, onBack, onSele
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [results, setResults] = useState([]);
+  const [hasReferenceResults, setHasReferenceResults] = useState(false);
   const [errorCategory, setErrorCategory] = useState(null);
   const [userMessage, setUserMessage] = useState(null);
   const requestIdRef = useRef(0);
@@ -78,17 +79,18 @@ export default function AddFlowQuickSearch({ itemType, typeLabel, onBack, onSele
   // Explicit submit — one search per user action, not one per keystroke.
   // Stale results are ignored via requestId. Identical repeated queries
   // are skipped. Manual Add remains available regardless of search state.
-  const performSearch = async (searchQuery) => {
+  const performSearch = async (searchQuery, { wider = false } = {}) => {
     const trimmed = (searchQuery || '').trim();
     if (trimmed.length < MIN_CHARS) return;
 
     // Skip identical immediately repeated queries
-    if (trimmed === lastSearchedQueryRef.current && !loading) return;
+    if (!wider && trimmed === lastSearchedQueryRef.current && !loading) return;
 
     const currentRequestId = ++requestIdRef.current;
     lastSearchedQueryRef.current = trimmed;
 
     setLoading(true);
+    setHasReferenceResults(false);
     setErrorCategory(null);
     setUserMessage(null);
 
@@ -97,12 +99,14 @@ export default function AddFlowQuickSearch({ itemType, typeLabel, onBack, onSele
         results: ranked,
         errorCategory: errCat,
         userMessage: errMsg,
-      } = await searchForRecord(trimmed, itemType, { maxResults: 10 });
+        referenceSource,
+      } = await searchForRecord(trimmed, itemType, { maxResults: 10, skipReference: wider });
 
       // Ignore stale results from a previous request
       if (currentRequestId !== requestIdRef.current) return;
 
       setResults(ranked || []);
+      setHasReferenceResults(Boolean(referenceSource));
       if (errCat && errCat !== 'VALID_ZERO_RESULTS') {
         setErrorCategory(errCat);
         setUserMessage(errMsg);
@@ -129,6 +133,7 @@ export default function AddFlowQuickSearch({ itemType, typeLabel, onBack, onSele
   const handleClear = () => {
     setQuery('');
     setResults([]);
+    setHasReferenceResults(false);
     setSearched(false);
     setErrorCategory(null);
     setUserMessage(null);
@@ -231,6 +236,19 @@ export default function AddFlowQuickSearch({ itemType, typeLabel, onBack, onSele
         {/* Results */}
         {!loading && results.length > 0 && (
           <div className="flex flex-col gap-2">
+            {hasReferenceResults && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                <p className="text-xs" style={{ color: '#E0D8C8' }}>Verified catalog matches. Select the model or edition you own.</p>
+                <button
+                  type="button"
+                  onClick={() => performSearch(lastSearchedQueryRef.current, { wider: true })}
+                  className="text-xs font-semibold underline underline-offset-2"
+                  style={{ color: '#D4A574' }}
+                >
+                  Search more sources
+                </button>
+              </div>
+            )}
             {results.map((item, index) => (
               <button
                 key={item.id || `${titleFor(item)}-${index}`}

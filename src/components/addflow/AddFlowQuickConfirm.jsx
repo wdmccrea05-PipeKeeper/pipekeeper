@@ -28,7 +28,32 @@ function buildPipeNotes(result) {
   return [notes, extras.join('\n')].filter(Boolean).join('\n\n');
 }
 
-function buildRecord(itemType, result) {
+// Persist additional documented model facts only after explicitly confirming
+// a verified catalog match. Never infer personal condition, serial number,
+// acquisition price, packaging status or ownership details.
+function documentedModelFields(itemType, result) {
+  if (!result?._reference?.id) return {};
+  const positive = value => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+  const oneOf = (value, allowed) => allowed.includes(value) ? value : undefined;
+  if (itemType === 'pipe') return {
+    ...Object.fromEntries(['length_mm', 'weight_grams', 'bowl_height_mm', 'bowl_width_mm', 'bowl_diameter_mm', 'bowl_depth_mm'].map(key => [key, positive(result[key])])),
+    bowlStyle: oneOf(result.bowl_style, ['Cylindrical (Straight Wall)', 'Conical (Tapered)', 'Rounded / Ball', 'Oval / Egg', 'Squat / Pot', 'Chimney (Tall)', 'Paneled', 'Faceted / Multi-Panel', 'Horn-Shaped', 'Freeform']),
+    shankShape: oneOf(result.shank_shape, ['Round', 'Diamond', 'Square', 'Oval', 'Paneled / Faceted', 'Military / Army Mount', 'Freeform']),
+    bend: oneOf(result.bend, ['Straight', '1/4 Bent', '1/2 Bent', '3/4 Bent', 'Full Bent', 'S-Bend']),
+    sizeClass: oneOf(result.size_class, ['Vest Pocket', 'Small', 'Standard', 'Large', 'Magnum / XL', 'Churchwarden', 'MacArthur']),
+  };
+  if (itemType === 'cigar') return {
+    length_inches: positive(result.length_inches),
+    ring_gauge: positive(result.ring_gauge),
+    factory: typeof result.factory === 'string' && result.factory.trim() ? result.factory : undefined,
+  };
+  if (itemType === 'bottle') return {
+    edition: typeof result.edition === 'string' && result.edition.trim() ? result.edition : undefined,
+  };
+  return {};
+}
+
+export function buildRecord(itemType, result) {
   const clean = (v) => (v !== null && v !== undefined && v !== '') ? v : undefined;
   if (itemType === 'blend') return {
     name: result.name,
@@ -46,6 +71,7 @@ function buildRecord(itemType, result) {
     ean: clean(result.ean),
   };
   if (itemType === 'pipe') return {
+    ...documentedModelFields(itemType, result),
     name: result.name,
     maker: clean(result.maker),
     shape: clean(result.shape),
@@ -65,6 +91,7 @@ function buildRecord(itemType, result) {
     stamping_photos: Array.isArray(result.stamping_photos) ? result.stamping_photos.filter(Boolean) : [],
   };
   if (itemType === 'bottle') return {
+    ...documentedModelFields(itemType, result),
     name: result.name,
     distillery: clean(result.distillery),
     type: clean(result.whiskey_type || result.type),
@@ -80,6 +107,7 @@ function buildRecord(itemType, result) {
     ean: clean(result.ean),
   };
   if (itemType === 'cigar') return {
+    ...documentedModelFields(itemType, result),
     name: result.name,
     brand: clean(result.brand),
     line: clean(result.line),
