@@ -33,6 +33,8 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
   const [outcomes,setOutcomes]=useState(null);
   const [check,setCheck]=useState(()=>loadCatalogCheck(storage(),account));
   const busyRef=useRef(false);
+  const applyingRef=useRef(false);
+  const openRef=useRef(false);
   const isCurrent=()=>mounted.current&&active.current===key;
   const remember=next=>{saveCatalogCheck(storage(),account,next); if(isCurrent())setCheck(next);};
   const run=async (background=false)=>{
@@ -58,15 +60,15 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
     mounted.current=true;
     // Route entry and a subsequent weekly check while the same home stays open.
     const due=()=>{
-      if(auto&&catalogCheckDue(loadCatalogCheck(storage(),account))&&!open&&!busyRef.current)void run(true);
+      if(auto&&catalogCheckDue(loadCatalogCheck(storage(),account))&&!openRef.current&&!busyRef.current)void run(true);
     };
     due();
     const timer=auto?setInterval(due,60*60*1000):null;
     return()=>{mounted.current=false;if(timer)clearInterval(timer);};
   },[key,auto]); // component is keyed by authenticated account and enabled scope
   const toggleOpen=next=>{
-    if(busyRef.current && !next)return;
-    setOpen(next);
+    if(applyingRef.current && !next)return;
+    openRef.current=next;setOpen(next);
     if(next&&!result&&!busyRef.current)void run(false);
   };
   const proposals=result?.proposals || [];
@@ -83,7 +85,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
   };
   const apply=async()=>{
     if(!approved||!fieldCount||busyRef.current)return;
-    busyRef.current=true;setBusy(true);setIssue('');setApproved(false);
+    busyRef.current=true;applyingRef.current=true;setBusy(true);setIssue('');setApproved(false);
     const report={saved:0,failed:0,audit:0,unverified:[]};
     const completed=new Set();
     for(const p of chosen){
@@ -94,7 +96,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
         if(target)try{await Promise.resolve(onEnriched?.(r.updated));}catch{/* save is already verified */}
       }catch{report.failed++;report.unverified.push(p.name);}
     }
-    busyRef.current=false;
+    busyRef.current=false;applyingRef.current=false;
     if(!isCurrent())return;
     setBusy(false);setSelection({});setVariants({});setOutcomes(report);
     const remaining=proposals.filter(p=>!completed.has(p.key));
