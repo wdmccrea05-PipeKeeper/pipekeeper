@@ -26,11 +26,11 @@ export function documentedCigarSticks(row) {
 function zone(key, kind, { name = '', positions = [], capacity = null } = {}) {
   return { key, kind, name, positions, capacity, units: 0, unknown: 0, records: [] };
 }
-function append(target, row, units, position = '') {
+function append(target, row, units, position = '', identity = []) {
   if (units === 0) return;
   if (units === null) target.unknown += 1;
   else target.units += units;
-  target.records.push({ id: row.id, name: text(row.name), units, position });
+  target.records.push({ id: row.id, name: text(row.name), units, position, identity: identity.filter(Boolean) });
 }
 function groupsResult(groups, unit, capacity = null) {
   const list = [...groups.values()]
@@ -54,7 +54,7 @@ export function buildHumidorZones(humidor, cigars = []) {
     const parts = POSITIONS.map(([key, field]) => ({ key, value: text(row[field]) })).filter(part => part.value);
     const key = parts.length ? JSON.stringify(parts) : 'positionUnknown';
     if (!groups.has(key)) groups.set(key, zone(key, parts.length ? 'position' : 'unassigned', { positions: parts }));
-    append(groups.get(key), row, units);
+    append(groups.get(key), row, units, '', [text(row.brand), text(row.vitola)]);
   }
   return groupsResult(groups, 'sticks', count(humidor?.capacity_count));
 }
@@ -77,10 +77,12 @@ export function buildWineZones(wines = [], locations = []) {
     const units = count(row.quantity);
     if (units === 0) continue;
     const note = text(row.cellar_location);
+    const vintage = count(row.vintage);
+    const identity = [text(row.producer), vintage !== null && Number.isInteger(vintage) && vintage > 0 ? String(vintage) : '', text(row.bottle_size)];
     let key, kind, name;
     if (row.storage_location_id) {
       if (byId.has(row.storage_location_id)) {
-        append(groups.get('location:' + row.storage_location_id), row, units, note);
+        append(groups.get('location:' + row.storage_location_id), row, units, note, identity);
         continue;
       }
       key = 'unavailable'; kind = 'unavailable';
@@ -90,7 +92,7 @@ export function buildWineZones(wines = [], locations = []) {
       key = 'unassigned'; kind = 'unassigned';
     }
     if (!groups.has(key)) groups.set(key, zone(key, kind, { name }));
-    append(groups.get(key), row, units, kind === 'unavailable' ? note : '');
+    append(groups.get(key), row, units, kind === 'unavailable' ? note : '', identity);
   }
   return groupsResult(groups, 'bottles');
 }

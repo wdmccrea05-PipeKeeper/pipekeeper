@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/components/i18n/safeTranslation';
+import StorageZoneLabels from './StorageZoneLabels';
 
 function StorageZoneCard({ zone, unitLabel, detailPath, t }) {
   const [visible, setVisible] = useState(20);
@@ -38,12 +39,18 @@ function StorageZoneCard({ zone, unitLabel, detailPath, t }) {
   );
 }
 
-export default function StorageZoneGrid({ model, detailPath }) {
+export default function StorageZoneGrid({ model, detailPath, allowLabels = false, parentName = '' }) {
   const { t } = useTranslation();
   const unitLabel = t('storageZones.' + model.unit);
+  const [showLabels, setShowLabels] = useState(false);
   return (
     <section className="space-y-3">
-      <h3 className="font-semibold text-foreground">{t('storageZones.title')}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold text-foreground">{t('storageZones.title')}</h3>
+        {allowLabels && (model.groups.length > 0 || parentName) && <Button type="button" size="sm" variant="outline" aria-expanded={showLabels}
+          onClick={() => setShowLabels(value => !value)}>{t(showLabels ? 'storageLabels.close' : 'tobaccoLabels.title')}</Button>}
+      </div>
+      {allowLabels && showLabels && <StorageZoneLabels model={model} parentName={parentName} />}
       <p className="text-sm text-muted-foreground">{t('storageZones.description')}</p>
       <p className="text-sm text-foreground">
         {t('storageZones.documentedUnits', { count: model.units, unit: unitLabel })}

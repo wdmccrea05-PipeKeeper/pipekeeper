@@ -308,7 +308,7 @@ export default function HumidorDetailDialog({ humidor, user, open, onOpenChange,
           <TabsContent value="inventory" className="mt-3 space-y-3">
             {inventory.isError ? <div className="space-y-2"><p role="alert">{t('storageZones.loadError')}</p><Button onClick={() => inventory.refetch()}>{t('common.retry')}</Button></div> :
               !ready ? <p role="status">{t('common.loading')}</p> : <>
-            <StorageZoneGrid model={model} detailPath="/CigarDetail" />
+            <StorageZoneGrid model={model} detailPath="/CigarDetail" allowLabels parentName={humidor.name} />
             <Panel title="Reconciliation" icon={ClipboardCheck}>
               <p className="text-sm" style={{ color: '#F5F1E7' }}>{reconciliationStatusLabel(reconciliation.status)}</p>
               <div className="mt-2 grid grid-cols-3 gap-2 text-xs">

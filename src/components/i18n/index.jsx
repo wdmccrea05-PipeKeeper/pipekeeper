@@ -60,6 +60,7 @@ import { beginnerUI } from './locales/beginnerUI.jsx';
 import { appreciationTranslations } from './locales/appreciationOverrides.jsx';
 import { tobaccoLabelTranslations } from './locales/tobaccoLabels.jsx';
 import { storageZoneTranslations } from './locales/storageZones.jsx';
+import { storageLabelTranslations } from './locales/storageLabels.jsx';
 import { catalogReviewTranslations } from './locales/catalogReview.jsx';
 import { catalogComparisonTranslations } from './locales/catalogComparison.jsx';
 
@@ -226,7 +227,8 @@ export const translations = Object.fromEntries(Object.entries(rawLocales).map(([
   const withStoryWine = deepMerge(withInsights, storyWineTranslations[lang] || {});
   const withTobaccoLabels = deepMerge(withStoryWine, tobaccoLabelTranslations[lang] || {});
   const withStorageZones = deepMerge(withTobaccoLabels, storageZoneTranslations[lang] || {});
-  const withReferenceComparison = deepMerge(withStorageZones, catalogComparisonTranslations[lang] || {});
+  const withStorageLabels = deepMerge(withStorageZones, storageLabelTranslations[lang] || {});
+  const withReferenceComparison = deepMerge(withStorageLabels, catalogComparisonTranslations[lang] || {});
   const withCatalogReview = deepMerge(withReferenceComparison, catalogReviewTranslations[lang] || {});
   const withDocsCurrent = deepMerge(withCatalogReview, docsCurrentTranslations[lang] || {});
   const withIntel = deepMerge(withDocsCurrent, {

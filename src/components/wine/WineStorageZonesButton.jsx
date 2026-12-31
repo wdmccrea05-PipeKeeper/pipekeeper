@@ -28,7 +28,7 @@ function WineStorageZonesContent({ user }) {
     <p role="alert">{t('storageZones.loadError')}</p>
     <Button type="button" onClick={() => query.refetch()}>{t('common.retry')}</Button>
   </div>;
-  return <StorageZoneGrid model={query.data} detailPath="/WineDetail" />;
+  return <StorageZoneGrid model={query.data} detailPath="/WineDetail" allowLabels />;
 }
 
 export default function WineStorageZonesButton({ user }) {
