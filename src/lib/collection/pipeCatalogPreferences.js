@@ -4,7 +4,7 @@ const array = v => Array.isArray(v) ? v.filter(valid) : [];
 // Keep explicit empty arrays and "No Preference": a saved decision is not missing.
 export function catalogPreferences(account={}, profile=null) {
   const source={...account,...profile};
-  return Object.fromEntries(['preferred_blend_types','preferred_shapes','pipe_size_preference','strength_preference','smoke_duration_preference','clenching_preference','notes','experienceEvidence'].filter(k=>source[k]!=null).map(k=>[k,source[k]]));
+  return Object.fromEntries(['preferred_blend_types','preferred_shapes','pipe_size_preference','strength_preference','smoke_duration_preference','clenching_preference','notes','experienceEvidence','specialization_goal'].filter(k=>source[k]!=null).map(k=>[k,source[k]]));
 }
 export function describeCatalogPreferences(profile={}) {
   const rows=[];

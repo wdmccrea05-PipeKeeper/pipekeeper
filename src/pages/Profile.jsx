@@ -1,3 +1,4 @@
+import { SPECIALIZATION_GOALS, resolveSpecializationGoal } from "@/lib/collection/specializationGoals";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@/components/utils/navigation";
 import { base44 } from "@/api/base44Client";
@@ -94,6 +95,7 @@ function consolidateProfiles(rows = []) {
     show_social_media: pickBool(acc.show_social_media, row.show_social_media),
     clenching_preference: pick(acc.clenching_preference, row.clenching_preference),
     smoke_duration_preference: pick(acc.smoke_duration_preference, row.smoke_duration_preference),
+    specialization_goal: resolveSpecializationGoal(row.specialization_goal ?? acc.specialization_goal),
     preferred_blend_types: pickArray(acc.preferred_blend_types, row.preferred_blend_types),
     pipe_size_preference: pick(acc.pipe_size_preference, row.pipe_size_preference),
     preferred_shapes: pickArray(acc.preferred_shapes, row.preferred_shapes),
@@ -253,6 +255,7 @@ export default function ProfilePage() {
     show_social_media: false,
     clenching_preference: "Sometimes",
     smoke_duration_preference: "No Preference",
+    specialization_goal: "balanced",
     preferred_blend_types: [],
     pipe_size_preference: "No Preference",
     preferred_shapes: [],
@@ -357,6 +360,7 @@ export default function ProfilePage() {
       show_social_media: source.show_social_media ?? false,
       clenching_preference: source.clenching_preference || "Sometimes",
       smoke_duration_preference: source.smoke_duration_preference || "No Preference",
+      specialization_goal: resolveSpecializationGoal(source.specialization_goal),
       preferred_blend_types: Array.isArray(source.preferred_blend_types) ? source.preferred_blend_types : [],
       pipe_size_preference: source.pipe_size_preference || "No Preference",
       preferred_shapes: Array.isArray(source.preferred_shapes) ? source.preferred_shapes : [],
@@ -424,6 +428,7 @@ export default function ProfilePage() {
       // Invalidate all variants of user-profile cache key used across pages (Community uses id+email)
       await queryClient.invalidateQueries({ queryKey: ["user-profile"] });
       await queryClient.invalidateQueries({ queryKey: ["current-user"] });
+      await queryClient.invalidateQueries({ queryKey: ["canonical-profile"] });
       await queryClient.invalidateQueries({ queryKey: ["public-profile", email] });
     },
     onError: (err) => {
@@ -1001,6 +1006,13 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
+                <div className="space-y-2">
+                  <Label htmlFor="specialization-goal" className="ck-field-label">{t("profileExtended.specializationGoal", "Default specialization review goal")}</Label>
+                  <select id="specialization-goal" className="w-full rounded-md border bg-[#29241e] p-2 text-[#F5F1E7]" value={formData.specialization_goal} onChange={e=>setFormData(p=>({...p,specialization_goal:e.target.value}))}>
+                    {SPECIALIZATION_GOALS.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}
+                  </select>
+                  <p className="text-xs opacity-80">{SPECIALIZATION_GOALS.find(g=>g.id===formData.specialization_goal)?.description} {t("profileExtended.specializationGoalOverride", "You can override this goal for any individual review.")}</p>
+                </div>
                 <div className="space-y-2">
                   <Label className="ck-field-label">{t("profileExtended.preferredBlendTypes")}</Label>
                   <div className="flex flex-wrap gap-2">

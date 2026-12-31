@@ -178,6 +178,12 @@
       ],
       "description": "Preferred smoking session duration"
     },
+    "specialization_goal": {
+      "type": "string",
+      "enum": ["balanced", "evidence", "coverage", "differentiation"],
+      "default": "balanced",
+      "description": "Default objective for read-only catalog specialization reviews"
+    },
     "preferred_blend_types": {
       "type": "array",
       "items": {

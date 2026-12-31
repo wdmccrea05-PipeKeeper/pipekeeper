@@ -1,3 +1,4 @@
+import { SPECIALIZATION_GOALS, resolveSpecializationGoal, specializationGoalLabel } from "@/lib/collection/specializationGoals";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -41,6 +42,8 @@ export default function ReportingCenter() {
   const { states: findingStates, setState: setFindingState, error: findingStateError } = useFindingStates(user);
 
   const [params, setParams] = useSearchParams();
+  const goalOverride = params.get("goal");
+  const effectiveGoal = resolveSpecializationGoal(goalOverride || userProfile?.specialization_goal);
   const requestedReportId = params.get("report");
   const activeReportId = requestedReportId && getReport(requestedReportId).id === requestedReportId
     ? requestedReportId
@@ -118,11 +121,11 @@ export default function ReportingCenter() {
       buildReportContext({
         data,
         filters: { ...filters, modules: effectiveModules },
-        userProfile,
+        userProfile: {...userProfile, specialization_goal: effectiveGoal},
         currency,
         curatorQuestion: filters.curatorQuestion || "",
       }),
-    [data, filters, effectiveModules, userProfile, currency]
+    [data, filters, effectiveModules, userProfile, currency, effectiveGoal]
   );
 
   const result = useMemo(() => runReport(activeReportId || "overview", context), [activeReportId, context]);
@@ -235,6 +238,7 @@ export default function ReportingCenter() {
 
       <div className="min-w-0 space-y-4">
           <div className="no-print">
+            {["blend-coverage","specialization"].includes(activeReportId) && <div className="no-print mb-3 space-y-1"><label htmlFor="review-goal" className="text-sm font-medium">Specialization review goal</label><select id="review-goal" className="block w-full max-w-md rounded border bg-[#29241e] p-2 text-[#F5F1E7]" value={goalOverride || ""} onChange={e=>setParams(prev=>{const next=new URLSearchParams(prev);if(e.target.value)next.set("goal",e.target.value);else next.delete("goal");return next;})}><option value="">Profile default ({specializationGoalLabel(userProfile?.specialization_goal)})</option>{SPECIALIZATION_GOALS.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}</select><p className="text-xs opacity-80">{SPECIALIZATION_GOALS.find(g=>g.id===effectiveGoal)?.description} Scores are unchanged.</p></div>}
             <ReportFiltersBar
               filters={filters}
               onChange={setFilters}

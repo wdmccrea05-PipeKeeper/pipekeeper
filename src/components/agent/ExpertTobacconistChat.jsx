@@ -38,6 +38,7 @@ import { answerNamedWinePairing } from '@/lib/curator/pairingEngine.js';
 import { routeCuratorRequest } from '@/lib/curator/curatorRequestRouter.js';
 import { restoreAppGuidance } from '@/lib/curator/curatorAppGuidance.js';
 import { getCanonicalUserProfile } from '@/utils/getCanonicalUserProfile';
+import { withSpecializationGoal, parseSpecializationGoal } from '@/lib/collection/specializationGoals';
 import { catalogPreferences } from '@/lib/collection/pipeCatalogPreferences';
 import { isBlendCoverageRequest } from '@/lib/reports/blendCoverage';
 import { buildReportContext, runReport } from '@/lib/reports/reportCatalog';
@@ -1928,14 +1929,15 @@ export default function ExpertTobacconistChat({
           const account=await base44.auth.me();
           const data=await loadStrategyRecords(base44.entities,account,activeModules,'pipekeeper');
           const prefs=await getCanonicalUserProfile({userId:account.id,userEmail:account.email});
-          const result=runReport('blend-coverage',buildReportContext({data,userProfile:catalogPreferences(account,prefs?.profile)}));
+          const result=runReport('blend-coverage',buildReportContext({data,userProfile:withSpecializationGoal(catalogPreferences(account,prefs?.profile),text)}));
           if(cancelRef.current)return;
           const rows=result.tables.find(t=>t.id==='every-blend')?.rows||[];
           const scenarios=result.tables.find(t=>t.id==='coverage-scenarios')?.rows||[];
           const groups=result.tables.find(t=>t.id==='identical-top-five')?.rows||[];
           const evidenceRows=result.tables.find(t=>t.id==='catalog-evidence-review')?.rows||[];
+          const goalOptions=result.tables.find(t=>t.id==='goal-alternatives')?.rows||[];
           const clean=v=>String(v??'—').replace(/[|\r\n]/g,' ');
-          const content=result.empty||['### Blend Coverage & Specialization Review',result.insights.map(i=>i.text).join(' '),'**Every blend record:** highest modeled association, including ties, with historical frequency kept separate. The full report includes the nearest top-five score gap and physical evidence.','| Blend | Coverage | Highest modeled pipe record | Score | Alternate catalog view |\n|---|---|---|---|---|\n'+rows.map(r=>'| '+[r.name,r.category,r.bestPipe,r.score==null?'Not evaluated':r.score.toFixed(1),r.secondary].map(clean).join(' | ')+' |').join('\n'),'### Duplicate ranking groups and hypothetical classifications',groups.length?groups.map(g=>'- **'+clean(g.name)+'**: '+clean(g.status)+'. '+clean(g.scenarioReview)+'. '+clean(g.physicalEvidence)).join('\n'):'No identical top-five groups.',scenarios.length?scenarios.map(s=>'- **'+clean(s.name)+'**: '+clean(s.from)+' → '+clean(s.to)+'; additional represented records: '+clean(s.gained)+'. '+s.evidence).join('\n'):'No no-loss, evidence-supported catalog changes established. Review the full report for the group evidence.',evidenceRows.length?'### Records to verify\n'+evidenceRows.slice(0,3).map(r=>'- **'+clean(r.name)+'**: '+clean(r.recordedValues)+'; '+clean(r.issues)+'; unavailable: '+clean(r.missing)).join('\n')+'\nSee the full register for all flagged entries.':'',result.disclosures.join(' ')].filter(Boolean).join('\n\n');
+          const content=result.empty||['### Blend Coverage & Specialization Review',result.insights.map(i=>i.text).join(' '),'**Every blend record:** highest modeled association, including ties, with historical frequency kept separate. The full report includes the nearest top-five score gap and physical evidence.','| Blend | Coverage | Highest modeled pipe record | Score | Alternate catalog view |\n|---|---|---|---|---|\n'+rows.map(r=>'| '+[r.name,r.category,r.bestPipe,r.score==null?'Not evaluated':r.score.toFixed(1),r.secondary].map(clean).join(' | ')+' |').join('\n'),'### Duplicate ranking groups and hypothetical classifications',groups.length?groups.map(g=>'- **'+clean(g.name)+'**: '+clean(g.status)+'. '+clean(g.scenarioReview)+'. '+clean(g.physicalEvidence)).join('\n'):'No identical top-five groups.',scenarios.length?scenarios.map(s=>'- **'+clean(s.name)+'**: '+clean(s.from)+' → '+clean(s.to)+'; additional represented records: '+clean(s.gained)+'. '+s.evidence).join('\n'):'No no-loss, evidence-supported catalog changes established. Review the full report for the group evidence.',evidenceRows.length?'### Records to verify\n'+evidenceRows.slice(0,3).map(r=>'- **'+clean(r.name)+'**: '+clean(r.recordedValues)+'; '+clean(r.issues)+'; unavailable: '+clean(r.missing)).join('\n')+'\nSee the full register for all flagged entries.':'',goalOptions.length?'### Goal comparisons\n'+goalOptions.map(o=>'- **'+clean(o.goal)+'** ('+clean(o.selected)+'): '+clean(o.name)+' → '+clean(o.to)+'; '+clean(o.tradeoff)).join('\n'):'',result.disclosures.join(' ')].filter(Boolean).join('\n\n');
           const actions=scenarios.filter(s=>s.approvalEligible).flatMap(s=>{
             const pipe=data.pipes.find(p=>p.id===s.id);
             const [action]=buildSpecializationActions({pipe,review:{alternatives:[{classification:s.to,confidence:'low',basis:'independent catalog scenario',rationale:s.evidence}]}});
@@ -1947,7 +1949,7 @@ export default function ExpertTobacconistChat({
             action.alternatives=action.alternatives.map(a=>({...a,patch:{focus:s.next}}));
             return [action];
           });
-          setMessages(prev=>[...prev,{id:`assistant-${Date.now()}`,role:'assistant',content,report:{reportId:'blend-coverage',title:result.title,route:'/ReportingCenter?report=blend-coverage&module=pipekeeper'},...(actions.length?{actions,actionState:'idle',actionResult:null,...initialActionState(actions)}:{})}]);
+          setMessages(prev=>[...prev,{id:`assistant-${Date.now()}`,role:'assistant',content,report:{reportId:'blend-coverage',title:result.title,route:'/ReportingCenter?report=blend-coverage&module=pipekeeper'+(parseSpecializationGoal(text)?'&goal='+parseSpecializationGoal(text):'')},...(actions.length?{actions,actionState:'idle',actionResult:null,...initialActionState(actions)}:{})}]);
         } catch {
           if(!cancelRef.current)setMessages(prev=>[...prev,{id:`assistant-${Date.now()}`,role:'assistant',content:'I could not retrieve or evaluate the complete collection. Please retry.',retryText:text}]);
         }
@@ -1964,7 +1966,7 @@ export default function ExpertTobacconistChat({
           const data = await Promise.all(requested.map(key => loadStrategyRecords(base44.entities, profile, activeModules, key)));
           if (cancelRef.current) return;
           const preferences = requested.includes("pipekeeper") ? await getCanonicalUserProfile({userId:profile.id,userEmail:profile.email}) : null;
-          const catalogData=Object.assign({userProfile:catalogPreferences(profile,preferences?.profile)}, ...data);
+          const catalogData=Object.assign({}, ...data,{userProfile:withSpecializationGoal(catalogPreferences(profile,preferences?.profile),text)});
           const review = buildCollectionClassificationReview(catalogData, scope, activeModules);
           let actions = review.actions;
           if (requested.includes('pipekeeper')) {
@@ -1974,7 +1976,9 @@ export default function ExpertTobacconistChat({
               const dupes=coverage.tables.find(t=>t.id==='identical-top-five')?.rows||[];
               const gaps=coverage.tables.find(t=>t.id==='underrepresented-blends')?.rows||[];
               review.content+='\n\n### Blend-first coverage and redundant rankings\n'+coverage.insights.map(i=>i.text).join(' ')+'\n\n'+(dupes.length?dupes.map(r=>'- '+r.name+': '+r.status).join('\n'):'No identical top-five groups.')+'\n\n'+(gaps.length?'Outside top fives: '+gaps.map(r=>r.name+' ('+r.bestPipe+'; '+r.score+'/10)').join('; '):'No evaluated blend is outside every top five.')+'\n\n'+(scenarios.length?scenarios.map(r=>'- '+r.name+': '+r.from+' → '+r.to+'; additional represented records: '+r.gained+'. '+r.evidence).join('\n'):'No evidence-backed no-loss coverage changes established.')+'\n\nOpen Blend Coverage & Specialization Review under Reports for all records and component evidence.';
-              if(/redundan|overlap|coverage|reassign|respeciali[sz]|top.?five|top.?5/i.test(text)){
+              const options=coverage.tables.find(t=>t.id==='goal-alternatives')?.rows||[];
+              if(options.length)review.content+='\n\n### Goal comparisons\n'+options.map(o=>'- **'+o.goal+'** ('+o.selected+'): '+o.name+' → '+o.to+'; '+o.tradeoff).join('\n');
+              if(parseSpecializationGoal(text)||/redundan|overlap|coverage|reassign|respeciali[sz]|top.?five|top.?5/i.test(text)){
                 // On collection optimization questions, only offer changes supported by coverage comparisons.
                 actions=scenarios.filter(s=>s.approvalEligible).flatMap(s=>{
                   const pipe=catalogData.pipes.find(p=>p.id===s.id);

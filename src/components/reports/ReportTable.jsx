@@ -32,7 +32,7 @@ export default function ReportTable({ table }) {
     );
   }
 
-  const evidenceLayout = ["coverage-evidence","identical-top-five","near-overlap","catalog-evidence-review","coverage-scenarios"].includes(table.id);
+  const evidenceLayout = ["coverage-evidence","identical-top-five","near-overlap","catalog-evidence-review","goal-alternatives","coverage-scenarios"].includes(table.id);
   return (
     <div className="rounded-xl overflow-hidden min-w-0" style={{ border: "1px solid rgba(180,140,75,0.16)" }}>
       <div className="px-4 py-3" style={{ borderBottom: "1px solid rgba(180,140,75,0.14)" }}>
