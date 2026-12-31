@@ -18,7 +18,6 @@ const topSet = rows=>new Set(rows.flatMap(p=>p.matches.slice(0,5).map(m=>m.blend
 const aromatic = v=>/\baromatics?\b/i.test(String(v))&&!/\bnon[- ]aromatic\b/i.test(String(v));
 const nonAromatic = v=>/\bnon[- ]aromatic\b/i.test(String(v));
 const safe = (labels,candidate)=>!((labels.some(nonAromatic)&&aromatic(candidate))||(labels.some(aromatic)&&!aromatic(candidate)));
-const unique = arr=>[...new Set(arr)];
 const eligible = p=>p && p.ai_excluded!==true && !p.retired && !p.archived && !p.is_archived && !p.deleted && !p.is_deleted && !p.inactive && !p.hidden && !p.wishlist && !p.shopping_list && (!p.lifecycle_status||p.lifecycle_status==='active');
 const normalizeRows = rows=>rows.map(r=>({...r,matches:[...(r.matches||[])].filter(m=>m.blendId!=null&&Number.isFinite(m.score)).sort((a,b)=>b.score-a.score||String(a.blendName).localeCompare(String(b.blendName))||String(a.blendId).localeCompare(String(b.blendId)))}));
 export function analyzeBlendCoverage(ctx) {
@@ -27,9 +26,13 @@ export function analyzeBlendCoverage(ctx) {
   const rawPipes=new Map((ctx.data?.pipes||[]).map(p=>[p.id,p]));
   const inScopePipes=new Set((ctx.items||[]).filter(i=>i.module==='pipe').map(i=>i.id));
   const inScopeBlends=new Set(blends.map(b=>b.id));
+  if(ctx.data?.isError||ctx.data?.isLoading)return {empty:'Full collection data is not available for a reliable coverage assessment.'};
   if(!blends.length)return {empty:'No blend records match the current filters.'};
-  const matrix=normalizeRows(ctx.pairing?.pairingChart||[]).filter(p=>inScopePipes.has(p.pipeId)&&eligible(rawPipes.get(p.pipeId)||{})).map(p=>({...p,matches:p.matches.filter(m=>inScopeBlends.has(m.blendId))}));
+  const eligibleBlendIds=new Set(blends.filter(b=>b.quantity>0&&eligible(rawBlends.get(b.id)||{})).map(b=>b.id));
+  const eligiblePipeIds=new Set([...inScopePipes].filter(id=>eligible(rawPipes.get(id)||{})));
+  const matrix=normalizeRows(ctx.pairing?.pairingChart||[]).filter(p=>inScopePipes.has(p.pipeId)&&eligible(rawPipes.get(p.pipeId)||{})).map(p=>({...p,matches:p.matches.filter(m=>eligibleBlendIds.has(m.blendId))}));
   const assessed=matrix.filter(p=>p.matches.length);
+  const complete=eligiblePipeIds.size===assessed.length&&assessed.every(p=>new Set(p.matches.map(m=>m.blendId)).size===eligibleBlendIds.size);
   const logged=new Map(), pairLog=new Map(), historySeen=new Set();
   for(const log of ctx.sources?.smokingLogs||[]){
     if(!inScopeBlends.has(log.blend_id))continue;
@@ -51,14 +54,15 @@ export function analyzeBlendCoverage(ctx) {
     }).sort(compare);
     const top=matches.filter(m=>m.rank<=5), best=matches[0], tied=best?matches.filter(m=>m.score===best.score):[], h=logged.get(blend.id);
     const historical=[...(h?.pipes||[])].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0]))).map(([id,count])=>(rawPipes.get(id)?.name||'Recorded pipe')+' ('+count+')').join('; ');
-    const category=!best?'Not evaluated':!top.length?'Outside top five':top.length===1?'Single-pipe representation':'Multiple-pipe representation';
+    const partial=best&&matches.length!==eligiblePipeIds.size;
+    const category=partial?"Partial matrix":!best?'Not evaluated':!top.length?'Outside top five':top.length===1?'Single-pipe representation':'Multiple-pipe representation';
     const lastMs=Date.parse(h?.last||"");
     const age=Number.isFinite(lastMs)?Math.max(0,Math.floor((new Date(ctx.generatedAt||Date.now()).getTime()-lastMs)/86400000)):null;
     const historyCategory=!h?.count?"No linked history":age!=null&&age>90?"No linked record in last 90 days":age==null?"History date unavailable":"Linked within last 90 days";
     const bestProfile=best?pipeCatalogProfile(rawPipes.get(best.pipeId)||{}):null;
     const breakdown=best?.componentScores||{};
     const secondary=valid(raw.blend_family)&&key(raw.blend_family)!==key(raw.blend_type)?'Recorded family: '+raw.blend_family:valid(raw.cut)?'Secondary cut classification: '+raw.cut:'Verify recorded family and cut';
-    const explanation=!best?(raw.ai_excluded?'Excluded by collector':!eligible(raw)?'Inactive or excluded catalog record':!(blend.quantity>0)?'No positive recorded inventory':'No eligible modeled relationship') : !top.length ? (matches.some(m=>m.margin===0)?'Tied with a top-five cutoff; deterministic ordering omits some ties.':'All modeled positions are below five; best listed rank '+Math.min(...matches.map(m=>m.rank))+'.') : 'Appears in '+top.length+' of '+assessed.length+' evaluated pipe lists.';
+    const explanation=partial?'Only '+matches.length+' of '+eligiblePipeIds.size+' eligible pipes evaluated; highest observed model score is provisional.':!best?(raw.ai_excluded?'Excluded by collector':!eligible(raw)?'Inactive or excluded catalog record':!(blend.quantity>0)?'No positive recorded inventory':'No eligible modeled relationship') : !top.length ? (matches.some(m=>m.margin===0)?'Tied with a top-five cutoff; deterministic ordering omits some ties.':'All modeled positions are below five; best listed rank '+Math.min(...matches.map(m=>m.rank))+'.') : 'Appears in '+top.length+' of '+assessed.length+' evaluated pipe lists.';
     return {...blend,name:blend.name,category,secondary,topFive:top.length,rank:best?Math.min(...matches.map(m=>m.rank)):null,score:best?.score??null,confidence:best?.confidence??null,
       bestPipe:tied.map(m=>m.pipeName).join('; ')||'Not evaluated',bestPipeIds:tied.map(m=>m.pipeId),historical:historical||'No linked in-scope pipe history',logCount:h?.count||0,lastLog:h?.last||null,
       historyCategory,daysSince:age,pipeProfile:bestProfile?.description||'Not evaluated',scoreBreakdown:Object.entries(breakdown).map(([name,value])=>name.replace(/([A-Z])/g,' $1')+' '+Number(value).toFixed(1)).join('; ')||'Not available',characteristics:recordedBlendCharacteristics(raw).join('; ')||'Not recorded',
@@ -68,13 +72,13 @@ export function analyzeBlendCoverage(ctx) {
   for(const p of assessed.filter(r=>r.matches.length>=5)){
     const k=signature(p); if(!duplicates.has(k))duplicates.set(k,[]);duplicates.get(k).push(p);
   }
-  const duplicateGroups=[...duplicates.values()].filter(g=>g.length>1);
+  const duplicateGroups=complete?[...duplicates.values()].filter(g=>g.length>1):[];
   const baseline=topSet(assessed);
-  const gapIds=new Set(rows.filter(r=>r.score!=null&&r.topFive===0).map(r=>r.id));
+  const gapIds=new Set(rows.filter(r=>r.category==='Outside top five').map(r=>r.id));
   const eligibleBlends=blends.filter(b=>rows.some(r=>r.id===b.id&&r.score!=null)).map(b=>rawBlends.get(b.id)).filter(Boolean);
   const gapFamilies=new Set(eligibleBlends.filter(b=>gapIds.has(b.id)).flatMap(b=>[b.blend_type,b.blend_family]).filter(valid).map(key));
   const scenarios=[];
-  // Compare only documented historical family classifications. Never invent a
+  // Compare only recorded blend classifications and documented evidence. Never invent a
   // designation, remove a named-blend/custom label, or violate an aromatic constraint.
   for(const g of duplicateGroups){
     const candidates=[];
@@ -111,15 +115,15 @@ export function analyzeBlendCoverage(ctx) {
     if(candidates.length)scenarios.push(candidates[0]);
   }
   const groups=duplicateGroups.map(g=>({name:g.map(p=>p.name).join(' / '),pipes:g.length,blends:g[0].matches.slice(0,5).map(m=>m.blendName).join('; '),status:scenarios.some(s=>g.some(p=>p.pipeId===s.id))?'Independent catalog scenario available':'No no-loss evidence-backed catalog change established'}));
-  const under=rows.filter(r=>r.score!=null&&r.topFive===0),evaluated=rows.filter(r=>r.score!=null);
-  const catRows=['Outside top five','Single-pipe representation','Multiple-pipe representation','Not evaluated'].map(name=>({name,value:rows.filter(r=>r.category===name).length}));
+  const under=rows.filter(r=>r.category==='Outside top five'),evaluated=rows.filter(r=>r.score!=null);
+  const catRows=['Outside top five','Single-pipe representation','Multiple-pipe representation','Not evaluated','Partial matrix'].map(name=>({name,value:rows.filter(r=>r.category===name).length}));
   const historyReview=rows.filter(r=>r.historyCategory!=='Linked within last 90 days');
   const columns=[col('name','Blend record'),col('category','Coverage category'),col('secondary','Alternative catalog view'),col('topFive','Top-five lists','number'),col('rank','Highest position','number'),col('bestPipe','Highest modeled pipe record(s)'),col('score','Score /10','number'),col('evidence','Assessment'),col('scoreBreakdown','Recorded model component scores'),col('pipeProfile','Leading pipe physical profile'),col('historyCategory','Historical coverage'),col('logCount','Linked records','number'),col('historical','Historical pipe records'),col('lastLog','Last recorded','date'),col('characteristics','Recorded blend metadata')];
   return {
-    kpis:[{label:'Blend records assessed',value:evaluated.length,sub:rows.length+' in scope'},{label:'Represented in top five',value:baseline.size,sub:evaluated.length+' evaluated'},{label:'Outside all top fives',value:under.length},{label:'Identical top-five groups',value:duplicateGroups.length},{label:'No linked history',value:rows.filter(r=>!r.logCount).length},{label:'Not evaluated',value:rows.length-evaluated.length}],
+    kpis:[{label:'Blend records assessed',value:evaluated.length,sub:rows.length+' in scope'},{label:'Represented in top five',value:baseline.size,sub:evaluated.length+' evaluated'+(complete?'':' (provisional)')},{label:'Outside all top fives',value:under.length},{label:'Identical top-five groups',value:duplicateGroups.length},{label:'No linked history',value:rows.filter(r=>!r.logCount).length},{label:'Not evaluated',value:rows.length-evaluated.length}],
     charts:[{id:'blend-coverage-distribution',type:'bar',title:'Blend representation across pipe lists',data:catRows,drillIds:Object.fromEntries(catRows.map(c=>[c.name,rows.filter(r=>r.category===c.name).map(r=>r.id)]))}],
     tables:[{id:'underrepresented-blends',title:'Outside every pipe top five — alternate catalog view',columns,rows:under,note:'Highest modeled pipe records are references to the existing score matrix, not a recommendation to use tobacco.'},{id:'every-blend',title:'Every blend — complete coverage register',columns,rows},{id:'history-coverage',title:'Historical documentation review — missing, older or undated links',columns,rows:historyReview,note:'90 days is a reporting window, not a target for use. Missing historical links do not prove non-use.'},{id:'identical-top-five',title:'Identical top-five groups (order-independent)',columns:[col('name','Pipe records'),col('pipes','Pipe count','number'),col('blends','Shared top-five records'),col('status','Assessment')],rows:groups,note:'Same ranking set is not proof of physical redundancy.'},{id:'coverage-scenarios',title:'Optional evidence-backed catalog scenarios',columns:[col('name','Pipe'),col('from','Current labels'),col('to','Hypothetical labels'),col('gained','Additional represented records'),col('before','Before','number'),col('after','After','number'),col('evidence','Evidence and constraints')],rows:scenarios,note:'Each scenario is independent. Only history-supported options become unselected Curator review cards; modeled-only alternatives require independent evidence. No change is made by this report.'}],
-    insights:[{title:'Complete coverage',text:evaluated.length+' of '+rows.length+' blend records had modeled relationships; '+under.length+' appear in no pipe top five. '+baseline.size+' distinct blend records are represented.'},{title:'Duplicate ranking sets',text:duplicateGroups.length+' group(s) have identical top-five sets. '+scenarios.length+' no-loss hypothetical catalog comparisons were found.'}],
+    insights:[{title:'Complete coverage',text:(complete?'':'Partial matrix: final coverage is provisional. ')+evaluated.length+' of '+rows.length+' blend records had modeled relationships; '+under.length+' appear in no pipe top five. '+baseline.size+' distinct blend records are represented.'},{title:'Duplicate ranking sets',text:duplicateGroups.length+' group(s) have identical top-five sets. '+scenarios.length+' no-loss hypothetical catalog comparisons were found.'}],
     recommendations:[{title:'Review catalog evidence',text:'Check representation gaps and documented classifications; no record is excluded based on favorite status or frequency of logs. Review optional catalog scenarios individually.'}],
     disclosures:['The existing canonical scoring matrix is used, including explicitly saved preferences and specialization, plus recorded physical and blend characteristics. Frequency and favorite flags are not additional ranking weights. Ties at the top score remain visible. Historical counts are descriptive, not evidence of non-use. Scores are estimates and not recommendations to consume, acquire or restock tobacco.'],
   };
