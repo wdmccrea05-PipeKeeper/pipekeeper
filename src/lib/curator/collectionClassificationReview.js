@@ -67,7 +67,7 @@ function observations(pipe, logs, blends) {
     if (known(family)) { const canonical = designationKey(family); const saved = [...counts.keys()].find(key=>designationKey(key)===canonical) || label(family); counts.set(saved, (counts.get(saved) || 0) + 1); }
   }
   const ranked = [...counts].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
-  return { total: linked.length, ranked, identities:[...identities], cuts:[...cuts] };
+  return { total: linked.length, ranked, identities:[...identities], cuts:[...cuts], notes:linked.filter(l=>typeof l.notes==="string" && /burn|moist|dry|wet|heat|relight|draw|ash|combust/i.test(l.notes)).map(l=>({date:l.date||"", note:l.notes.replace(/[|\r\n]/g," ")})) };
 }
 
 function pipeReview(pipes, context) {
@@ -84,11 +84,11 @@ function pipeReview(pipes, context) {
   const proposed = new Map();
   for (const pipe of pipes) {
     const current = focusOf(pipe);
-    const { total, ranked, identities, cuts } = observations(pipe, logs, blends);
+    const { total, ranked, identities, cuts, notes } = observations(pipe, logs, blends);
     const [top, count] = ranked[0] || [];
     const profile = pipeCatalogProfile(pipe);
     const physical = [profile.description,...pipePreferenceEvidence(pipe,context.userProfile||{})].join("; ").replace(/[|\r\n]/g, ' ');
-    const history = (ranked.map(([k,n]) => label(k) + ' (' + n + ')').join(', ') || 'no classified linked history') + (identities.length ? '; linked records: '+identities.map(([k,n])=>k+' ('+n+')').join(', ') : '') + (cuts.length ? '; recorded cuts: '+cuts.map(([k,n])=>k+' ('+n+')').join(', ') : '');
+    const history = (ranked.map(([k,n]) => label(k) + ' (' + n + ')').join(', ') || 'no classified linked history') + (identities.length ? '; linked records: '+identities.map(([k,n])=>k+' ('+n+')').join(', ') : '') + (cuts.length ? '; recorded cuts: '+cuts.map(([k,n])=>k+' ('+n+')').join(', ') : '') + (notes.length ? '; recorded burn/condition notes: '+notes.map(n=>(n.date?n.date.slice(0,10)+': ':'')+n.note).join('; ') : '');
     const confident = count >= 5 && count / total >= .6 && count > (ranked[1]?.[1] || 0);
     // Preserve custom, multi-label and collectible-only designations. Historical
     // alignment alone never proves a physical advantage or better pairing score.

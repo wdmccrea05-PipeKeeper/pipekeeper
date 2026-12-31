@@ -46,3 +46,16 @@ describe('catalog profiles',()=>{
     expect(JSON.stringify([a,b])).toBe(before);
   });
 });
+
+describe('preference and blend evidence',()=>{
+  it('keeps recorded user preferences and tobacco metadata separate from physical evidence',()=>{
+    const context={userProfile:{preferred_shapes:['Dublin'],pipe_size_preference:'Small',preferred_blend_types:['Virginia']},pipes:[{id:'a',name:'A',shape:'Dublin',chamber_volume:'Small',focus:['Virginia']}],blends:[{id:'b',name:'B',blend_type:'Virginia',cut:'Flake',tobacco_components:['Virginia'],is_aromatic:false,condition:'Dry'}],smokingLogs:[{id:'l',pipe_id:'a',blend_id:'b',notes:'Recorded uneven burn; moisture noted'}]};
+    const r=buildCollectionClassificationReview(context,['pipekeeper'],{pipekeeper:true});
+    expect(r.content).toContain('Preferred shapes: Dublin');
+    expect(r.content).toContain('Shape is among explicitly preferred shapes');
+    expect(r.content).toContain('Cut: Flake');
+    expect(r.content).toContain('Components: Virginia');
+    expect(r.content).toContain('Recorded uneven burn; moisture noted');
+    expect(r.actions).toEqual([]);
+  });
+});
