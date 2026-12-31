@@ -1,6 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { storageZoneTranslations } from '../../components/i18n/locales/storageZones.jsx';
 import {
   readOwnedStorageRecords, isOwnedStorageRecord, requireOwnedStorageRecord, buildHumidorAssignmentPatch,
   changeHumidorForm, buildHumidorFormPatch, deleteEmptyOwnedHumidor,
@@ -177,8 +178,6 @@ test('active UI integration uses scoped data, clears old positions, gates errors
 });
 
 test('all 10 locales define nonempty strings and required placeholders', async () => {
-  const source = readFileSync(new URL('../../components/i18n/locales/storageZones.jsx', import.meta.url), 'utf8');
-  const { storageZoneTranslations } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
   assert.equal(Object.keys(storageZoneTranslations).length, 10);
   const expected = Object.keys(storageZoneTranslations.en.storageZones);
   for (const { storageZones } of Object.values(storageZoneTranslations)) {

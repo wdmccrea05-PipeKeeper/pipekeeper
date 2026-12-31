@@ -68,6 +68,9 @@ describe('module-specific beginner guides',()=>{
   expect(searchHelpArticles('search more sources')[0].id).toBe('verified-catalog-quick-add');
   expect(searchHelpArticles('duplicate csv import')[0].id).toBe('csv-duplicate-review');
   expect(searchHelpArticles('jar labels')[0].id).toBe('tobacco-label-printing');
+  expect(searchHelpArticles('compare verified reference')[0].id).toBe('verified-reference-comparison');
+  expect(searchHelpArticles('private photos')[0].id).toBe('private-photo-identify');
+  expect(searchHelpArticles('storage zones')[0].id).toBe('storage-zones');
   expect(getArticleById('tobacco-label-printing').body).toContain('Cellar Documentation');
 
  });
