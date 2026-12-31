@@ -950,7 +950,7 @@ function CigarDetailInner() {
             record={cigar}
             onEnriched={() => queryClient.invalidateQueries({ queryKey: ['cigar-detail', id, user?.email] })}
           />
-          <ReferenceComparisonButton itemType="cigar" record={cigar} email={user?.email} onEdit={() => navigate(`/CigarForm?id=${encodeURIComponent(cigar.id)}`)} />
+          <ReferenceComparisonButton itemType="cigar" record={cigar} email={user?.email} userId={user?.id} onEdit={() => navigate(`/CigarForm?id=${encodeURIComponent(cigar.id)}`)} />
           <Button
             variant="outline"
             size="sm"

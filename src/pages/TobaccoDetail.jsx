@@ -780,7 +780,7 @@ export default function TobaccoDetail() {
           </Button>
 
           <EnrichButton itemType="blend" record={blend} onEnriched={setBlend} />
-          <ReferenceComparisonButton itemType="blend" record={blend} email={user?.email} onEdit={() => navigate(`/Tobacco?edit=${encodeURIComponent(blend.id)}`)} />
+          <ReferenceComparisonButton itemType="blend" record={blend} email={user?.email} userId={user?.id} onEdit={() => navigate(`/Tobacco?edit=${encodeURIComponent(blend.id)}`)} />
 
           <Button
             onClick={() => navigate(`/Tobacco?edit=${encodeURIComponent(blend.id)}`)}

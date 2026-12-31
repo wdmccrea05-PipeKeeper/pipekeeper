@@ -198,13 +198,14 @@ export function approvedCorrectionRows(comparison, keys, confirmed) {
   return comparison.rows.filter(row => row.eligible && selected.has(row.key));
 }
 
-export function canReviewOwnedRecord(record, email) {
-  return Boolean(record?.id && ownerKey(email) && ownerKey(record.created_by) === ownerKey(email));
+export function canReviewOwnedRecord(record, email, userId) {
+  if (!record?.id || !ownerKey(email) || ownerKey(record.created_by) !== ownerKey(email)) return false;
+  return !record.created_by_id || Boolean(userId && record.created_by_id === userId);
 }
 
 function recordSignature(kind, record) {
   const maker = MAKER_FIELDS[kind];
-  return JSON.stringify([record?.id, ownerKey(record?.created_by), record?.updated_date ?? null,
+  return JSON.stringify([record?.id, ownerKey(record?.created_by), record?.created_by_id ?? null, record?.updated_date ?? null,
     record?.name, record?.[maker], ...(REFERENCE_FIELDS[kind] || []).map(spec => readSaved(record, spec) ?? null)]);
 }
 
@@ -214,13 +215,13 @@ export function referenceReviewKey(kind, record) {
 
 // Before a handoff/copy, reject stale or no-longer-owned records. No write or
 // automatic mutation is attempted; the existing Edit flow performs its own save.
-export async function verifyReferenceReviewFresh(api, { kind, record, email }) {
-  if (!ENTITY_NAMES[kind] || !canReviewOwnedRecord(record, email)) return false;
+export async function verifyReferenceReviewFresh(api, { kind, record, email, userId }) {
+  if (!ENTITY_NAMES[kind] || !canReviewOwnedRecord(record, email, userId)) return false;
   try {
     const owner = await api.auth.me();
-    if (ownerKey(owner?.email) !== ownerKey(email)) return false;
+    if (ownerKey(owner?.email) !== ownerKey(email) || (userId && owner?.id !== userId) || !canReviewOwnedRecord(record, email, owner?.id)) return false;
     const found = await api.entities[ENTITY_NAMES[kind]].filter({ id: record.id, created_by: email }, '-updated_date', 2);
     return Array.isArray(found) && found.length === 1 && found[0]?.id === record.id &&
-      canReviewOwnedRecord(found[0], email) && recordSignature(kind, found[0]) === recordSignature(kind, record);
+      canReviewOwnedRecord(found[0], email, owner?.id) && recordSignature(kind, found[0]) === recordSignature(kind, record);
   } catch { return false; }
 }

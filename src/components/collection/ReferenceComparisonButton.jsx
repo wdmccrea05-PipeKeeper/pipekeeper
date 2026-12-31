@@ -50,7 +50,7 @@ function Row({ row, selected, toggle, t, confirmed }) {
   );
 }
 
-export default function ReferenceComparisonButton({ itemType, record, email, onEdit }) {
+export default function ReferenceComparisonButton({ itemType, record, email, userId, onEdit }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(() => initialReferenceQuery(itemType, record));
@@ -72,7 +72,7 @@ export default function ReferenceComparisonButton({ itemType, record, email, onE
     reset();
     setOpen(false);
     return () => { request.current += 1; };
-  }, [reviewKey, email, itemType]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [reviewKey, email, userId, itemType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chosen = matches.find(match => match.reference.id === chosenId);
   const comparison = useMemo(() => compareReference(itemType, record, chosen, matches),
@@ -101,7 +101,7 @@ export default function ReferenceComparisonButton({ itemType, record, email, onE
     const token = ++request.current;
     setBusy(true); setMatches([]); choose('');
     try {
-      if (!await verifyReferenceReviewFresh(base44, { kind: itemType, record, email })) {
+      if (!await verifyReferenceReviewFresh(base44, { kind: itemType, record, email, userId })) {
         if (token === request.current) setNotice('stale');
         return;
       }
@@ -121,7 +121,7 @@ export default function ReferenceComparisonButton({ itemType, record, email, onE
     const token = ++request.current;
     setBusy(true); setNotice('');
     try {
-      if (!await verifyReferenceReviewFresh(base44, { kind: itemType, record, email })) {
+      if (!await verifyReferenceReviewFresh(base44, { kind: itemType, record, email, userId })) {
         if (token === request.current) {
           setNotice('stale'); setConfirmed(false); setSelected([]);
         }
@@ -142,7 +142,7 @@ export default function ReferenceComparisonButton({ itemType, record, email, onE
       if (token === request.current) setBusy(false);
     }
   };
-  if (!canReviewOwnedRecord(record, email)) return null;
+  if (!canReviewOwnedRecord(record, email, userId)) return null;
   const visibleRows = comparison.rows.filter(row => row.status !== 'unknownReference' || referenceValue(row.current, row.unit) != null);
   const unknownRows = comparison.rows.filter(row => !visibleRows.includes(row));
 

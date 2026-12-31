@@ -834,7 +834,7 @@ export default function PipeDetail() {
           </Button>
 
           <EnrichButton itemType="pipe" record={pipe} onEnriched={setPipe} />
-          <ReferenceComparisonButton itemType="pipe" record={pipe} email={user?.email} onEdit={() => navigate(`/Pipes?edit=${encodeURIComponent(pipe.id)}`)} />
+          <ReferenceComparisonButton itemType="pipe" record={pipe} email={user?.email} userId={user?.id} onEdit={() => navigate(`/Pipes?edit=${encodeURIComponent(pipe.id)}`)} />
 
           <Button
             onClick={() => navigate(`/Pipes?edit=${encodeURIComponent(pipe.id)}`)}

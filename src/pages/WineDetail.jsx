@@ -585,7 +585,7 @@ export default function WineDetail() {
             queryClient.setQueryData(QUERY_KEYS.wine(wineId), (prev) => prev ? { ...prev, ...updated } : prev);
             invalidate();
           }} />
-          <ReferenceComparisonButton itemType="wine" record={wine} email={user?.email} onEdit={() => setEditing(true)} />
+          <ReferenceComparisonButton itemType="wine" record={wine} email={user?.email} userId={user?.id} onEdit={() => setEditing(true)} />
           <Button size="sm" variant="outline" onClick={handleFindSimilar}>
             <Search className="w-4 h-4 mr-1" />
             {t('common.similar')}

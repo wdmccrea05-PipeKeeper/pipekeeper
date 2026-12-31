@@ -87,6 +87,19 @@ describe('verified reference comparison', () => {
     expect(canReviewOwnedRecord(blend, owner)).toBe(true);
     expect(canReviewOwnedRecord(blend, 'different@example.com')).toBe(false);
   });
+  it('rejects a conflicting platform owner ID even when the email agrees', async () => {
+    const record = { ...blend, created_by_id: 'owner-id' };
+    expect(canReviewOwnedRecord(record, owner, 'owner-id')).toBe(true);
+    expect(canReviewOwnedRecord(record, owner, 'other-id')).toBe(false);
+    const filter = vi.fn().mockResolvedValue([{ ...record, created_by_id: 'other-id' }]);
+    const api = { auth: { me: vi.fn().mockResolvedValue({email: owner, id: 'owner-id'}) }, entities: { TobaccoBlend: {filter} } };
+    const request = { kind: 'blend', record, email: owner, userId: 'owner-id' };
+    expect(await verifyReferenceReviewFresh(api, request)).toBe(false);
+    filter.mockResolvedValue([record]);
+    expect(await verifyReferenceReviewFresh(api, request)).toBe(true);
+    api.auth.me.mockResolvedValue({email: owner, id: 'other-id'});
+    expect(await verifyReferenceReviewFresh(api, request)).toBe(false);
+  });
   it('requires a fresh authenticated owner-scoped record and fails closed when stale or malformed', async () => {
     const filter = vi.fn().mockResolvedValue([blend]);
     const update = vi.fn();

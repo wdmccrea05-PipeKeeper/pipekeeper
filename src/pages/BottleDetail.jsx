@@ -752,7 +752,7 @@ function BottleDetailInner() {
               <span className="hidden sm:inline">{t('common.share')}</span>
             </Button>
             <EnrichButton itemType="bottle" record={bottle} onEnriched={setBottle} />
-            <ReferenceComparisonButton itemType="bottle" record={bottle} email={user?.email} onEdit={() => navigate(`/BottleForm?id=${encodeURIComponent(bottle.id)}`)} />
+            <ReferenceComparisonButton itemType="bottle" record={bottle} email={user?.email} userId={user?.id} onEdit={() => navigate(`/BottleForm?id=${encodeURIComponent(bottle.id)}`)} />
             <Button
               onClick={() =>
                 navigate(`/BottleForm?id=${encodeURIComponent(bottle.id)}`)
