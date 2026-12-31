@@ -1614,7 +1614,7 @@ function answerQuestion(message, context = {}, entityContext = {}, isSingleModul
       };
     } catch (err) {
       console.error('[Curator][PIPE_REASSIGNMENT_ANALYSIS]', { error: String(err), dataCounts });
-      return { reply: 'I couldn't complete the reassignment analysis. Please review the available collection records or try again; no classification change has been made.', updatedEntityContext: { ...entityContext, lastEvidenceClass: 'WEAK' } };
+      return { reply: 'I could not complete the reassignment analysis. Please review the available collection records or try again; no classification change has been made.', updatedEntityContext: { ...entityContext, lastEvidenceClass: 'WEAK' } };
     }
   }
 
