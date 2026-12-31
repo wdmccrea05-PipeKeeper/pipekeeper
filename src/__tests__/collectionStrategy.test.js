@@ -119,3 +119,29 @@ describe("collection strategy decision intelligence",()=>{
     await expect(loadStrategyRecords(entities,{email:"owner@example.test"},{winekeeper:true})).rejects.toThrow("load failed");
   });
 });
+
+describe("shared strategy-informed designation evidence",()=>{
+  const rows=r=>r.tables.find(t=>t.id==="strategy-role-review")?.rows||[];
+  const fixture={pipes:[rawPipe("p1",["Virginia"]),rawPipe("p2",["Virginia"]),rawPipe("private",[],{scope:"collector_only"})],blends:[rawBlend("b1",{cut:"Flake"}),rawBlend("b2",{cut:"Broken Flake"}),rawBlend("b3",{blend_type:"English",cut:"Ribbon"})]};
+  it("uses the same category review across all three reports and keeps annotations independent of scores",()=>{
+    const before=JSON.stringify(fixture);
+    const ctx=buildReportContext({data:fixture,userProfile:{specialization_goal:"coverage"}});
+    const strategy=runReport("strategy",ctx), balance=runReport("blend-coverage",ctx), spec=runReport("specialization",ctx);
+    expect(rows(strategy).length).toBeGreaterThan(0);
+    expect(rows(balance)).toEqual(rows(strategy));
+    expect(rows(spec)).toEqual(rows(strategy));
+    expect(rows(balance).find(r=>r.name==="Cut: Flake family")).toMatchObject({status:"Specialization gap",goal:"Most blend coverage",coverage:"2/2",gain:2});
+    expect(rows(balance).find(r=>r.name==="Cut: Flake family").review).toContain("No score change modeled");
+    expect(rows(balance).every(r=>r.candidateId!=="private")).toBe(true);
+    expect(JSON.stringify(fixture)).toBe(before);
+  });
+  it("does not offer category alternatives for a truncated matrix or a contradictory chamber record",()=>{
+    const ctx=buildReportContext({data:fixture,pairing:{pairingChart:[matrixRow("p1",{b1:[9,.9],b2:[9,.9],b3:[9,.9]})]}});
+    expect(rows(runReport("strategy",ctx))).toEqual([]);
+    expect(rows(runReport("blend-coverage",ctx))).toEqual([]);
+    const conflict={...fixture,pipes:[rawPipe("p1",["Virginia"],{bowl_width_mm:17}),rawPipe("p2",["Virginia"])]};
+    const r=runReport("strategy",buildReportContext({data:conflict}));
+    expect(rows(r).length).toBeGreaterThan(0);
+    expect(rows(r).every(x=>x.candidateId!=="p1")).toBe(true);
+  });
+});
