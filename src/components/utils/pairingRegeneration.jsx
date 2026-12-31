@@ -35,6 +35,15 @@ export async function regeneratePairingsConsistent({
     throw new Error("No pairings generated.");
   }
 
+  const replacement = await base44.entities.PairingMatrix.create({
+    created_by: user.email,
+    is_active: true,
+    previous_active_id: activePairings?.id ?? null,
+    input_fingerprint: currentFingerprint,
+    pairings: newPairings,
+    generated_date: new Date().toISOString(),
+  });
+
   // Deactivate the previously active artifact
   if (activePairings?.id) {
     await safeUpdate("PairingMatrix", activePairings.id, { is_active: false }, user.email);
@@ -47,19 +56,10 @@ export async function regeneratePairingsConsistent({
     25
   );
   for (const a of otherActives || []) {
-    if (String(a.id) !== String(activePairings?.id)) {
+    if (String(a.id) !== String(activePairings?.id) && String(a.id) !== String(replacement.id)) {
       await safeUpdate("PairingMatrix", a.id, { is_active: false }, user.email);
     }
   }
-
-  await base44.entities.PairingMatrix.create({
-    created_by: user.email,
-    is_active: true,
-    previous_active_id: activePairings?.id ?? null,
-    input_fingerprint: currentFingerprint,
-    pairings: newPairings,
-    generated_date: new Date().toISOString(),
-  });
 
   await queryClient.invalidateQueries({ queryKey: ["activePairings", user?.email] });
   invalidateAIQueries(queryClient, user?.email);

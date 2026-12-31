@@ -1,3 +1,5 @@
+import { getCanonicalUserProfile } from "@/utils/getCanonicalUserProfile";
+import { isCatalogComparisonEligible } from "@/lib/collection/catalogPairingScope";
 import RecordPhoto from '@/components/ui/RecordPhoto';
 import { MODULE_ASSETS } from '@/components/branding/moduleAssets';
 import { getHighlightPhotos } from '@/lib/images/getItemPhoto';
@@ -691,15 +693,15 @@ export default function TobaccoDetail() {
     try {
       const [pipes, userProfiles] = await Promise.all([
         scopedEntities.Pipe.listForUser(userEmail, '-updated_date', 200).catch(() => []),
-        base44.entities.UserProfile.filter({ user_email: userEmail }).catch(() => []),
+        getCanonicalUserProfile({ userEmail }),
       ]);
-      const userProfile = userProfiles?.[0] || null;
+      const userProfile = userProfiles?.profile || null;
 
       const scored = rankPipesForBlend(
-        (pipes || []).filter((p) => !p.ai_excluded),
+        (pipes || []).filter(isCatalogComparisonEligible),
         blend,
         userProfile,
-        { includeMainWhenBowls: true, collapseToParent: true, limit: 3 }
+        { includeMainWhenBowls: false, collapseToParent: true, limit: 3 }
       ).map((entry) => ({
         pipe_id: entry.pipe_id,
         pipe_name: entry.pipe_name,

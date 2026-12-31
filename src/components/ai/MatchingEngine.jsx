@@ -1,4 +1,5 @@
-import { getCanonicalUserProfile } from "@/utils/getCanonicalUserProfile";
+import { usePipeCatalogPreferences } from "@/hooks/usePipeCatalogPreferences";
+import { fetchAllEntities } from "@/lib/base44/fetchAllEntities";
 import React, { useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,7 +15,7 @@ import { regeneratePairingsConsistent } from "@/components/utils/pairingRegenera
 import { scorePipeBlend } from "@/components/utils/pairingScoreCanonical";
 import { pairingMatrixQueryOptions } from "@/components/utils/pairingPolicy";
 import { useTranslation } from "@/components/i18n/safeTranslation";
-import { isCatalogComparisonEligible } from "@/lib/collection/catalogPairingScope";
+import { isCatalogComparisonEligible, compareCatalogBlendRows } from "@/lib/collection/catalogPairingScope";
 
 export default function MatchingEngine({ pipe, blends = [], isPaidUser }) {
   const { t } = useTranslation();
@@ -27,14 +28,7 @@ export default function MatchingEngine({ pipe, blends = [], isPaidUser }) {
     staleTime: 10_000,
   });
 
-  const { data: userProfile } = useQuery({
-    queryKey: ['user-profile', user?.email],
-    queryFn: async () => {
-      return (await getCanonicalUserProfile({ userId: user?.id, userEmail: user?.email })).profile;
-    },
-    enabled: !!user?.email,
-    staleTime: 30_000,
-  });
+  const userProfile = usePipeCatalogPreferences(user);
 
   // Load the cached PairingMatrix. It is a cache of top-N recommendations,
   // NOT the source of truth — see src/components/utils/pairingPolicy.jsx.
@@ -74,11 +68,11 @@ export default function MatchingEngine({ pipe, blends = [], isPaidUser }) {
     if (!scoredVariant) return [];
     return eligibleBlends
       .map((b) => {
-        const { score, why } = scorePipeBlend(scoredVariant, b, userProfile);
-        return { tobacco_id: String(b.id), tobacco_name: b.name, score, reasoning: why };
+        const result = scorePipeBlend(scoredVariant, b, userProfile);
+        return { tobacco_id: String(b.id), tobacco_name: b.name, ...result, reasoning: result.why };
       })
       .filter((r) => r.score > 0)
-      .sort((a, b) => b.score - a.score)
+      .sort(compareCatalogBlendRows)
       .slice(0, 3);
   }, [scoredVariant, eligibleBlends, userProfile]);
 
@@ -120,10 +114,10 @@ export default function MatchingEngine({ pipe, blends = [], isPaidUser }) {
   const regenPairings = async () => {
     setRegenerating(true);
     try {
-      const allPipes = queryClient.getQueryData(['pipes', user?.email]) || [];
+      const [allPipes, allBlends] = await Promise.all([fetchAllEntities(base44.entities.Pipe, { created_by: user.email }, '-updated_date'), fetchAllEntities(base44.entities.TobaccoBlend, { created_by: user.email }, '-updated_date')]);
       await regeneratePairingsConsistent({
-        pipes: allPipes.length > 0 ? allPipes : [pipe],
-        blends,
+        pipes: allPipes.filter(isCatalogComparisonEligible),
+        blends: allBlends.filter(isCatalogComparisonEligible),
         profile: userProfile,
         user,
         queryClient,
