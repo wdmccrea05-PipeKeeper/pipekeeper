@@ -13,7 +13,7 @@ import {createBalancingPlan,balancingFingerprint,validateBalancingSelection,desc
 import {invalidatePipeQueries,invalidateAIQueries} from '@/components/utils/cacheInvalidation';
 import {Button} from '@/components/ui/button';
 const box='rounded-xl border border-[#b48c4b]/25 bg-black/15 p-4 space-y-3 min-w-0';
-function DecisionExplanation({detail,alternative=false}){
+function DecisionExplanation({detail,alternative=false,individual}){
   if(!detail)return <p className="text-sm text-[#c4bbab]">A complete comparison could not be calculated for this option. It is not ready to save.</p>;
   return <div className="space-y-3 text-sm leading-relaxed break-words">
     <div><h4 className="font-semibold text-[#e0c99b]">Current state</h4><p>{detail.current}</p></div>
@@ -23,6 +23,7 @@ function DecisionExplanation({detail,alternative=false}){
     <details className="rounded-lg border border-[#b48c4b]/20 p-3"><summary className="cursor-pointer font-semibold text-[#e0c99b]">Other pipes affected or related ({detail.peers.length})</summary><p className="mt-2">{detail.peerSummary}</p>{detail.peers.map(p=><div key={p.id} className="mt-2 border-t border-[#b48c4b]/20 pt-2"><strong>{p.name}</strong><p>{p.reason}</p></div>)}</details>
     <div><h4 className="font-semibold text-[#e0c99b]">History and condition</h4><p>{detail.history}</p></div>
     <p className="text-[#c4bbab]">{detail.status}</p>
+    {individual?.explanation?.overall&&<details className="rounded-lg border border-[#b48c4b]/20 p-3"><summary className="cursor-pointer font-semibold text-[#e0c99b]">Overall result if you make only this change</summary><div className="space-y-2 mt-2">{individual.explanation.overall.map((line,i)=><p key={i}>{line}</p>)}</div></details>}
     {alternative&&<p className="text-amber-200">This is a comparison only, not a change you can save from this review.</p>}
   </div>;
 }
@@ -83,7 +84,7 @@ export default function CollectionBalancingWorkflow({user,onClose}){
       {ready.map(s=><article key={s.id} className={box}><label className="flex items-start gap-2 font-semibold"><input type="checkbox" checked={selected.includes(s.id)} disabled={busy||!!confirm} onChange={e=>setSelected(old=>e.target.checked?[...old,s.id]:old.filter(id=>id!==s.id))} className="mt-1 accent-[#d0aa66]"/>{s.name}</label>
       <p className="text-xs text-[#e0c99b]">{s.cutOnly?"Catalog label only — rankings stay the same":"Family label change — rankings recalculated"}</p>
       <p className="text-xs text-[#c4bbab]">{(confirm||selected).includes(s.id)?"Compared with your selected changes.":"Not selected — shown as an individual comparison."}</p>
-      <DecisionExplanation detail={detailFor(s)}/><TechnicalEvidence reason={s.reason} history={s.history}/>
+      <DecisionExplanation detail={detailFor(s)} individual={independent.get(s)}/><TechnicalEvidence reason={s.reason} history={s.history}/>
       {s.history.warning&&<p className="text-sm text-amber-200" role="note">Condition warning: possible residual aroma. Acknowledge this before saving.</p>}
       <Button variant="outline" disabled={busy||!!confirm} onClick={()=>start([s.id])}>Review &amp; apply this suggestion</Button></article>)}
       {!!ready.length&&<div className="flex flex-wrap gap-2"><Button disabled={busy||!!confirm||!selected.length} onClick={()=>start(selected)}>Review &amp; apply selected ({selected.length})</Button><Button variant="outline" disabled={busy||!!confirm} onClick={()=>start(ready.map(s=>s.id))}>Review &amp; apply all ({ready.length})</Button></div>}

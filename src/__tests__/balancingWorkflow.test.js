@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {createBalancingPlan,historicalCaution,validateBalancingSelection,balancingFingerprint,rankingDistribution} from '@/lib/collection/balancingWorkflow';
+import {createBalancingPlan,historicalCaution,validateBalancingSelection,balancingFingerprint,rankingDistribution,describeCollectionImpact,describeRoleReview} from '@/lib/collection/balancingWorkflow';
 const pipe=(id,focus=['Virginia'])=>({id,name:'Pipe '+id,focus,shape:'Billiard',bowl_material:'Briar',bowl_diameter_mm:20,bowl_depth_mm:42});
 const blend=(id,type='Virginia',cut='Flake')=>({id,name:'Blend '+id,blend_type:type,blend_family:type,cut,tobacco_components:[type],bulk_total_quantity_oz:2});
 const fixture={pipes:[pipe('a'),pipe('b')],blends:[...Array.from({length:5},(_,i)=>blend('v'+i)),blend('e','English','Ribbon')],smokingLogs:[{id:'l',pipe_id:'b',blend_id:'e'}],collectionActivity:[]};
@@ -25,6 +25,36 @@ describe('collection balancing workflow',()=>{
   expect(plan.evaluator.evaluate(selected)).toEqual(validateBalancingSelection(fixture,plan.profile,selected));
   expect(plan.evaluator.evaluate(plan.suggestions)).toEqual(plan.impact);
   expect(plan.evaluator.evaluate([]).ok).toBe(false);
+ });
+ it('explains before and after in sentences with actual peer records and no raw notes',()=>{
+  const data={...fixture,pipes:fixture.pipes.map(p=>({...p,notes:'PRIVATE RAW TECHNICAL SENTINEL'}))};
+  const plan=createBalancingPlan(data,{},'coverage');
+  const proposal={id:'b',name:'Pipe b',expected:['Virginia'],next:['English'],family:'English',familyLogs:1,relevantBlendNames:['Blend e'],cutOnly:false,history:historicalCaution(data.pipes[1],['English'],data)};
+  const comparison=plan.evaluator.evaluate([proposal],{explain:true});
+  const detail=comparison.explanation.cards[0];
+  expect(detail.current).toContain('Virginia');
+  expect(detail.proposed).toContain('English');
+  expect(detail.why.join(' ')).toContain('1 linked history record');
+  expect(detail.why.join(' ')).toContain('20 mm wide and 42 mm deep');
+  expect(detail.peers.find(p=>p.id==='a').reason).toContain('still carries Virginia');
+  expect(detail.impact.join(' ')).toContain('current top five');
+  expect(comparison.explanation.overall.join(' ')).toContain('eligible blend records');
+  expect(JSON.stringify(comparison.explanation)).not.toContain('PRIVATE RAW TECHNICAL SENTINEL');
+  const selected=plan.evaluator.evaluate(plan.suggestions,{explain:true});
+  expect(selected.explanation.cards).toHaveLength(plan.suggestions.length);
+  for(const c of selected.explanation.cards)expect(c.why.length).toBeGreaterThan(1);
+ });
+ it('differentiates unchanged and improved impact and makes unapproved alternatives explicit',()=>{
+  const before={top5:19,concentration:69,identicalThree:4,covered:26,strong:26,designated:25,sharedFive:30};
+  const summary=describeCollectionImpact(before,{...before,concentration:64,designated:46,sharedFive:18},26,false).join(' ');
+  expect(summary).toContain('That number would stay the same');
+  expect(summary).toContain('fall to 64%');
+  expect(summary).toContain('decrease by 12');
+  expect(summary).toContain('not ready to save');
+  const role=describeRoleReview({dimension:'Family',category:'Virginia',blends:5,designatedCoverage:4,candidateId:'a',candidate:'Pipe a',coverage:'4/5'}).join(' ');
+  expect(role).toContain('5 blend records');
+  expect(role).toContain('no change has been selected');
+  expect(role).toContain('4 of 5');
  });
  it('refuses stale or duplicate-target suggestions and detects inventory or profile changes',()=>{
   const plan=createBalancingPlan(fixture,{},'coverage'), s=plan.suggestions[0];

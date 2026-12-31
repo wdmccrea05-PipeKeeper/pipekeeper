@@ -164,9 +164,11 @@ function physicalSentence(p){
 export function describeCollectionImpact(before,after,total,checked=true){
   const coverage=after.top5-before.top5;
   const concentration=after.concentration-before.concentration;
+  const repeatDelta=after.sharedFive-before.sharedFive;
   return [
     'Currently, '+before.top5+' of '+total+' eligible blend records appear in at least one pipe’s top five. '+(coverage===0?'That number would stay the same.': 'The proposed state would '+(coverage>0?'increase':'decrease')+' it to '+after.top5+'.'),
     before.concentration==null||after.concentration==null?'There is not enough information to compare repeated top-three entries.': 'The six most repeated blend records account for '+before.concentration+'% of top-three entries today. '+(concentration===0?'That would not change.':'That would '+(concentration<0?'fall':'rise')+' to '+after.concentration+'%.'),
+    (repeatDelta===0?'The amount of overlap between pairs of top-five lists would stay the same.':'Across all pairs of pipes, the number of shared top-five entries would '+(repeatDelta<0?'decrease':'increase')+' by '+Math.abs(repeatDelta)+'.'),
     'There '+(before.identicalThree===1?'is ':'are ')+plural(before.identicalThree,'group')+' of pipes with identical top-three lists. The proposed state would have '+after.identicalThree+'.',
     'The number of blend records with a compatible pipe would be '+after.covered+' (currently '+before.covered+'), and the number with a strong modeled fit would be '+after.strong+' (currently '+before.strong+').',
     'Family and cut label-to-blend links would '+(after.designated===before.designated?'stay at '+before.designated:'change from '+before.designated+' to '+after.designated)+'. These are category links, not additional blends or better scores.',
@@ -209,6 +211,8 @@ export function explainBalancingComparison(before,after,suggestions,checked,data
       if(s.cutOnly&&!labelsOverlap.length&&!retains.length)continue;
       let reason=selected.has(peer.id)?'This pipe has its own selected change; its proposed labels are '+listText(nextLabels)+'.':'This pipe keeps its saved labels ('+listText(oldLabels)+') because this comparison does not require a change to its record.';
       if(retains.length){
+        const pp=pipeCatalogProfile(peer), sp=pipeCatalogProfile(p);
+        if(pp.diameter&&pp.depth&&sp.diameter&&sp.depth&&(pp.diameter!==sp.diameter||pp.depth!==sp.depth))reason+=' Its recorded chamber is '+pp.diameter+' mm wide and '+pp.depth+' mm deep, compared with '+sp.diameter+' mm by '+sp.depth+' mm for '+s.name+'.';
         const retainedKeys=keys(retains), matchingIds=new Set(before.blends.filter(b=>[b.blend_type,b.blend_family].some(v=>retainedKeys.has(designationKey(v)))).map(b=>b.id));
         const history=new Set((data.smokingLogs||[]).filter(l=>l.pipe_id===peer.id&&matchingIds.has(l.blend_id)).map(l=>l.id||[l.pipe_id,l.blend_id,l.date].join(':'))).size;
         reason+=' It still carries '+listText(retains)+', which '+s.name+' would remove.'+(history?' Its own history contains '+plural(history,'linked record')+' in the retained category.':' No linked history for that retained category was found.')+' Existing collection coverage is checked separately.';
@@ -217,7 +221,7 @@ export function explainBalancingComparison(before,after,suggestions,checked,data
       if(!s.cutOnly)reason+=' The two pipes share '+sharedOld.length+' of their current top-five entries and would share '+sharedNew.length+' afterward.'+(sharedOld.length===sharedNew.length&&same(sharedOld.slice().sort(),sharedNew.slice().sort())?' The shared list stays the same.':' Shared entries afterward: '+show(sharedNew)+'.');
       peers.push({id:peer.id,name:peer.name,reason});
     }
-    return {id:s.id,current:'The saved specialization is '+listText(current)+'.',proposed:'The proposed specialization is '+listText(proposed)+'. '+(added.length?'Add '+listText(added)+'. ':'')+(removed.length?'Remove '+listText(removed)+'.':'No existing category labels are removed.'),why,impact,peers,peerSummary:peers.length?'These are the other pipe records with related labels or overlapping rankings. A retained label is not proof that it is the best possible label.':'No related pipe record needs a label or ranking change for this comparison.',history:plainHistory(s.history),status:checked.ok?'The collection comparison preserves existing coverage.':checked.reason};
+    return {id:s.id,current:'The saved specialization is '+listText(current)+'.',proposed:'The proposed specialization is '+listText(proposed)+'. '+(added.length?'Add '+listText(added)+'. ':'')+(removed.length?'Remove '+listText(removed)+'.':'No existing category labels are removed.'),why,impact,peers,peerSummary:peers.length?'These are the other pipe records with related labels or overlapping rankings. A retained label is not proof that it is the best possible label.':'No related pipe record needs a label or ranking change for this comparison.',history:plainHistory(s.history),status:checked.ok?'The comparison preserves existing collection coverage.':checked.reason};
   });
   return {cards,overall:describeCollectionImpact(summarize(before),summarize(after),before.blends.length,checked.ok)};
 }
@@ -225,10 +229,10 @@ function plainHistory(h){
   if(!h)return '';
   if(!h.logs&&!h.warning)return 'No linked history is available for this pipe, so its prior condition is unknown.';
   if(!h.warning)return 'There '+(h.logs===1?'is ':'are ')+plural(h.logs,'linked history record')+'. No linked aromatic record was identified; incomplete history cannot rule out prior exposure.';
-  return 'The records include '+plural(h.aromatics,'aromatic history entry')+' ('+h.heavy+' explicitly high-intensity). '+(h.warning.includes('designation')?'A current or previous designation may also be relevant. ':'')+'Residual aroma (ghosting) may affect how this classification is interpreted. The history does not prove residue is present; check the recorded condition before approving.';
+  return 'The records include '+plural(h.aromatics,'aromatic history entry')+' ('+h.heavy+' explicitly high-intensity). '+(/Recorded aromatic designation:|Prior aromatic designation/.test(h.warning)?'A current or previous designation may also be relevant. ':'')+'Residual aroma (ghosting) may affect how this classification is interpreted. The history does not prove residue is present; check the recorded condition before approving.';
 }
 export function describeRoleReview(role){
   if(!role)return [];
   const subject=role.dimension.toLowerCase()+' category '+role.category;
-  return ['The collection has '+plural(role.blends,'blend record')+' in the '+subject+'. Currently '+role.designatedCoverage+' have a matching designation on a compatible pipe.',role.candidateId?role.candidate+' is a catalog comparison candidate, but no change has been selected for this category. Its modeled fit covers '+role.coverage+' records in the category.':'No candidate has enough verified evidence for a proposed change.',role.dimension==='Family'?'A different family designation could affect rankings. This category review alone does not establish which label should change.':'A cut label would describe the existing record without changing its scores. No additional verified annotation was selected.','No labels or rankings change unless an approved proposal is saved.'];
+  return ['The collection has '+plural(role.blends,'blend record')+' in the '+subject+'. Currently '+role.designatedCoverage+' have a matching designation on a compatible pipe.',role.candidateId?role.candidate+' is a catalog comparison candidate, but no change has been selected for this category. Its modeled fit covers '+String(role.coverage).replace('/',' of ')+' records in the category.':'No candidate has enough verified evidence for a proposed change.',role.dimension==='Family'?'A different family designation could affect rankings. This category review alone does not establish which label should change.':'A cut label would describe the existing record without changing its scores. No additional verified annotation was selected.','No labels or rankings change unless an approved proposal is saved.'];
 }
