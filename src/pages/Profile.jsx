@@ -411,6 +411,7 @@ export default function ProfilePage() {
             $set: {
               is_public: formData.profile_visibility === "public",
               profile_visibility: formData.profile_visibility === "public" ? "public" : "private",
+              specialization_goal: formData.specialization_goal,
             },
           }
         ).catch(() => {});

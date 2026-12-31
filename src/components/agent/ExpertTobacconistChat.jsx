@@ -1978,16 +1978,16 @@ export default function ExpertTobacconistChat({
               review.content+='\n\n### Blend-first coverage and redundant rankings\n'+coverage.insights.map(i=>i.text).join(' ')+'\n\n'+(dupes.length?dupes.map(r=>'- '+r.name+': '+r.status).join('\n'):'No identical top-five groups.')+'\n\n'+(gaps.length?'Outside top fives: '+gaps.map(r=>r.name+' ('+r.bestPipe+'; '+r.score+'/10)').join('; '):'No evaluated blend is outside every top five.')+'\n\n'+(scenarios.length?scenarios.map(r=>'- '+r.name+': '+r.from+' → '+r.to+'; additional represented records: '+r.gained+'. '+r.evidence).join('\n'):'No evidence-backed no-loss coverage changes established.')+'\n\nOpen Blend Coverage & Specialization Review under Reports for all records and component evidence.';
               const options=coverage.tables.find(t=>t.id==='goal-alternatives')?.rows||[];
               if(options.length)review.content+='\n\n### Goal comparisons\n'+options.map(o=>'- **'+o.goal+'** ('+o.selected+'): '+o.name+' → '+o.to+'; '+o.tradeoff).join('\n');
-              if(parseSpecializationGoal(text)||/redundan|overlap|coverage|reassign|respeciali[sz]|top.?five|top.?5/i.test(text)){
-                // On collection optimization questions, only offer changes supported by coverage comparisons.
-                actions=scenarios.filter(s=>s.approvalEligible).flatMap(s=>{
+              if(requested.includes('pipekeeper')){
+                // Collection-wide pipe actions always follow the selected goal and the common catalog evidence guards. Other modules keep their original actions.
+                actions=[...actions.filter(a=>a.module!=='pipekeeper'),...scenarios.filter(s=>s.approvalEligible).flatMap(s=>{
                   const pipe=catalogData.pipes.find(p=>p.id===s.id);
                   const [action]=buildSpecializationActions({pipe,review:{alternatives:[{classification:s.to,confidence:'low',basis:'independent catalog scenario',rationale:s.evidence}]}});
                   if(!action)return [];
                   action.title='Review catalog classification for '+s.name;
                   action.defaultSelected=false;action.targets[0].expected={focus:s.expected};action.targets[0].patch={focus:s.next};
                   action.alternatives=action.alternatives.map(a=>({...a,patch:{focus:s.next}}));return [action];
-                });
+                })];
               }
             }
           }

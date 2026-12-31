@@ -77,6 +77,7 @@ export default function ReportingCenter() {
 
   const catalogParams = new URLSearchParams(params);
   catalogParams.delete("report");
+  catalogParams.delete("goal");
   const catalogUrl = catalogParams.size ? `?${catalogParams}` : "/ReportingCenter";
 
   const availableModules = useMemo(() => {
