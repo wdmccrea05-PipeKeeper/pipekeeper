@@ -1,5 +1,6 @@
 import { describeCatalogPreferences,pipePreferenceEvidence,recordedBlendCharacteristics } from "@/lib/collection/pipeCatalogPreferences";
 import { pipeCatalogProfile, catalogDesignations, catalogOverlap } from "@/lib/collection/pipeCatalogProfile";
+import { analyzeBlendCoverage } from "./blendCoverage";
 import { percent, round } from "./reportModel";
 
 const label = value => String(value || "").replace(/\b\w/g, char => char.toUpperCase());
@@ -111,6 +112,7 @@ export function analyzeSpecializations(ctx) {
   const changeRows = (ctx.sources.collectionActivity || []).filter(entry => entry.event_type === "specialization_changed" && pipes.some(pipe => pipe.id === entry.record_id))
     .sort((a,b) => String(b.occurred_at).localeCompare(String(a.occurred_at)))
     .map(entry => ({ name: entry.record_name, at: entry.occurred_at, change: entry.summary, detail: entry.detail }));
+  const blendCoverage=analyzeBlendCoverage(ctx);
   return {
     kpis: [
       { label: "Pipes with a specialization", value: specialized.length, sub: percent(specialized.length,pipes.length)+"% of "+pipes.length+" pipes" },
@@ -125,6 +127,7 @@ export function analyzeSpecializations(ctx) {
       { id: "coverage", type: "bar", title: "Modeled cellar coverage by pipe", data: [{name:"Strong fit",value:supported.length},{name:"No strong fit",value:noStrong.length},{name:"Not evaluated",value:pipes.length-evaluated.length}], drillIds: {"Strong fit":supported.map(keyOf),"No strong fit":noStrong.map(keyOf),"Not evaluated":rows.filter(row=>!row.evaluated).map(keyOf)} },
     ],
     tables: [
+      ...(blendCoverage.tables||[]).filter(t=>["underrepresented-blends","identical-top-five","coverage-scenarios"].includes(t.id)),
       { id: "designations", title: "Designation coverage and concentration", columns:[col("name","Designation"),col("pipes","Pipes","number"),col("share","Share of pipes","percent"),col("evaluated","Evaluated","number"),col("covered","Strong fit pipes","number"),col("strongBlends","Unique strong blends","number"),col("meanBest","Mean best /10","number")], rows:groupRows, note:"Counts overlap for multi-designation pipes. Compatibility is calculated for each entire pipe, not independently for each tag." },
       { id: "pipe-detail", title: "Every pipe: designation and logged history", columns:[col("name","Pipe"),col("maker","Maker"),col("shape","Shape"),col("focus","Designation"),col("physical","Recorded physical profile"),col("completeness","Measurement coverage"),col("aliases","Grouped equivalent labels"),col("sessions","Logs","number"),col("last","Last logged","date")], rows },
       { id: "physical-overlap", title: "Shared labels: physical differentiation", columns:[col("name","Pipe records"),col("overlap","Shared labels"),col("status","Assessment"),col("differences","Recorded differences"),col("missing","Unavailable comparison fields")], rows:overlapRows, note:"Similar catalog labels do not prove physical redundancy; no missing data is imputed." },
@@ -137,6 +140,7 @@ export function analyzeSpecializations(ctx) {
       { id: "changes", title: "Recorded specialization changes", columns:[col("name","Pipe"),col("at","Date","date"),col("change","Change"),col("detail","Recorded detail")], rows:changeRows },
     ],
     insights: [
+      ...(blendCoverage.insights||[]),
       { title:"Explicit collector preferences", text:describeCatalogPreferences(ctx.userProfile||{}).join("; ") || "No explicit preferences recorded." },
       { title:"Designation coverage", text:specialized.length+" of "+pipes.length+" pipes have a recorded designation; "+multiple.length+" have more than one. The collection has "+groups.size+" distinct designation(s) across "+specialized.reduce((sum,row)=>sum+row.focusCount,0)+" assignment(s)." },
       { title:"Concentration", text:groupRows.length ? groupRows[0].name+" appears on "+groupRows[0].pipes+" pipe(s) ("+groupRows[0].share+"%). "+groupRows.filter(row=>row.pipes===1).length+" designations appear on just one pipe. Overlap alone does not imply redundancy." : "No designation distribution can be established." },

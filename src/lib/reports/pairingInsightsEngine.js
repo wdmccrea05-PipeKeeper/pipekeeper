@@ -229,6 +229,9 @@ export function buildPairingInsights({
         manufacturer: blend.manufacturer || "",
         score: round1(result?.score),
         confidence: result?.confidence ?? null,
+        technicalScore: result?.technicalScore ?? null,
+        personalFit: result?.personalFit ?? null,
+        componentScores: Object.fromEntries(Object.entries(result?.components || {}).map(([key,value])=>[key,value.score])),
         why: buildMatchWhy(blend, result, normalized),
         sessions: blendUsage.get(blend.id)?.sessions || 0,
       }))

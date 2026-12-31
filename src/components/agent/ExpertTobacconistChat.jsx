@@ -1933,8 +1933,8 @@ export default function ExpertTobacconistChat({
           const rows=result.tables.find(t=>t.id==='every-blend')?.rows||[];
           const scenarios=result.tables.find(t=>t.id==='coverage-scenarios')?.rows||[];
           const clean=v=>String(v??'—').replace(/[|\r\n]/g,' ');
-          const content=result.empty||['### Blend Coverage & Specialization Review',result.insights.map(i=>i.text).join(' '),'**Every blend record:** highest modeled association, including ties, with historical frequency kept separate.','| Blend | Coverage | Highest modeled pipe record | Score | Alternate catalog view |\n|---|---|---|---|---|\n'+rows.map(r=>'| '+[r.name,r.category,r.bestPipe,r.score==null?'Not evaluated':r.score.toFixed(1),r.secondary].map(clean).join(' | ')+' |').join('\n'),'### Duplicate ranking groups and hypothetical classifications',scenarios.length?scenarios.map(s=>'- **'+clean(s.name)+'**: '+clean(s.from)+' → '+clean(s.to)+'; additional represented records: '+clean(s.gained)+'. '+s.evidence).join('\n'):'No no-loss, history-supported catalog changes established. Review the full report for the group evidence.',result.disclosures.join(' ')].join('\n\n');
-          const actions=scenarios.flatMap(s=>{
+          const content=result.empty||['### Blend Coverage & Specialization Review',result.insights.map(i=>i.text).join(' '),'**Every blend record:** highest modeled association, including ties, with historical frequency kept separate.','| Blend | Coverage | Highest modeled pipe record | Score | Alternate catalog view |\n|---|---|---|---|---|\n'+rows.map(r=>'| '+[r.name,r.category,r.bestPipe,r.score==null?'Not evaluated':r.score.toFixed(1),r.secondary].map(clean).join(' | ')+' |').join('\n'),'### Duplicate ranking groups and hypothetical classifications',scenarios.length?scenarios.map(s=>'- **'+clean(s.name)+'**: '+clean(s.from)+' → '+clean(s.to)+'; additional represented records: '+clean(s.gained)+'. '+s.evidence).join('\n'):'No no-loss, evidence-supported catalog changes established. Review the full report for the group evidence.',result.disclosures.join(' ')].join('\n\n');
+          const actions=scenarios.filter(s=>s.approvalEligible).flatMap(s=>{
             const pipe=data.pipes.find(p=>p.id===s.id);
             const [action]=buildSpecializationActions({pipe,review:{alternatives:[{classification:s.to,confidence:'low',basis:'independent catalog scenario',rationale:s.evidence}]}});
             if(!action)return [];
@@ -1962,8 +1962,29 @@ export default function ExpertTobacconistChat({
           const data = await Promise.all(requested.map(key => loadStrategyRecords(base44.entities, profile, activeModules, key)));
           if (cancelRef.current) return;
           const preferences = requested.includes("pipekeeper") ? await getCanonicalUserProfile({userId:profile.id,userEmail:profile.email}) : null;
-          const review = buildCollectionClassificationReview(Object.assign({userProfile:catalogPreferences(profile,preferences?.profile)}, ...data), scope, activeModules);
-          const actions = review.actions;
+          const catalogData=Object.assign({userProfile:catalogPreferences(profile,preferences?.profile)}, ...data);
+          const review = buildCollectionClassificationReview(catalogData, scope, activeModules);
+          let actions = review.actions;
+          if (requested.includes('pipekeeper')) {
+            const coverage=runReport('blend-coverage',buildReportContext({data:catalogData,userProfile:catalogData.userProfile}));
+            if(!coverage.empty){
+              const scenarios=coverage.tables.find(t=>t.id==='coverage-scenarios')?.rows||[];
+              const dupes=coverage.tables.find(t=>t.id==='identical-top-five')?.rows||[];
+              const gaps=coverage.tables.find(t=>t.id==='underrepresented-blends')?.rows||[];
+              review.content+='\n\n### Blend-first coverage and redundant rankings\n'+coverage.insights.map(i=>i.text).join(' ')+'\n\n'+(dupes.length?dupes.map(r=>'- '+r.name+': '+r.status).join('\n'):'No identical top-five groups.')+'\n\n'+(gaps.length?'Outside top fives: '+gaps.map(r=>r.name+' ('+r.bestPipe+'; '+r.score+'/10)').join('; '):'No evaluated blend is outside every top five.')+'\n\n'+(scenarios.length?scenarios.map(r=>'- '+r.name+': '+r.from+' → '+r.to+'; additional represented records: '+r.gained+'. '+r.evidence).join('\n'):'No evidence-backed no-loss coverage changes established.')+'\n\nOpen Blend Coverage & Specialization Review under Reports for all records and component evidence.';
+              if(/redundan|overlap|coverage|reassign|respeciali[sz]|top.?five|top.?5/i.test(text)){
+                // On collection optimization questions, only offer changes supported by coverage comparisons.
+                actions=scenarios.filter(s=>s.approvalEligible).flatMap(s=>{
+                  const pipe=catalogData.pipes.find(p=>p.id===s.id);
+                  const [action]=buildSpecializationActions({pipe,review:{alternatives:[{classification:s.to,confidence:'low',basis:'independent catalog scenario',rationale:s.evidence}]}});
+                  if(!action)return [];
+                  action.title='Review catalog classification for '+s.name;
+                  action.defaultSelected=false;action.targets[0].expected={focus:s.expected};action.targets[0].patch={focus:s.next};
+                  action.alternatives=action.alternatives.map(a=>({...a,patch:{focus:s.next}}));return [action];
+                });
+              }
+            }
+          }
           setEntityContext(prev => ({ ...prev, subject: null, topicIntent: 'collection_classification' }));
           setMessages(prev => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: review.content,
             ...(actions.length ? { actions, actionState: 'idle', actionResult: null, ...initialActionState(actions) } : {}) }]);
