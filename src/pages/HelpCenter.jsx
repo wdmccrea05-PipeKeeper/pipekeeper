@@ -22,8 +22,10 @@ export default function HelpCenter() {
   const {enabled,isLoading:modulesLoading}=useEnabledModules();
   const guides=beginnerModules(enabled);
   const [activeTab, setActiveTab] = useState(()=>requested?'beginners':'tutorials');
+  const [eventArticle,setEventArticle]=useState(null);
+  useEffect(()=>{const handle=e=>{if(e.detail?.id){setEventArticle(e.detail.id);setActiveTab('tutorials');}};window.addEventListener('help:navigate',handle);return()=>window.removeEventListener('help:navigate',handle);},[]);
   const [guide,setGuide]=useState(requested);
-  useEffect(()=>{if(requested){setActiveTab('beginners');setGuide(requested);}else if(articleId)setActiveTab('tutorials');},[requested,articleId]);
+  useEffect(()=>{if(requested){setActiveTab('beginners');setGuide(requested);}else if(articleId){setEventArticle(null);setActiveTab('tutorials');}},[requested,articleId]);
   const activeGuide=guides.includes(guide)?guide:guides[0];
 
   return (
@@ -121,7 +123,7 @@ export default function HelpCenter() {
               </CardHeader>
               <CardContent>
                 {user ? (
-                  <TutorialSelector user={user} subscription={subscription} initialArticleId={articleId}/>
+                  <TutorialSelector user={user} subscription={subscription} initialArticleId={eventArticle||articleId}/>
                 ) : (
                   <p className="text-[#D7C9B2]/70">
                     {t('help.loginForTutorials', 'Sign in to access personalized tutorials')}

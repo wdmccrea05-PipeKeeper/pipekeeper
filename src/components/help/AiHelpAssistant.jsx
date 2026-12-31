@@ -66,9 +66,9 @@ export default function AiHelpAssistant() {
 
       const docsBlock = context
         ? `You have access to the following CollectionKeeper help articles. Base your answer on these:\n\n${context}`
-        : 'No specific help articles matched this query, but answer from your general knowledge of CollectionKeeper.';
+        : 'No specific help articles matched this query. Do not invent app controls; direct the collector to Help or Support.';
 
-      const prompt = `You are a helpful support assistant for CollectionKeeper — a pipe, tobacco, and whiskey collection management app.
+      const prompt = `You are a helpful support assistant for CollectionKeeper — a pipe, cigar, whiskey and wine collection management app.
 
 ${docsBlock}
 
@@ -78,6 +78,8 @@ User question: ${question}
 
 Instructions:
 - Answer clearly and specifically using the help articles above.
+- Keep tobacco and alcohol material educational and focused on cataloging, preservation, history and safety. Do not provide consumption coaching, cadence or duration targets, or suggest starting, increasing, or resuming use.
+- Distinguish recorded values from estimates; no claim of verified suitability or medical safety.
 - Use markdown formatting (bold, lists) for readability.
 - If steps are involved, use a numbered list.
 - At the end, briefly mention which help article(s) you used (title only).

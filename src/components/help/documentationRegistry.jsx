@@ -1113,10 +1113,10 @@ export function searchHelpArticles(rawQuery) {
   const qWords = q.split(' ').filter(Boolean).map(stem);
 
   // Check topic shortcut first
-  const shortcutKey = Object.keys(TOPIC_SHORTCUTS).find(k => {
-    const nk = normalise(k);
-    return q.includes(nk) || nk.includes(q);
-  });
+  if(!q)return [];
+  const shortcutKey = Object.keys(TOPIC_SHORTCUTS)
+    .filter(k=>normalise(k)===q||q.includes(normalise(k))||normalise(k).includes(q))
+    .sort((a,b)=>Number(normalise(b)===q)-Number(normalise(a)===q)||normalise(b).length-normalise(a).length)[0];
 
   const results = HELP_ARTICLES.map(article => {
     let score = 0;
