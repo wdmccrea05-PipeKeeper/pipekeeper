@@ -21,16 +21,21 @@ export function normalizeGTIN(value) {
   return sum % 10 === 0 ? gtin : null;
 }
 
-function safeReferenceCandidate(row, itemType, originalCode) {
-  if (!row || row.kind !== itemType || !row.id || !row.name?.trim?.() || !row.maker?.trim?.() ||
-      !row.verified_at || !Number.isFinite(Date.parse(row.verified_at)) ||
-      !row.source_url?.startsWith?.('https://') || !row.source_name?.trim?.()) return null;
+function safeSpecifications(row, itemType) {
   const specs = {};
   for (const field of FIELDS[itemType]) {
     const value = row.specifications?.[field];
     if ((typeof value === 'string' && value.trim() && value.length <= 500) ||
         (typeof value === 'number' && Number.isFinite(value))) specs[field] = value;
   }
+  return specs;
+}
+
+function safeReferenceCandidate(row, itemType, originalCode) {
+  if (!row || row.kind !== itemType || !row.id || !row.name?.trim?.() || !row.maker?.trim?.() ||
+      !row.verified_at || !Number.isFinite(Date.parse(row.verified_at)) ||
+      !row.source_url?.startsWith?.('https://') || !row.source_name?.trim?.()) return null;
+  const specs = safeSpecifications(row, itemType);
   const raw = { ...specs, name: row.name, maker: row.maker, _inputBarcode: originalCode };
   if (itemType === 'wine') raw.producer = row.maker;
   if (itemType === 'pipe') raw.identified_maker = row.maker;
@@ -76,3 +81,121 @@ export async function lookupCommercialReference(code, itemType, { fetchImpl = gl
   }
 }
 
+
+
+// Only a user-submitted product-name query is sent to this public read-only RPC.
+// Do not send account identity, personal notes, authentication tokens or collection records.
+function normalizeProductQuery(query) {
+  if (typeof query !== 'string') return null;
+  const trimmed = query.trim();
+  if (trimmed.length < 3 || trimmed.length > 160 || /[\x00-\x1f\x7f@]/.test(trimmed) ||
+      /(?:https?:\/\/|www\.)/i.test(trimmed) || !/[\p{L}\p{N}]/u.test(trimmed)) return null;
+  return trimmed;
+}
+
+function nameIdentity(value) {
+  return String(value || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function safeNameResult(row, itemType, query) {
+  if (!row || typeof row.id !== 'string' || typeof row.verified_at !== 'string') return null;
+  const candidate = safeReferenceCandidate(row, itemType, '');
+  if (!candidate) return null;
+  const source = new URL(candidate.reference.sourceUrl);
+  if (source.protocol !== 'https:' || source.username || source.password || !source.hostname) return null;
+
+  const specs = safeSpecifications(row, itemType);
+  const { reference } = candidate;
+  const brandField = { pipe: 'maker', blend: 'manufacturer', bottle: 'distillery', cigar: 'brand', wine: 'producer' }[itemType];
+  const raw = {
+    ...specs,
+    name: candidate.name,
+    [brandField]: candidate.maker,
+    source_url: reference.sourceUrl,
+    source_domain: source.hostname,
+    _reference: reference,
+  };
+
+  // Quick Add uses metadata as its confirmation payload. Preserve the evidence
+  // in notes/description as well as the machine-readable reference object.
+  const datedSource = reference.sourceName + ' (verified ' + reference.verifiedAt.slice(0, 10) + ')';
+  const detailSentences = [];
+  if (reference.variant) detailSentences.push('Catalog variant: ' + reference.variant + '.');
+  if (itemType === 'pipe') {
+    const design = [specs.bowl_style, specs.shank_shape, specs.bend, specs.size_class, specs.bowl_material, specs.stem_material, specs.finish].filter(Boolean);
+    if (design.length) detailSentences.push('Published design details: ' + design.join(', ') + '.');
+    raw.line_series = specs.line_or_series || specs.model_or_series || '';
+    const dimensions = [
+      ['bowl_diameter_mm', 'chamber diameter', 'mm'], ['bowl_depth_mm', 'chamber depth', 'mm'],
+      ['bowl_width_mm', 'outer bowl width', 'mm'], ['bowl_height_mm', 'bowl height', 'mm'],
+      ['length_mm', 'overall length', 'mm'], ['weight_grams', 'weight', 'g'],
+    ].filter(([key]) => typeof specs[key] === 'number' && specs[key] > 0)
+      .map(([key, label, unit]) => label + ' ' + specs[key] + ' ' + unit);
+    if (dimensions.length) detailSentences.push('Published model measurements: ' + dimensions.join(', ') + '.');
+    raw.evidence_used = [datedSource + ': ' + reference.sourceUrl];
+  }
+  if (itemType === 'bottle' && specs.edition) detailSentences.push('Published edition: ' + specs.edition + '.');
+  if (itemType === 'blend' && Array.isArray(row.specifications?.components)) {
+    const components = row.specifications.components;
+    if (components.length <= 20 && components.every(value => typeof value === 'string' && value.trim() && value.length <= 100))
+      detailSentences.push('Published components: ' + components.join(', ') + '.');
+  }
+  if (itemType === 'cigar') {
+    if (specs.factory) detailSentences.push('Published factory: ' + specs.factory + '.');
+    const dimensions = [
+      specs.length_inches && 'length ' + specs.length_inches + ' in',
+      specs.ring_gauge && 'ring gauge ' + specs.ring_gauge,
+    ].filter(Boolean);
+    if (dimensions.length) detailSentences.push('Published dimensions: ' + dimensions.join(', ') + '.');
+  }
+  detailSentences.push('Verified catalog reference: ' + datedSource + '. ' + reference.sourceUrl);
+  detailSentences.push('Review the model and variant against your own item.');
+  raw.description = detailSentences.join(' ');
+
+  const q = nameIdentity(query);
+  // Never equate source verification to ownership/identity certainty, especially
+  // if a typed query only matches a prefix or omits a variant/vintage.
+  const identities = [
+    candidate.name,
+    candidate.maker + ' ' + candidate.name,
+    candidate.name + ' ' + reference.variant,
+    candidate.maker + ' ' + candidate.name + ' ' + reference.variant,
+  ].map(nameIdentity);
+  const includesVariant = !reference.variant || q.includes(nameIdentity(reference.variant));
+  const exact = identities.includes(q) && includesVariant &&
+    (itemType !== 'wine' || (specs.vintage && q.split(' ').includes(String(specs.vintage))));
+  return { raw, reference, exact };
+}
+
+/**
+ * Returns verified reference matches (not an automatically selected item).
+ * Null indicates a miss, malformed response or service outage: callers can fall
+ * back to existing online enrichment. Multiple variants are preserved.
+ */
+export async function lookupCommercialReferenceName(query, itemType, { fetchImpl = globalThis.fetch, timeoutMs = 2500, url = REFERENCE_URL, key = REFERENCE_KEY, maxResults = 10 } = {}) {
+  const pQuery = normalizeProductQuery(query);
+  if (!pQuery || !KINDS.has(itemType) || !url || !key || typeof fetchImpl !== 'function') return null;
+  // Allow at least two matches even when a caller requests one: otherwise an
+  // ambiguous query could incorrectly appear to identify a single edition.
+  const limit = Math.max(2, Math.min(10, Number.isFinite(maxResults) ? Math.floor(maxResults) : 10));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(url + '/rest/v1/rpc/lookup_catalog_name', {
+      method: 'POST', credentials: 'omit',
+      headers: { apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_query: pQuery, p_kind: itemType, p_limit: limit }), signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const rows = await response.json();
+    if (!Array.isArray(rows) || !rows.length || rows.length > limit) return null;
+    const matches = rows.map(row => safeNameResult(row, itemType, pQuery));
+    if (matches.some(x => !x) || new Set(matches.map(x => x.reference.id)).size !== matches.length) return null;
+    return matches;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

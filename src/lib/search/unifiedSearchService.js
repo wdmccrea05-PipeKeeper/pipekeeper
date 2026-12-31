@@ -4,7 +4,8 @@
  * Main search service used by Quick Add (bottle / blend / pipe / cigar) and
  * the image suggestion flow.
  *
- * All search requests go through:
+ * On catalog-name hits, return documented public reference records for explicit confirmation.
+ * Other search requests go through:
  *   1. Query building (searchQueries)
  *   2. LLM call via base44 with internet context
  *   3. Result normalisation (searchAdapters)
@@ -22,7 +23,8 @@ import {
   QUICK_ADD_RESPONSE_SCHEMA,
   IMAGE_SEARCH_RESPONSE_SCHEMA,
 } from './searchQueries.js';
-import { normalizeLLMResults, normalizeImageResult } from './searchAdapters.js';
+import { normalizeLLMResult, normalizeLLMResults, normalizeImageResult } from './searchAdapters.js';
+import { lookupCommercialReferenceName } from '@/components/identify/referenceLookup.js';
 import { rankResults } from './searchRanking.js';
 import { trackedInvokeLLM } from '@/lib/integrationTelemetry';
 import {
@@ -142,15 +144,40 @@ async function callLLM(prompt, schema, attribution = {}) {
  * On failure or empty response, returns { results: [], noResults: true }.
  *
  * @param {string} query      - User's free-text search query
- * @param {'bottle'|'blend'|'pipe'|'cigar'} itemType
+ * @param {'bottle'|'blend'|'pipe'|'cigar'|'wine'} itemType
  * @param {{ maxResults?: number }} [options]
  * @returns {Promise<{ results: Object[], noResults: boolean }>}
  */
 export async function searchForRecord(query, itemType, options = {}) {
-  const { maxResults = 10 } = options;
+  const { maxResults = 10, skipReference = false } = options;
   const trimmed = query?.trim();
 
   if (!trimmed) return { results: [], noResults: true, errorCategory: null, userMessage: null };
+
+  // Reference-first typed Quick Add: one inexpensive, bounded read. A hit
+  // never triggers a duplicate paid AI query. The user still selects a result
+  // and confirms before creating a personal record.
+  const references = skipReference ? null : await lookupCommercialReferenceName(trimmed, itemType, { maxResults });
+  if (references?.length) {
+    const ambiguous = references.length > 1;
+    const results = references.map(({ raw, reference, exact }) => {
+      const normalized = normalizeLLMResult(raw, itemType);
+      const isExactMatch = !ambiguous && exact;
+      return {
+        ...normalized,
+        id: 'reference_' + reference.id,
+        subtitle: [normalized.subtitle, reference.variant].filter(Boolean).join(' · '),
+        reference,
+        confidenceScore: isExactMatch ? 90 : 60,
+        confidenceLabel: isExactMatch ? 'High' : 'Medium',
+        confidenceReason: ambiguous
+          ? 'Several verified catalog records match. Compare the model and edition before selecting.'
+          : 'Verified catalog source. Confirm the model and any variant against your own item.',
+        isExactMatch,
+      };
+    });
+    return { results, noResults: false, errorCategory: null, userMessage: null, referenceSource: true };
+  }
 
   const feature = `quick_add.${itemType}.search`;
   const normalizedQuery = normalizeQueryForTelemetry(trimmed);
