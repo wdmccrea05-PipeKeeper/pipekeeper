@@ -1,6 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { storageLabelTranslations } from '../../components/i18n/locales/storageLabels.jsx';
 import { buildWineZones, buildHumidorZones } from './storageZones.js';
 import { buildStorageLabelChoices, selectedStorageLabels, buildStoragePrintLabels, MAX_STORAGE_LABELS } from './storageLabels.js';
 import { createPrintableTobaccoLabelsHtml } from './tobaccoLabels.js';
@@ -135,8 +136,6 @@ test('print integration is opt-in on fresh owner-scoped maps, local only, and se
 });
 
 test('all 10 supported languages provide complete print strings and a label-limit interpolation', async () => {
-  const source = readFileSync(new URL('../../components/i18n/locales/storageLabels.jsx', import.meta.url), 'utf8');
-  const { storageLabelTranslations } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
   assert.equal(Object.keys(storageLabelTranslations).length, 10);
   const keys = Object.keys(storageLabelTranslations.en.storageLabels);
   for (const { storageLabels } of Object.values(storageLabelTranslations)) {

@@ -1,6 +1,8 @@
 import {describe,it,expect,vi} from 'vitest';
 import {CATALOG_KINDS,buildCatalogProposal,scanCatalog,commitCatalogProposal,
   loadCatalogCheck,saveCatalogCheck,catalogCheckDue,CHECK_INTERVAL} from './catalogEnrichment';
+import {inferBlendFamily,inferAromaticFromFields} from '@/components/utils/pairingScoreCanonical';
+import {pipeEditionEvidence} from '@/lib/valuation/pipeEditionEvidence';
 import {lookupCommercialReferenceName} from '@/components/identify/referenceLookup';
 const user={id:'owner',email:'owner@example.com'};
 const date='2026-12-31T12:00:00Z';
@@ -24,6 +26,21 @@ describe('catalog-first enrichment',()=>{
     const p=getProposal();
     expect(p.identity).toBe('exact');
     expect(p.rows.map(r=>r.key)).toEqual(['blend_type','tobacco_components']);
+  });
+  it('uses the documented Burley category rather than reclassifying incidental Virginia and Perique ingredients',()=>{
+    const blend={...record(),blend_type:'Burley',blend_family:'vaper',tobacco_components:['Burley','Virginia','Perique']};
+    expect(inferBlendFamily(blend,inferAromaticFromFields(blend),blend.tobacco_components)).toBe('burley');
+  });
+  it('allows edition size with approval and does not change individual dimensions or assign a shape',async()=>{
+    const pipe=record({id:'p',name:'Pipe of the Year 2026 — Canada in Space',maker:'Brigham',finish:'Sandblast',bowl_diameter_mm:20.07,shape:'Egg',edition_size:null});
+    const ref=match({name:pipe.name,maker:'Brigham',production_count:125,release_year:2026,bowl_diameter_mm:20.1,finish:'Sandblast'},'2026 numbered edition, 125 pieces');
+    const p=buildCatalogProposal('pipe',pipe,[ref]).proposal;
+    expect(p.rows.map(r=>r.key)).toEqual(['production_count']);
+    expect(p.identity).toBe('confirmVariant');
+    const {api}=fakeApi({Pipe:[pipe]});
+    const result=await commitCatalogProposal(api,user,p,{keys:['production_count'],confirmed:true,lookupFn:async()=>[ref]});
+    expect(api.entities.Pipe.update).toHaveBeenCalledWith('p',{edition_size:125});
+    expect(pipeEditionEvidence(result.updated)).toMatchObject({count:125,limited:true,difficulty:'hard'});
   });
   it('requires individual confirmation for an unresolved cut',()=>{
     expect(getProposal(record({cut:''})).identity).toBe('confirmVariant');
