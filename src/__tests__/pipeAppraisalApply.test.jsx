@@ -1,0 +1,74 @@
+import React from 'react';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
+import { appraisalAmount, applyPipeAppraisal } from '@/lib/valuation/applyPipeAppraisal';
+import { computeCurrentValue } from '@/components/valuation/valueEngine';
+import { computeGlobalBenchmark } from '@/lib/valuation/valuationEngine';
+import ValueLookup from '@/components/ai/ValueLookup';
+const mocks=vi.hoisted(()=>({invoke:vi.fn(),success:vi.fn(),error:vi.fn()}));
+vi.mock('@/lib/integrationTelemetry',()=>({trackedInvokeLLM:mocks.invoke}));
+vi.mock('@/components/i18n/safeTranslation',()=>({useTranslation:()=>({t:(k,f)=>f||({'matching.lookupCurrentValue':'Look up current value','matching.applyThisValue':'Apply This Value','matching.marketFactors':'Market Factors','matching.comparableSales':'Comparable Sales','matching.importantNotes':'Important Notes'}[k]||k)})}));
+vi.mock('@/lib/currency/useCurrency',()=>({useCurrency:()=>({formatFromBase:n=>'$'+Number(n).toFixed(2)})}));
+vi.mock('@/components/hooks/useCurrentUser',()=>({useCurrentUser:()=>({user:{email:'collector@example.test'}})}));
+vi.mock('@/components/utils/moduleEntitlements',()=>({hasModuleProAccess:()=>true}));
+vi.mock('@/components/subscription/UpgradePrompt',()=>({default:()=>null}));
+vi.mock('sonner',()=>({toast:{success:mocks.success,error:mocks.error}}));
+const pipe={id:'pipe1',name:'Fixture pipe',created_by:'collector@example.test',estimated_value:338};
+const appraisal={estimated_value_mid:340.25,estimated_value_low:300,estimated_value_high:380,confidence:'medium',market_factors:['Recorded condition'],comparable_sales:'No confirmed sales',notes:'Keep provenance'};
+beforeEach(()=>{cleanup();vi.clearAllMocks();mocks.invoke.mockResolvedValue(appraisal);});
+describe('apply an accepted pipe appraisal',()=>{
+ it('validates positive USD amounts and keeps cents',()=>{
+  expect(appraisalAmount(340.25)).toBe(340.25);
+  for(const v of [null,'',false,undefined,NaN,Infinity,-10,0,'$340',0.001])expect(appraisalAmount(v)).toBeNull();
+ });
+ it('persists only the estimated value, re-reads it, and updates both valuation engines',async()=>{
+  let record={...pipe};
+  const read=vi.fn(async()=>({...record}));
+  const update=vi.fn(async(_entity,_id,patch)=>{record={...record,...patch};});
+  const result=await applyPipeAppraisal({pipeId:pipe.id,userEmail:pipe.created_by,value:340.25,update,read});
+  expect(update).toHaveBeenCalledWith('Pipe',pipe.id,{estimated_value:340.25},pipe.created_by);
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(result.estimated_value).toBe(340.25);
+  expect(computeCurrentValue(result,'pipekeeper')).toBe(340.25);
+  expect(computeGlobalBenchmark(result,'pipe').value).toBe(340.25);
+ });
+ it('refuses a non-owner, invalid amount, failed save and incorrect read-back',async()=>{
+  const update=vi.fn();
+  const read=vi.fn(async()=>({...pipe}));
+  await expect(applyPipeAppraisal({pipeId:pipe.id,userEmail:'other@example.test',value:340,update,read})).rejects.toThrow('verified');
+  await expect(applyPipeAppraisal({pipeId:pipe.id,userEmail:pipe.created_by,value:0,update,read})).rejects.toThrow('valid');
+  expect(update).not.toHaveBeenCalled();
+  update.mockRejectedValueOnce(new Error('write failed'));
+  await expect(applyPipeAppraisal({pipeId:pipe.id,userEmail:pipe.created_by,value:340,update,read})).rejects.toThrow('write failed');
+  await expect(applyPipeAppraisal({pipeId:pipe.id,userEmail:pipe.created_by,value:340,update,read})).rejects.toThrow('could not be verified');
+ });
+ it('disables duplicate clicks until the persisted result arrives, then displays the verified value',async()=>{
+  let finish;
+  const onUpdateValue=vi.fn(()=>new Promise(resolve=>{finish=resolve;}));
+  render(<ValueLookup pipe={pipe} onUpdateValue={onUpdateValue}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Look up current value'}));
+  const apply=await screen.findByRole('button',{name:'Apply This Value'});
+  fireEvent.click(apply);fireEvent.click(apply);
+  expect(onUpdateValue).toHaveBeenCalledTimes(1);
+  expect(apply).toBeDisabled();
+  expect(mocks.success).not.toHaveBeenCalled();
+  await act(async()=>{finish({...pipe,estimated_value:340.25});});
+  expect(await screen.findByRole('status')).toHaveTextContent('Saved to this pipe: $340.25');
+  expect(screen.getByRole('button',{name:'Value applied'})).toBeDisabled();
+  expect(screen.getByText('Recorded condition').parentElement).toHaveStyle({color:'#E7E1D6'});
+  expect(screen.getByText('No confirmed sales')).toHaveStyle({color:'#E7E1D6'});
+  expect(screen.getByText('Keep provenance')).toHaveStyle({color:'#E7E1D6'});
+ });
+ it('shows an error rather than success and permits retry when the database amount does not match',async()=>{
+  const onUpdateValue=vi.fn().mockResolvedValueOnce(pipe).mockResolvedValueOnce({...pipe,estimated_value:340.25});
+  render(<ValueLookup pipe={pipe} onUpdateValue={onUpdateValue}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Look up current value'}));
+  const apply=await screen.findByRole('button',{name:'Apply This Value'});
+  fireEvent.click(apply);
+  expect(await screen.findByRole('alert')).toHaveTextContent('could not be verified');
+  expect(mocks.success).not.toHaveBeenCalled();
+  expect(apply).toBeEnabled();
+  fireEvent.click(apply);
+  await waitFor(()=>expect(mocks.success).toHaveBeenCalledTimes(1));
+ });
+});

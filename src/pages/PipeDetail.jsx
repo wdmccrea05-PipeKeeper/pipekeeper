@@ -689,7 +689,7 @@ export default function PipeDetail() {
     });
     setPipe(previous => previous?.id === fresh.id ? fresh : previous);
     invalidatePipeQueries(queryClient, user.email);
-    queryClient.invalidateQueries({ predicate: q => ['rc-pipes', 'valuation-center', 'collection-hub', 'collection-summary'].includes(q.queryKey[0]) });
+    queryClient.invalidateQueries({ predicate: q => ['rc-pipes', 'valuation-center', 'collection-hub-dashboard', 'collection-summary'].includes(q.queryKey[0]) });
     return fresh;
   };
 
