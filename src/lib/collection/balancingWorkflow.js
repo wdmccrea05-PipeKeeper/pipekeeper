@@ -106,8 +106,8 @@ export function createBalancingPlan(data,profile,goal) {
   const pipes=new Map((data.pipes||[]).map(p=>[p.id,p]));
   const preferred=report.tables.find(t=>t.id==='coverage-scenarios')?.rows||[];
   const pool=report.balancingCandidates?.length?report.balancingCandidates:preferred;
-  const candidates=rankSpecializationScenarios(pool.filter(s=>s.approvalEligible),selectedProfile.specialization_goal);
-  const proposed=(s,p)=>({id:s.id,name:s.name,expected:p.focus||[],next:s.next,reason:s.evidence,cutOnly:false,history:historicalCaution(p,s.next,data),evidenceFit:s.evidenceFit, family:s.family, familyLogs:s.logs, familyJournal:s.familyJournal, relevantBlendNames:s.relevantBlendNames||[], approvalEligible:s.approvalEligible});
+  const candidates=rankSpecializationScenarios(pool.filter(s=>s.approvalEligible||s.verificationEligible),selectedProfile.specialization_goal);
+  const proposed=(s,p)=>({id:s.id,name:s.name,expected:p.focus||[],next:s.next,reason:s.evidence,cutOnly:false,history:historicalCaution(p,s.next,data),evidenceFit:s.evidenceFit, family:s.family, familyLogs:s.logs, familyJournal:s.familyJournal, relevantBlendNames:s.relevantBlendNames||[], approvalEligible:s.approvalEligible,verificationRequired:!s.approvalEligible&&s.verificationEligible});
   let current=evaluator.baseline;
   // Start with evidence-supported candidates from every pipe, not only the
   // highest scoring (possibly unapprovable) option in each duplicate group.
@@ -118,6 +118,8 @@ export function createBalancingPlan(data,profile,goal) {
     if(!check.ok)continue;
     const marginal=marginalImpact(current,check.after);
     if(!meaningful(marginal)||marginal.gain<0||marginal.strategyGain<0||marginal.additionalThree<0)continue;
+    if(s.verificationEligible&&!s.approvalEligible&&selectedProfile.specialization_goal==="coverage"&&marginal.gain<=0)continue;
+    if(s.verificationEligible&&!s.approvalEligible&&selectedProfile.specialization_goal==="differentiation"&&marginal.differentiation+marginal.topThreeReduction<=0)continue;
     suggestions.push({...proposal,impact:marginal});current=check.after;
   }
   for(const s of preferred){
