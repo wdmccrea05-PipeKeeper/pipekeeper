@@ -31,25 +31,25 @@ describe('collection-wide Curator classification', () => {
     const logs = ['a','c','e'].flatMap(pipe_id => Array.from({length:5},(_,i)=>({id:pipe_id+i,pipe_id,blend_id:'v'})));
     const context = {pipes,blends,smokingLogs:logs,pairingMatrixPairings:[{score:9.9}]};
     const before = JSON.stringify(context);
-    const {content,actions} = buildCollectionClassificationReview(context,['pipekeeper'],{pipekeeper:true});
+    const {content,actions,hypotheticals} = buildCollectionClassificationReview(context,['pipekeeper'],{pipekeeper:true});
     expect(content).toContain('4 active pipe records');
     expect(content).toContain('english** (3): A, B, E');
     expect(content).toContain('English 3→2');
     expect(content).toContain('Virginia 0→1');
     expect(content).toContain('Flake specialist');
     expect(content).not.toContain('9.9');
-    expect(actions).toHaveLength(2);
-    expect(actions[0].defaultSelected).toBe(false);
-    expect(actions[0].targets[0]).toMatchObject({recordId:'a',expected:{focus:['English']},patch:{focus:['Virginia']}});
-    expect(actions[1].targets[0].patch.focus).toEqual(['Flake specialist', 'Virginia']);
+    expect(actions).toEqual([]);
+    expect(hypotheticals).toHaveLength(2);
+    expect(hypotheticals[0]).toMatchObject({id:'a',current:['English'],next:['Virginia']});
+    expect(hypotheticals[1].next).toEqual(['Flake specialist', 'Virginia']);
     expect(JSON.stringify(context)).toBe(before);
   });
   it('preserves other labels when comparing a single overlapping label', () => {
     const context = {pipes:[{id:'a',name:'A',focus:['English','custom']},{id:'b',name:'B',focus:['English','Aromatic']}],blends:[{id:'v',blend_type:'Virginia'}],smokingLogs:[{pipe_id:'a',blend_id:'v'}]};
     const result = buildCollectionClassificationReview(context,['pipekeeper'],{pipekeeper:true});
-    expect(result.actions[0].targets[0].patch.focus).toEqual(['custom','Virginia']);
-    expect(result.actions[0].targets[0].expected.focus).toEqual(['English','custom']);
-    expect(result.actions[0].defaultSelected).toBe(false);
+    expect(result.hypotheticals[0].next).toEqual(['custom','Virginia']);
+    expect(result.hypotheticals[0].current).toEqual(['English','custom']);
+    expect(result.actions).toEqual([]);
     expect(result.content).toContain('English 2→1');
   });
   it('never proposes a conflicting aromatic label or removes an explicit non-aromatic designation', () => {
@@ -57,14 +57,16 @@ describe('collection-wide Curator classification', () => {
     const blends = [{id:'ar',blend_type:'Aromatic'},{id:'v',blend_type:'Virginia'}];
     const smokingLogs = [{pipe_id:'a',blend_id:'ar'},{pipe_id:'a',blend_id:'v'}];
     const result = buildCollectionClassificationReview({pipes,blends,smokingLogs},['pipekeeper'],{pipekeeper:true});
-    expect(result.actions).toHaveLength(1);
-    expect(result.actions[0].targets[0].patch.focus).toEqual(['Non-Aromatic','Virginia']);
+    expect(result.hypotheticals).toHaveLength(1);
+    expect(result.actions).toEqual([]);
+    expect(result.hypotheticals[0].next).toEqual(['Non-Aromatic','Virginia']);
     expect(result.content).not.toContain('resulting labels: Non-Aromatic, Aromatic');
   });
   it('does not preselect changes for ambiguous, missing, or scant history', () => {
     const result = buildCollectionClassificationReview({pipes:[{id:'a',name:'A'}],blends:[{id:'b',blend_type:'Virginia'}],smokingLogs:[{pipe_id:'a',blend_id:'b'}]},['pipekeeper'],{pipekeeper:true});
-    expect(result.actions).toHaveLength(1);
-    expect(result.actions[0].defaultSelected).toBe(false);
+    expect(result.hypotheticals).toHaveLength(1);
+    expect(result.actions).toEqual([]);
+    expect(result.actions).toEqual([]);
     expect(result.content).toContain('No evidence-supported default changes');
     expect(result.content.toLowerCase()).toContain('label-only what-if: virginia 0→1');
     expect(result.content).toContain('not a recommendation');
