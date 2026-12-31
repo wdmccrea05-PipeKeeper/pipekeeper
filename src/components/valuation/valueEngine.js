@@ -7,6 +7,8 @@
  * Unknown modules fall back to generic logic.
  */
 
+import { pipeEditionEvidence } from "@/lib/valuation/pipeEditionEvidence";
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -262,7 +264,8 @@ export function normalizeValuationInputs(item, moduleKey) {
       yearMade: item.year_made || '',
       shape: item.shape || '',
       isHandmade: isCustom,
-      isLimitedRun: !!(item.limited_run || item.is_limited_run || item.is_limited),
+      isLimitedRun: pipeEditionEvidence(item).limited,
+      editionEvidence: pipeEditionEvidence(item),
       productionStatus: item.production_status || '',
       artisanGrade: item.artisan_grade || '',
       // New enhanced fields
@@ -726,7 +729,8 @@ export function computeRarityScore(item, moduleKey) {
 
       if (effectiveProdType === 'factory') {
         // Factory pipes are catalogue items — cap firmly at 70
-        score = Math.min(score, 70);
+        score = Math.min(score, Math.max(70, inputs.editionEvidence?.rarityFloor || 0));
+        score = Math.max(score, inputs.editionEvidence?.rarityFloor || 0);
       } else {
         // Artisan / custom / one-off pipes
         if (isActiveMakerForCap) {
@@ -863,6 +867,9 @@ export function computeReplacementDifficulty(item, moduleKey) {
 
     // One-of-a-kind: by definition cannot be replaced
     if (effProdType === 'one_off' || inputs.isOneOfAKind) return DIFFICULTY_LEVELS.VERY_HARD;
+
+    if (inputs.editionEvidence?.difficulty === 'very_hard') return DIFFICULTY_LEVELS.VERY_HARD;
+    if (inputs.editionEvidence?.limited) return DIFFICULTY_LEVELS.HARD;
 
     // Deceased maker + artisan work: no more supply is possible
     if (effMakerDeceased && (effProdType === 'limited_artisan_batch' || effProdType === 'standard_artisan')) {
@@ -1042,24 +1049,28 @@ export function computeOpenVsHoldDecision(item, moduleKey, collectionContext = {
       return { holdRecommendation: 'insure', rationale };
     }
 
+    if (inputs.editionEvidence?.limited) {
+      rationale.push(inputs.editionEvidence.reason + ' — fixed release size; exact replacement availability is not guaranteed');
+      rationale.push('Preserve condition and retain original packaging, certification and accessories where available.');
+      return { holdRecommendation: 'preserve', rationale };
+    }
+
     if (isVeryHard || rarity >= 80) {
       rationale.push('Rare or vintage pipe — preserve display quality');
-      rationale.push('Active use may reduce collector value or risk damage');
-      if (hasDuplicates) rationale.push('You have similar pipes — smoke those instead');
+      rationale.push('Condition changes may affect collector value; document condition and provenance.');
+      if (hasDuplicates) rationale.push('Similar records exist; verify exact identity and condition before treating them as duplicates');
       return { holdRecommendation: 'preserve', rationale };
     }
 
     if (isHard || rarity >= 65) {
-      rationale.push('Moderately rare — include thoughtfully in rotation');
-      rationale.push('Enjoy it, but clean and maintain carefully after each use');
+      rationale.push('Moderate scarcity — document condition and review preservation needs');
       if (currentValue > 0 && medianValue > 0 && currentValue >= medianValue * 1.5) {
         rationale.push('Above-median value — be mindful of wear');
       }
       return { holdRecommendation: 'rotate', rationale };
     }
 
-    rationale.push('Widely available — use and enjoy freely');
-    if (hasDuplicates) rationale.push('You have similar pipes — rotate them to prevent ghosting');
+    rationale.push('No documented scarcity indicators; exact replacement availability has not been independently verified');
     return { holdRecommendation: 'use', rationale };
   }
 
@@ -1207,9 +1218,9 @@ export const HOLD_RECOMMENDATION_LABELS = {
 };
 
 export const PIPE_RECOMMENDATION_LABELS = {
-  use: 'Use Freely',
-  rotate: 'Include in Rotation',
-  preserve: 'Preserve — Limit Use',
+  use: 'Routine catalog care',
+  rotate: 'Condition review',
+  preserve: 'Preserve — collectible',
   insure: 'Preserve & Insure',
 };
 

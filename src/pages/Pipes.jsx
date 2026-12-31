@@ -127,7 +127,7 @@ export default function PipesPage() {
         });
       }
       if (editingPipe) {
-        await updateMutation.mutateAsync({ id: editingPipe.id, data });
+        await updateMutation.mutateAsync({ id: editingPipe.id, data: {...data, ...(Array.isArray(data.photos)&&JSON.stringify(data.photos)!==JSON.stringify(editingPipe.photos||[])?{replace_photos:true}:{}), ...(Array.isArray(data.stamping_photos)&&JSON.stringify(data.stamping_photos)!==JSON.stringify(editingPipe.stamping_photos||[])?{replace_stamping_photos:true}:{})} });
         await invalidatePipeQueries(queryClient, user?.email);
         toast.success(t('notifications.updated') || 'Pipe updated');
       } else {

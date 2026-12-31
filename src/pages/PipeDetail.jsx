@@ -359,6 +359,7 @@ function EditPipeValuationModal({ pipe, onClose, onSaved }) {
     production_type: pipe?.production_type || '',
     artisan_tier: pipe?.artisan_tier || '',
     is_limited_run: !!(pipe?.limited_run || pipe?.is_limited_run),
+    edition_size: String(pipe?.edition_size || ''),
     one_of_a_kind: !!(pipe?.one_of_a_kind || pipe?.is_one_of_a_kind),
     provenance_notes: pipe?.provenance_notes || '',
     replacement_difficulty_override: pipe?.replacement_difficulty_override || '',
@@ -374,7 +375,8 @@ function EditPipeValuationModal({ pipe, onClose, onSaved }) {
         maker_status: form.maker_status || null,
         production_type: form.production_type || null,
         artisan_tier: form.artisan_tier || null,
-        limited_run: form.is_limited_run,
+        limited_run: form.is_limited_run || !!form.edition_size,
+        edition_size: form.edition_size ? Number(form.edition_size) : null,
         one_of_a_kind: form.one_of_a_kind,
         provenance_notes: form.provenance_notes || null,
         replacement_difficulty_override: form.replacement_difficulty_override || null,
@@ -451,6 +453,10 @@ function EditPipeValuationModal({ pipe, onClose, onSaved }) {
               <input type="checkbox" checked={form.is_limited_run} onChange={e => setForm(p => ({ ...p, is_limited_run: e.target.checked }))} className="rounded" />
               <span>{t('fields.limitedRun')}</span>
             </label>
+          </div>
+          <div>
+            <label htmlFor="edition-size" className="text-xs text-[#D8C7A6] block mb-1">Documented edition size (total pieces)</label>
+            <Input id="edition-size" type="number" min="1" step="1" value={form.edition_size} onChange={e=>setForm(p=>({...p,edition_size:e.target.value}))} className="bg-[rgba(255,255,255,0.05)] border-[rgba(180,140,75,0.2)] text-[#F5F1E7]" />
           </div>
           <div>
             <label className="text-xs text-[#D8C7A6] block mb-1">{t('fields.provenanceNotes')}</label>
@@ -650,7 +656,7 @@ export default function PipeDetail() {
     }
   };
 
-  const handlePipeUpdate = async (updates) => {
+  const handlePipeUpdate = async (updates, {throwOnError=false}={}) => {
     if (!pipe) return;
     try {
       await safeUpdate('Pipe', pipe.id, updates, user?.email);
@@ -665,6 +671,7 @@ export default function PipeDetail() {
     } catch (e) {
       console.error('[PipeDetail] update failed', e);
       toast.error(e?.message || t('errors.updateFailed') || 'Failed to update pipe');
+      if(throwOnError) throw e;
     }
   };
 
@@ -915,7 +922,7 @@ export default function PipeDetail() {
               maker={pipe.maker || ''}
               shape={pipe.shape || ''}
               onUpdate={async (updatedPhotos) => {
-                await handlePipeUpdate({ photos: updatedPhotos });
+                await handlePipeUpdate({ photos: updatedPhotos, replace_photos: true }, {throwOnError:true});
               }}
             />
           </div>
@@ -1206,7 +1213,7 @@ export default function PipeDetail() {
                     maxPhotos={20}
                     label="Stamping Photos"
                     onUpdate={async (updatedPhotos) => {
-                      await handlePipeUpdate({ stamping_photos: updatedPhotos });
+                      await handlePipeUpdate({ stamping_photos: updatedPhotos, replace_stamping_photos: true }, {throwOnError:true});
                     }}
                   />
                 </SectionCard>

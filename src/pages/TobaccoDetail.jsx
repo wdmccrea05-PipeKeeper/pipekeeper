@@ -856,6 +856,7 @@ export default function TobaccoDetail() {
                 } catch (err) {
                   console.error('[TobaccoDetail] photo update failed', err);
                   toast.error(err?.message || 'Failed to update photos');
+                  throw err;
                 }
               }}
             />

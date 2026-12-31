@@ -19,6 +19,7 @@
 
 import { getEffectiveMarketProfile } from './marketProfiles';
 import { countryMultiplier, VALUE_FIELD_PRIORITY, VALUE_SOURCE_TRUST } from './valuationSources';
+import { pipeEditionEvidence } from './pipeEditionEvidence';
 import { computeReplacementDifficulty } from './replacementDifficulty';
 
 // ---------------------------------------------------------------------------
@@ -268,6 +269,10 @@ export function computeStrategy(item, itemType, difficulty, costBasis, globalBen
       recommendation = 'Hold';
       reason = 'Unique commissioned piece — you cannot replace this exact pipe.';
       bullets.push('Enjoy it as the special object it is');
+    } else if (pipeEditionEvidence(item).limited) {
+      recommendation = 'Hold';
+      reason = pipeEditionEvidence(item).reason + ' — fixed production, exact replacement availability unverified.';
+      bullets.push('Preserve condition and retain original box, certificate and accessories if available');
     } else if (isMakerGone && diffScore >= 70) {
       recommendation = 'Hold';
       reason = 'Maker is no longer active — this pipe cannot be reordered.';
@@ -278,10 +283,10 @@ export function computeStrategy(item, itemType, difficulty, costBasis, globalBen
       if (globalValue > 0) bullets.push(`Estimated at ${Math.round(globalValue)} USD — worth insuring`);
     } else if (diffScore <= 30) {
       recommendation = 'Your Call';
-      reason = 'Good factory or established artisan pipe — smoke and enjoy freely.';
+      reason = 'No documented scarcity indicators; exact replacement availability is unverified.';
     } else {
       recommendation = 'Your Call';
-      reason = 'A quality piece — smoke it and appreciate the craftsmanship.';
+      reason = 'Document condition and review collection preservation needs.';
     }
   }
 

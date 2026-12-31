@@ -17,6 +17,8 @@
 // Label lookup
 // ---------------------------------------------------------------------------
 
+import { pipeEditionEvidence } from "./pipeEditionEvidence";
+
 export const DIFFICULTY_BANDS = [
   { min: 0,  max: 15,  label: 'Very Easy',      color: '#4ade80' },
   { min: 16, max: 35,  label: 'Easy',            color: '#86efac' },
@@ -212,6 +214,9 @@ export function computePipeDifficulty(pipe = {}) {
     else if (year < 1980) score += 5;
   }
 
+  const edition=pipeEditionEvidence(pipe);
+  if(edition.limited) score=Math.max(score,edition.difficulty==="very_hard"?80:65);
+
   // Manual override
   if (pipe.replacement_difficulty_override && !isNaN(Number(pipe.replacement_difficulty_override))) {
     score = Number(pipe.replacement_difficulty_override);
@@ -223,6 +228,7 @@ export function computePipeDifficulty(pipe = {}) {
   const band = getDifficultyBand(score);
 
   const reasons = [];
+  if (edition.limited) reasons.push(edition.reason);
   if (isOneOff)          reasons.push('one-of-a-kind');
   if (isMakerDeceased)   reasons.push('maker deceased');
   if (isMakerRetired)    reasons.push('maker retired');

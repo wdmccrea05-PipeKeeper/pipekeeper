@@ -205,6 +205,7 @@ export default function InlinePhotoEditor({
   const galleryInputRef = useRef(null);
 
   const [uploading, setUploading] = useState(false);
+  const busyRef = useRef(false);
   const [error, setError] = useState('');
   const [cropUrl, setCropUrl] = useState(null);   // URL being cropped
   const [cropIndex, setCropIndex] = useState(null); // index of existing photo being edited
@@ -240,6 +241,8 @@ export default function InlinePhotoEditor({
   }
 
   async function handleCropSave(croppedDataUrl) {
+    if(busyRef.current)return;
+    busyRef.current=true;
     setCropUrl(null);
     setUploading(true);
     setError('');
@@ -248,15 +251,16 @@ export default function InlinePhotoEditor({
       if (cropIndex !== null) {
         // Replacing an existing photo
         const updated = cleanPhotos.map((p, i) => (i === cropIndex ? remoteUrl : p));
-        onUpdate(updated);
+        await onUpdate(updated);
       } else {
         // Adding a new photo
-        onUpdate([...cleanPhotos, remoteUrl]);
+        await onUpdate([...cleanPhotos, remoteUrl]);
       }
     } catch (err) {
       console.error('[InlinePhotoEditor] upload failed', err);
       setError('Upload failed. Please try again.');
     } finally {
+      busyRef.current=false;
       setUploading(false);
       setCropIndex(null);
     }
@@ -267,8 +271,14 @@ export default function InlinePhotoEditor({
     setCropIndex(null);
   }
 
+  async function commitPhotos(next) {
+    if(busyRef.current)return;
+    busyRef.current=true;
+    setUploading(true);setError('');
+    try { await onUpdate(next); } catch(err) { setError(err?.message || 'Unable to save photos. Please try again.'); } finally { busyRef.current=false;setUploading(false); }
+  }
   function removePhoto(idx) {
-    onUpdate(cleanPhotos.filter((_, i) => i !== idx));
+    return commitPhotos(cleanPhotos.filter((_, i) => i !== idx));
   }
 
   function editPhoto(idx) {
@@ -298,6 +308,7 @@ export default function InlinePhotoEditor({
             <div className="absolute inset-0 bg-black/50 flex items-center justify-center gap-2">
               <button
                 type="button"
+                disabled={uploading}
                 onClick={() => editPhoto(idx)}
                 className="p-1.5 rounded-lg bg-white/20 hover:bg-white/35 active:scale-90 transition-all"
                 aria-label="Edit photo"
@@ -306,6 +317,7 @@ export default function InlinePhotoEditor({
               </button>
               <button
                 type="button"
+                disabled={uploading}
                 onClick={() => removePhoto(idx)}
                 className="p-1.5 rounded-lg bg-white/20 hover:bg-red-500/70 active:scale-90 transition-all"
                 aria-label="Remove photo"
@@ -388,7 +400,7 @@ export default function InlinePhotoEditor({
 
       {showLibrary && (
         <LogoLibraryPicker
-          onSelect={(url) => { onUpdate([...cleanPhotos, url]); setShowLibrary(false); }}
+          onSelect={(url) => { if(canAdd) commitPhotos([...cleanPhotos, url]); setShowLibrary(false); }}
           onClose={() => setShowLibrary(false)}
           initialQuery={recordName}
         />
@@ -402,7 +414,7 @@ export default function InlinePhotoEditor({
           brand={brand}
           maker={maker}
           shape={shape}
-          onSelect={(url) => { if (url) onUpdate([...cleanPhotos, url]); }}
+          onSelect={(url) => { if (url && canAdd) commitPhotos([...cleanPhotos, url]); }}
         />
       )}
 
