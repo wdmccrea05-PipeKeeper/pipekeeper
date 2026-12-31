@@ -139,7 +139,7 @@
         "number",
         "null"
       ],
-      "description": "User recorded quantity in grams; journal observation, not an inventory adjustment"
+      "description": "Optional user-recorded quantity in grams; used for inventory accounting only when the owner enables the stock adjustment."
     },
     "condition_observation": {
       "type": [
@@ -161,6 +161,13 @@
         "null"
       ],
       "description": "Optional user-entered session location"
+    },
+    "inventory_adjustment_json": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Versioned inventory adjustment receipt with recorded or estimated amount, status and before/after evidence. Pending or review_required must not be retried automatically."
     }
   },
   "required": [

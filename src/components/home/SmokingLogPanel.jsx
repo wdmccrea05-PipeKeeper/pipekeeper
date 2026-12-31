@@ -35,6 +35,7 @@ import { useEntitlements } from "@/components/hooks/useEntitlements";
 import { toast } from "sonner";
 import PipeSessionDetails from "@/components/session/PipeSessionDetails";
 import { timerDraftKey, clearTimerDraft } from "@/lib/sessionHistory/timerDraft";
+import { applyPipeSessionInventory, parseInventoryReceipt } from "@/lib/sessionHistory/pipeInventoryAdjustment";
 import { pipeSessionDetails } from "@/lib/sessionHistory/sessionDetails";
 import { prepareLogData, getBowlsUsed, getTotalBowlsFromLogs, getBreakInBowlsFromLogs, parseLocalCalendarDate, toLocalDateYmd } from "@/components/utils/schemaCompatibility";
 import { useTranslation } from "@/components/i18n/safeTranslation";
@@ -186,12 +187,7 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
     return map;
   }, [pipes, logs]);
 
-  const updateBlendMutation = useMutation({
-    mutationFn: ({ id, data }) => safeUpdate('TobaccoBlend', id, data, user?.email),
-    onSuccess: () => {
-      invalidateBlendQueries(queryClient, user?.email);
-    },
-  });
+
 
   const updateLogMutation = useMutation({
     mutationFn: ({ id, data }) => safeUpdate('SmokingLog', id, data, user?.email),
@@ -320,70 +316,14 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
     },
     onSuccess: async (createdLog, variables) => {
       clearTimerDraft(draftKey,formData._timer?.id);
-      // Decrement container if chosen
-      if (autoReduceInventory && variables.container_id) {
-        try {
-          const containerRes = await base44.entities.TobaccoContainer.filter({ id: variables.container_id });
-          const container = containerRes?.[0];
-          if (container?.id) {
-            const gramsUsed = variables.tobaccoUsed * 28.35; // Convert oz to grams
-            await safeUpdate('TobaccoContainer', container.id, {
-              quantity_grams: Math.max(0, Number(container.quantity_grams || 0) - gramsUsed),
-              updated_date: new Date().toISOString(),
-            }, user?.email);
-            queryClient.invalidateQueries({ queryKey: ["containers", user?.email, variables.blend_id] });
-          }
-        } catch (err) {
-          console.error('Failed to update container:', err);
-        }
-      }
-
-      // Reduce tobacco inventory (Premium feature)
-      if (autoReduceInventory && variables.tobaccoUsed > 0 && hasPipekeeperPro && !variables.container_id) {
-        const blend = blends.find(b => b.id === variables.blend_id);
-        if (blend) {
-          // Reduce from opened inventory first
-          let remaining = variables.tobaccoUsed;
-          const updateData = {};
-          
-          // Try to reduce from open bulk first
-          if (blend.bulk_open > 0 && remaining > 0) {
-            const toReduce = Math.min(blend.bulk_open, remaining);
-            updateData.bulk_open = Math.max(0, blend.bulk_open - toReduce);
-            updateData.bulk_total_quantity_oz = Math.max(0, (blend.bulk_total_quantity_oz || 0) - toReduce);
-            remaining -= toReduce;
-          }
-          
-          // Then open tins (convert to oz and reduce)
-          if (blend.tin_tins_open > 0 && remaining > 0 && blend.tin_size_oz) {
-            const tinCapacity = blend.tin_size_oz;
-            const tinsToReduce = Math.ceil(remaining / tinCapacity);
-            const actualReduction = Math.min(tinsToReduce, blend.tin_tins_open);
-            updateData.tin_tins_open = Math.max(0, blend.tin_tins_open - actualReduction);
-            updateData.tin_total_tins = Math.max(0, (blend.tin_total_tins || 0) - actualReduction);
-            updateData.tin_total_quantity_oz = Math.max(0, (blend.tin_total_quantity_oz || 0) - (actualReduction * tinCapacity));
-            remaining -= (actualReduction * tinCapacity);
-          }
-          
-          // Then open pouches
-          if (blend.pouch_pouches_open > 0 && remaining > 0 && blend.pouch_size_oz) {
-            const pouchCapacity = blend.pouch_size_oz;
-            const pouchesToReduce = Math.ceil(remaining / pouchCapacity);
-            const actualReduction = Math.min(pouchesToReduce, blend.pouch_pouches_open);
-            updateData.pouch_pouches_open = Math.max(0, blend.pouch_pouches_open - actualReduction);
-            updateData.pouch_total_pouches = Math.max(0, (blend.pouch_total_pouches || 0) - actualReduction);
-            updateData.pouch_total_quantity_oz = Math.max(0, (blend.pouch_total_quantity_oz || 0) - (actualReduction * pouchCapacity));
-          }
-          
-          if (Object.keys(updateData).length > 0) {
-            try {
-              await updateBlendMutation.mutateAsync({ id: blend.id, data: updateData });
-            } catch (err) {
-              console.error('Failed to update blend inventory:', err);
-            }
-          }
-        }
-      }
+      const inventoryReceipt = await applyPipeSessionInventory({
+        log: {...variables,...createdLog},user,
+        enabled: autoReduceInventory && (!!variables.container_id || hasPipekeeperPro),
+        estimateOz:variables.tobaccoUsed,api:base44.entities,update:safeUpdate,
+      });
+      if (inventoryReceipt.status==='review_required'||inventoryReceipt.status==='pending') toast.warning("Session saved. Inventory needs review: "+(inventoryReceipt.reason||"Adjustment not confirmed."));
+      queryClient.invalidateQueries({queryKey:["containers",user?.email,variables.blend_id]});
+      queryClient.invalidateQueries({queryKey:["session-history-calendar",user?.email]});
       
       // Update break-in schedule if this is a break-in session
       if (variables.is_break_in && variables.pipe_id && variables.blend_id) {
@@ -567,6 +507,7 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
                       <span className="text-[#E0D8C8]">{getBowlsUsed(log)} {getBowlsUsed(log) > 1 ? t("units.bowlPlural") : t("units.bowl")}</span>
                     </div>
                     {(log.duration_minutes != null || log.session_rating != null) && <p className="text-xs text-[#E0D8C8] mt-1">{[log.duration_minutes != null ? `${log.duration_minutes} min` : null,log.session_rating != null ? `${log.session_rating}/5` : null].filter(Boolean).join(" · ")}</p>}
+                    {parseInventoryReceipt(log) && <p className="text-xs text-[#e0d8c8] mt-1">Inventory: {parseInventoryReceipt(log).status==='applied' ? `${parseInventoryReceipt(log).quantity_grams} g recorded adjustment (${parseInventoryReceipt(log).source})` : 'Review required; do not repeat the adjustment.'}</p>}
                     {log.notes && (
                       <p className="text-xs text-[#E0D8C8]/70 mt-1">{log.notes}</p>
                     )}

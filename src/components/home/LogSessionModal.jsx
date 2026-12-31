@@ -27,6 +27,7 @@ import ExternalItemSearch from "@/components/session/ExternalItemSearch";
 import ExternalItemManualEntry from "@/components/session/ExternalItemManualEntry";
 import PipeSessionDetails from "@/components/session/PipeSessionDetails";
 import { timerDraftKey, clearTimerDraft } from "@/lib/sessionHistory/timerDraft";
+import { applyPipeSessionInventory, parseInventoryReceipt } from "@/lib/sessionHistory/pipeInventoryAdjustment";
 import { pipeSessionDetails } from "@/lib/sessionHistory/sessionDetails";
 import SessionContextTags from "@/components/session/SessionContextTags";
 import PostSessionPrompt from "@/components/session/PostSessionPrompt";
@@ -220,10 +221,7 @@ export default function LogSessionModal({
     return map;
   }, [pipes, recentLogs]);
 
-  const updateBlendMutation = useMutation({
-    mutationFn: ({ id, data }) => safeUpdate("TobaccoBlend", id, data, user?.email),
-    onSuccess: () => invalidateBlendQueries(queryClient, user?.email),
-  });
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -351,94 +349,14 @@ export default function LogSessionModal({
         console.log("[LogSessionModal] save success:", result);
       }
 
-      if (autoReduceInventory && savePayload.container_id && blendMode === "collection") {
-        try {
-          const containerRes = await base44.entities.TobaccoContainer.filter({ id: savePayload.container_id });
-          const container = containerRes?.[0];
-          if (container?.id) {
-            const gramsUsed = tobaccoUsed * 28.35;
-            await safeUpdate(
-              "TobaccoContainer",
-              container.id,
-              {
-                quantity_grams: Math.max(0, Number(container.quantity_grams || 0) - gramsUsed),
-                updated_date: new Date().toISOString(),
-              },
-              user?.email
-            );
-            queryClient.invalidateQueries({
-              queryKey: ["containers", user?.email, savePayload.blend_id],
-            });
-          }
-        } catch (err) {
-          console.error("[LogSessionModal] Failed to update container:", err);
-        }
-      }
-
-      if (autoReduceInventory && tobaccoUsed > 0 && hasPipekeeperPro && blendMode === "collection" && !savePayload.container_id) {
-        const blendToReduce = (blends || []).find((b) => b.id === savePayload.blend_id);
-        if (blendToReduce) {
-          let remaining = Number(tobaccoUsed);
-          const updateData = {};
-
-          // Bulk: reduce from open first, fall back to cellared
-          if ((blendToReduce.bulk_open || 0) > 0 && remaining > 0) {
-            const toReduce = Math.min(blendToReduce.bulk_open, remaining);
-            updateData.bulk_open = Math.max(0, (blendToReduce.bulk_open || 0) - toReduce);
-            updateData.bulk_total_quantity_oz = Math.max(
-              0,
-              (blendToReduce.bulk_total_quantity_oz || 0) - toReduce
-            );
-            remaining -= toReduce;
-          } else if ((blendToReduce.bulk_cellared || 0) > 0 && remaining > 0) {
-            const toReduce = Math.min(blendToReduce.bulk_cellared, remaining);
-            updateData.bulk_cellared = Math.max(0, (blendToReduce.bulk_cellared || 0) - toReduce);
-            updateData.bulk_total_quantity_oz = Math.max(
-              0,
-              (blendToReduce.bulk_total_quantity_oz || 0) - toReduce
-            );
-            remaining -= toReduce;
-          }
-
-          // Tins: reduce oz from open tin first, fall back to cellared.
-          // Only mark a tin as fully consumed when its oz are completely used up.
-          // We deduct oz from tin_total_quantity_oz but do NOT remove the tin count
-          // unless the entire tin's worth of oz has been consumed.
-          if ((blendToReduce.tin_tins_open || 0) > 0 && remaining > 0 && blendToReduce.tin_size_oz) {
-            const ozToDeduct = Math.min(remaining, (blendToReduce.tin_tins_open || 0) * (blendToReduce.tin_size_oz || 1));
-            updateData.tin_total_quantity_oz = Math.max(
-              0,
-              (blendToReduce.tin_total_quantity_oz || 0) - ozToDeduct
-            );
-            // Only remove a tin if its full capacity has been consumed
-            const tinsConsumed = Math.floor(ozToDeduct / blendToReduce.tin_size_oz);
-            if (tinsConsumed > 0) {
-              updateData.tin_tins_open = Math.max(0, (blendToReduce.tin_tins_open || 0) - tinsConsumed);
-              updateData.tin_total_tins = Math.max(0, (blendToReduce.tin_total_tins || 0) - tinsConsumed);
-            }
-            remaining -= ozToDeduct;
-          } else if ((blendToReduce.tin_tins_cellared || 0) > 0 && remaining > 0 && blendToReduce.tin_size_oz) {
-            const ozToDeduct = Math.min(remaining, (blendToReduce.tin_tins_cellared || 0) * (blendToReduce.tin_size_oz || 1));
-            updateData.tin_total_quantity_oz = Math.max(
-              0,
-              (blendToReduce.tin_total_quantity_oz || 0) - ozToDeduct
-            );
-            const tinsConsumed = Math.floor(ozToDeduct / blendToReduce.tin_size_oz);
-            if (tinsConsumed > 0) {
-              updateData.tin_tins_cellared = Math.max(0, (blendToReduce.tin_tins_cellared || 0) - tinsConsumed);
-              updateData.tin_total_tins = Math.max(0, (blendToReduce.tin_total_tins || 0) - tinsConsumed);
-            }
-          }
-
-          if (Object.keys(updateData).length > 0) {
-            try {
-              await updateBlendMutation.mutateAsync({ id: blendToReduce.id, data: updateData });
-            } catch (err) {
-              console.error("[LogSessionModal] Failed to update blend inventory:", err);
-            }
-          }
-        }
-      }
+      const inventoryReceipt = await applyPipeSessionInventory({
+        log: {...savePayload,...result},user,
+        enabled: autoReduceInventory && blendMode === "collection" && (!!savePayload.container_id || hasPipekeeperPro),
+        estimateOz: tobaccoUsed,api:base44.entities,update:safeUpdate,
+      });
+      if (inventoryReceipt.status==='review_required'||inventoryReceipt.status==='pending') toast.warning("Session saved. Inventory needs review: "+(inventoryReceipt.reason||"Adjustment not confirmed."));
+      queryClient.invalidateQueries({queryKey:["containers",user?.email,savePayload.blend_id]});
+      queryClient.invalidateQueries({queryKey:["session-history-calendar",user?.email]});
 
       if (savePayload.is_break_in && savePayload.pipe_id && savePayload.blend_id && pipeMode === "collection") {
         try {
