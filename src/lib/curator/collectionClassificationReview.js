@@ -30,6 +30,7 @@ const summary = groups => [...groups].sort((a,b) => b[1].length-a[1].length || a
 
 export function collectionClassificationScope(message) {
   const t = String(message || '').toLowerCase();
+  if (/\b(how|where|steps?|help)\b/.test(t) && /\b(merge|import|upload|collection health)\b/.test(t)) return null;
   if (/\b(export|report|print|download)\b/.test(t) || /^(?:please\s+)?(?:set|update|change|assign|move|tag|merge|delete)\b/.test(t)) return null;
   const topic = /\b(speciali[sz]\w*|dedicat\w*|(?:re)?classif\w*|categor\w*|reassign\w*|repurpos\w*|redundan\w*|overlap\w*|duplicat\w*|concentrat\w*|diversity|coverage)\b/.test(t);
   if (!topic) return null;

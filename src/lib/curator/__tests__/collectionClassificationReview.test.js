@@ -15,6 +15,8 @@ describe('collection-wide Curator classification', () => {
     ['What is the pairing score for these pipes?', null],
     ['Set the specialization of my pipe to Virginia', null],
     ['Print a collection strategy report about overlap', null],
+    ['How do I merge duplicate blends?', null],
+    ['How do I import and classify cigars?', null],
   ])('routes %s', (text, expected) => expect(collectionClassificationScope(text)).toEqual(expected));
 
   it('reviews every active pipe and compares a historical proposal without saved scores or mutations', () => {
