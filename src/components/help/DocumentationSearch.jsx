@@ -34,15 +34,15 @@ const TOP_QUESTIONS = [
 ];
 
 export default function DocumentationSearch({ fullPage = false }) {
-  const { t } = useTranslation();
+  const { t,lang } = useTranslation();
   const navigate=useNavigate();
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
 
   const results = useMemo(() => {
     if (query.length < 2) return [];
-    return searchHelpArticles(query).slice(0, 8);
-  }, [query]);
+    return searchHelpArticles(query,lang).slice(0, 8);
+  }, [query,lang]);
 
   // Near-miss suggestions when nothing scored but we have a query
   const suggestions = useMemo(() => {
@@ -57,7 +57,7 @@ export default function DocumentationSearch({ fullPage = false }) {
   const showDropdown = focused && (query.length >= 2 || !query);
 
   const handleSelect = (article) => {
-    navigate('/HelpCenter?article='+encodeURIComponent(article.id));
+    navigate(article.id.startsWith('beginner-')?'/HelpCenter?beginner='+encodeURIComponent(article.module):'/HelpCenter?article='+encodeURIComponent(article.id));
     setQuery('');
     setFocused(false);
   };

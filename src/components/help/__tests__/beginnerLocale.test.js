@@ -12,3 +12,25 @@ describe('beginner guide navigation localization',()=>{
   }
  });
 });
+
+import {BEGINNER_GUIDES} from '../beginnerGuides';
+import {localizedBeginnerGuide,beginnerContentLanguages} from '../localizedBeginnerGuide';
+import {getArticleById,searchHelpArticles} from '../documentationRegistry';
+it('localizes every guide topic and checklist task, keeping identifiers, links and source URLs intact',()=>{
+ for(const lang of beginnerContentLanguages.filter(l=>l!=='en'))for(const [module,original] of Object.entries(BEGINNER_GUIDES)){
+   const guide=localizedBeginnerGuide(module,lang);
+   expect(guide.summary).not.toBe(original.summary);
+   expect(guide.tasks.length).toBe(original.tasks.length);
+   expect(guide.topics.length).toBe(original.topics.length);
+   guide.tasks.forEach((task,i)=>{
+     expect(task.id).toBe(original.tasks[i].id);expect(task.route).toBe(original.tasks[i].route);
+     for(const key of ['title','description','linkLabel'])expect(task[key]?.length,lang+':'+module+':'+key).toBeGreaterThan(0);
+     expect(task.description).not.toBe(original.tasks[i].description);
+   });
+   guide.topics.forEach((topic,i)=>{expect(topic.title?.length).toBeGreaterThan(0);expect(topic.text?.length).toBeGreaterThan(20);expect(topic.text).not.toBe(original.topics[i].text);});
+   expect(guide.sources).toEqual(original.sources);
+   expect(getArticleById('beginner-'+module,lang).body).toContain(guide.topics[0].text);
+ }
+ expect(searchHelpArticles('烟斗部件和尺寸','zh-Hans')[0].id).toBe('beginner-pipekeeper');
+ expect(searchHelpArticles('パイプの部位と寸法','ja')[0].id).toBe('beginner-pipekeeper');
+});

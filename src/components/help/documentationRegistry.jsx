@@ -3,6 +3,7 @@
  * Every article has: id, title, module, category, summary, body, keywords, questions, synonyms, relatedArticles
  */
 
+import {localizeBeginnerArticle} from './localizedBeginnerGuide';
 import { BEGINNER_ARTICLES,FEATURE_GUIDE_ARTICLES } from './beginnerGuides';
 import { COLLECTION_INTELLIGENCE_ARTICLES } from './collectionIntelligenceArticles.jsx';
 
@@ -1088,7 +1089,7 @@ function normalise(text) {
   return (text || '')
     .toLowerCase()
     .replace(/[''`]/g, '')
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     // remove common stop words that add noise
@@ -1106,7 +1107,7 @@ function stem(word) {
 /**
  * Search the help KB.  Returns scored results, best first.
  */
-export function searchHelpArticles(rawQuery) {
+export function searchHelpArticles(rawQuery,language="en") {
   if (!rawQuery || rawQuery.trim().length < 2) return [];
 
   const q = normalise(rawQuery);
@@ -1118,7 +1119,7 @@ export function searchHelpArticles(rawQuery) {
     .filter(k=>normalise(k)===q||q.includes(normalise(k))||normalise(k).includes(q))
     .sort((a,b)=>Number(normalise(b)===q)-Number(normalise(a)===q)||normalise(b).length-normalise(a).length)[0];
 
-  const results = HELP_ARTICLES.map(article => {
+  const results = HELP_ARTICLES.map(a=>localizeBeginnerArticle(a,language)).map(article => {
     let score = 0;
 
     const fields = [
@@ -1163,8 +1164,8 @@ export function searchHelpArticles(rawQuery) {
 /**
  * Get a specific article by id
  */
-export function getArticleById(id) {
-  return HELP_ARTICLES.find(a => a.id === id) || null;
+export function getArticleById(id,language="en") {
+  return localizeBeginnerArticle(HELP_ARTICLES.find(a => a.id === id) || null,language);
 }
 
 /**

@@ -111,38 +111,38 @@ function ArticleDetail({ article, onBack }) {
 }
 
 export default function TutorialSelector({ user, subscription, initialArticleId }) {
-  const { t } = useTranslation();
-  const [selectedArticle, setSelectedArticle] = useState(()=>getArticleById(initialArticleId));
+  const { t,lang } = useTranslation();
+  const [selectedArticle, setSelectedArticle] = useState(()=>getArticleById(initialArticleId,lang));
 
   const activeModules = useMemo(() => detectActiveModules(user, subscription), [user, subscription]);
 
-  useEffect(()=>{if(initialArticleId)setSelectedArticle(getArticleById(initialArticleId));},[initialArticleId]);
+  useEffect(()=>{if(initialArticleId)setSelectedArticle(getArticleById(initialArticleId,lang));},[initialArticleId,lang]);
   // Listen for navigation events from search/AI
   useEffect(() => {
     const handler = (e) => {
       const { id } = e.detail || {};
       if (id) {
-        const article = getArticleById(id);
+        const article = getArticleById(id,lang);
         if (article) setSelectedArticle(article);
       }
     };
     window.addEventListener('help:navigate', handler);
     return () => window.removeEventListener('help:navigate', handler);
-  }, []);
+  }, [lang]);
 
   const articles = useMemo(() => {
     return TUTORIAL_IDS_ORDERED
-      .map(id => getArticleById(id))
+      .map(id => getArticleById(id,lang))
       .filter(Boolean)
       .filter(a => {
         // Always show hub, curator, community and reports articles
         if (['hub', 'curator', 'community', 'reports'].includes(a.module)) return true;
         return activeModules.includes(a.module);
       });
-  }, [activeModules]);
+  }, [activeModules,lang]);
 
   if (selectedArticle) {
-    return <ArticleDetail article={selectedArticle} onBack={() => setSelectedArticle(null)} />;
+    return <ArticleDetail article={getArticleById(selectedArticle.id,lang)||selectedArticle} onBack={() => setSelectedArticle(null)} />;
   }
 
   return (

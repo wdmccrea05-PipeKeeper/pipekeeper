@@ -1,5 +1,4 @@
-// Static, reviewed navigation and checklist controls. Educational article
-// prose remains in the English source until its complete translation is ready.
+// Static localized navigation and checklist controls. Educational prose is in beginnerTranslations.
 const keys=['tab','reference','checklist','completed','local','synced','syncing','guest','reset','referenceTitle','sources','onboardingTitle','onboardingIntro','skip','syncDeferred','syncFailed','retrySync','onboardingSyncWarning','continueOffline','guideIntro','loadingModules','notEnabled','enableModule','completionNote','englishNotice','returnTo','newTo','openGuide','progressLabel'];
 const modules=['pipekeeper','cigarkeeper','whiskeykeeper','winekeeper'];
 const pack=(values,titles)=>({beginner:{...Object.fromEntries(keys.map((key,i)=>[key,values[i]])),...Object.fromEntries(modules.map((m,i)=>[m,{title:titles[i]}]))}});
