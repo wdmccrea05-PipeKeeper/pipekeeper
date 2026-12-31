@@ -98,7 +98,7 @@ export function explainReport({ result, question = "" } = {}) {
     const ids=/missing|dimension|data quality|evidence|verify|measurement/.test(q)?["catalog-evidence-review"]:/overlap|duplicate|redundan|identical/.test(q)?["identical-top-five","near-overlap"]:/scenario|hypothetical|classif|speciali[sz]ation/.test(q)?["coverage-scenarios","identical-top-five"]:["underrepresented-blends"];
     const tables=result.tables.filter(t=>ids.includes(t.id));
     const details=tables.map(t=>{
-      const entries=t.rows.slice(0,3).map(r=>[r.name,r.issues,r.missing,r.scenarioReview,r.physical,r.status,r.evidence].filter(Boolean).join(" — "));
+      const entries=t.rows.slice(0,3).map(r=>[r.name,r.recordedValues,r.issues,r.missing,r.scenarioReview,r.physical,r.status,r.evidence].filter(Boolean).join(" — "));
       return t.title+": "+(entries.length?entries.join(" | "):"No entries established.")+(t.rows.length>3?" See full register for remaining entries.":"");
     });
     return {answer:[result.insights.map(i=>i.text).join(" "),...details,"Catalog review only; no saved classification has been changed."].join("\n\n"),reportId:result.id,route,groundedOn:tables.map(t=>t.title)};

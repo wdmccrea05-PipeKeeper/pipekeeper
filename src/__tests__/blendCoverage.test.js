@@ -120,3 +120,22 @@ describe('coverage evidence verification',()=>{
    expect(explanation.answer).toContain('no saved classification has been changed');
  });
 });
+
+describe('collection-wide evidence integrity',()=>{
+ it('labels the matrix provisional and records exact values without changing scores or records',()=>{
+   const d={...data,pipes:[pipe('a',{bowl_width_mm:18}),pipe('b')]};
+   const before=JSON.stringify(d),r=result(d);
+   expect(r.insights.find(i=>i.title==='Catalog evidence verification').text).toContain('1 eligible pipe record(s)');
+   expect(rows(r).filter(row=>row.score!=null).every(row=>row.evidenceStatus.startsWith('Provisional'))).toBe(true);
+   expect(r.tables.find(t=>t.id==='catalog-evidence-review').rows.find(row=>row.id==='a').recordedValues).toContain('External width: 18 mm');
+   expect(r.tables.find(t=>t.id==='coverage-scenarios').rows.every(s=>!s.approvalEligible)).toBe(true);
+   expect(JSON.stringify(d)).toBe(before);
+ });
+ it('guards approval on contradictory bowl-specific evidence and reports the parent once',()=>{
+   const d={...data,pipes:[pipe('a',{interchangeable_bowls:[{bowl_variant_id:'x',name:'First',bowl_diameter_mm:42,bowl_width_mm:42,bowl_depth_mm:40},{bowl_variant_id:'y',name:'Second',bowl_diameter_mm:43,bowl_width_mm:42,bowl_depth_mm:40}]}),pipe('b')]};
+   const r=result(d);
+   expect(r.insights.find(i=>i.title==='Catalog evidence verification').text).toContain('1 eligible pipe record(s)');
+   expect(r.tables.find(t=>t.id==='catalog-evidence-review').rows.filter(row=>row.id==='a'&&row.materialConflict)).toHaveLength(2);
+   expect(r.tables.find(t=>t.id==='coverage-scenarios').rows.every(s=>!s.approvalEligible)).toBe(true);
+ });
+});

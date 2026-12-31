@@ -59,3 +59,29 @@ describe('preference and blend evidence',()=>{
     expect(r.actions).toEqual([]);
   });
 });
+
+describe('measurement integrity',()=>{
+  it('retains raw values but withholds contradictory derived geometry',()=>{
+    const suspect={shape:'Billiard',bowl_material:'Briar',bowl_diameter_mm:42,bowl_width_mm:42,bowl_depth_mm:45,bowl_height_mm:40};
+    const p=pipeCatalogProfile(suspect);
+    expect(p.diameter).toBeNull();expect(p.depth).toBeNull();
+    expect(p.areaMm2).toBeNull();expect(p.cylindricalCapacityMl).toBeNull();
+    expect(p.description).toContain('Internal diameter: 42 mm');
+    expect(p.description).toContain('Measurement verification required');
+    const diff=compareCatalogProfiles(suspect,{...suspect,bowl_diameter_mm:20,bowl_depth_mm:32});
+    expect(diff.differences.join(';')).not.toMatch(/Internal diameter|Internal depth|Chamber opening area|Estimated cylindrical capacity/);
+    expect(diff.missing.join(';')).toContain('verify recorded measurements');
+    expect(diff.status).toBe('Insufficient comparable physical data');
+  });
+  it('does not treat inherited parent dimensions as verified measurements for a distinct bowl',()=>{
+    const parent={id:'p',name:'Parent',bowl_diameter_mm:20,bowl_depth_mm:40,interchangeable_bowls:[{bowl_variant_id:'x',bowl_diameter_mm:18}]};
+    const p=pipeCatalogProfile(getVariantFromPipe(parent,'x'));
+    expect(p.diameter).toBe(18);expect(p.depth).toBeNull();
+    expect(p.cylindricalCapacityMl).toBeNull();expect(p.description).toContain('Inherited internal dimensions');
+  });
+  it('flags conflicting external width aliases and invalid numerical inputs',()=>{
+    const p=pipeCatalogProfile({bowl_diameter_mm:20,bowl_width_mm:42,bowl_outer_diameter_mm:35,bowl_depth_mm:-1});
+    expect(p.measurementEvidence.issues).toHaveLength(2);
+    expect(p.cylindricalCapacityMl).toBeNull();
+  });
+});

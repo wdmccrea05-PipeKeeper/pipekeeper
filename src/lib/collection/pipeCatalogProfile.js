@@ -34,7 +34,7 @@ export function pipeCatalogProfile(pipe = {}) {
   const {diameter,depth}=evidence;
   const attributes = fields.filter(([key]) => recordedField(key,pipe[key])).map(([key,label]) => ({key,label,value:String(pipe[key])}));
   const measured = measurements.flatMap(([key,label,unit]) => positive(pipe[key]) == null ? [] : [{key,label,value:positive(pipe[key]),unit}]);
-  const dimensions = diameter && depth ? diameter+' × '+depth+' mm' : diameter ? 'Diameter '+diameter+' mm; depth not recorded' : depth ? 'Depth '+depth+' mm; diameter not recorded' : 'Internal chamber measurements not recorded';
+  const dimensions = evidence.issues.length||evidence.inherited.length ? 'Internal dimension evidence incomplete or requires verification; '+(diameter?'Usable diameter '+diameter+' mm; ':'')+(depth?'Usable depth '+depth+' mm; ':'')+evidence.recorded : diameter && depth ? diameter+' × '+depth+' mm' : diameter ? 'Diameter '+diameter+' mm; depth not recorded' : depth ? 'Depth '+depth+' mm; diameter not recorded' : 'Internal chamber measurements not recorded';
   const externalWidth = positive(pipe.bowl_width_mm) || positive(pipe.bowl_outer_diameter_mm);
   const wallEstimate = diameter && externalWidth && externalWidth > diameter ? Math.round((externalWidth-diameter)/2*10)/10 : null;
   const aspectRatio = diameter && depth ? Math.round(depth/diameter*100)/100 : null;
@@ -50,7 +50,7 @@ export function pipeCatalogProfile(pipe = {}) {
   if (aspectRatio != null) details.push('Depth/diameter ratio: '+aspectRatio);
   if (wallEstimate != null) details.push('Approx. radial wall thickness: '+wallEstimate+' mm (external width and internal diameter; not a direct measurement)');
   return {designations, attributes, measured, diameter, depth, dimensions, measurementEvidence:evidence, aspectRatio, wallEstimate, areaMm2, cylindricalCapacityMl,
-    completeness: diameter && depth ? 'Both internal dimensions recorded' : diameter || depth ? 'Partial internal dimensions' : 'Internal dimensions missing',
+    completeness: evidence.issues.length||evidence.inherited.length ? 'Internal measurement verification required' : diameter && depth ? 'Both internal dimensions recorded' : diameter || depth ? 'Partial internal dimensions' : 'Internal dimensions missing',
     description: [dimensions,...details,...notes].join('; '),
   };
 }

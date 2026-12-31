@@ -122,8 +122,8 @@ export function analyzeBlendCoverage(ctx) {
         // Without linked history, require both actual internal dimensions and documented tobacco taxonomy. Modeled-only options are review notes, not editable cards.
         const physical=pipeCatalogProfile(pipe);
         if(!logs&&(!physical.diameter||!physical.depth||!gainedRelevant.some(m=>{const b=rawBlends.get(m.blendId);return valid(b?.blend_type)&&valid(b?.cut)&&Array.isArray(b?.tobacco_components)&&b.tobacco_components.length>0;}))){diagnostic.insufficient++;continue;}
-        candidates.push({id:pipe.id,name:pipe.name,from:current.join(', '),to:next.join(', '),next,expected:pipe.focus,logs,approvalEligible:logs>0,gained:gained.map(id=>rawBlends.get(id)?.name||id).join('; '),gain:gained.length,after:after.size,before:baseline.size,
-          evidence:(logs?logs+' existing linked history record(s) for '+family:'Modeled-only catalog comparison; recorded chamber dimensions and blend characteristics; no linked history supports a change')+'; no previously represented blend lost in this one-change model. Independent hypothetical, not a performance or use recommendation.'});
+        candidates.push({id:pipe.id,name:pipe.name,from:current.join(', '),to:next.join(', '),next,expected:pipe.focus,logs,approvalEligible:logs>0&&!conflictingPipeIds.size&&!conflictingBlendIds.size,gained:gained.map(id=>rawBlends.get(id)?.name||id).join('; '),gain:gained.length,after:after.size,before:baseline.size,
+          evidence:(logs?logs+' existing linked history record(s) for '+family:'Modeled-only catalog comparison; recorded chamber dimensions and blend characteristics; no linked history supports a change')+'; no previously represented blend lost in this one-change model. Independent hypothetical, not a performance or use recommendation.'+(conflictingPipeIds.size||conflictingBlendIds.size?' Provisional baseline; resolve conflicting catalog evidence before approving a classification change.':'')});
       }
     }
     candidates.sort((a,b)=>b.gain-a.gain||b.logs-a.logs||a.name.localeCompare(b.name));
