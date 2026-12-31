@@ -108,6 +108,8 @@ describe('coverage evidence verification',()=>{
    const near=r.tables.find(t=>t.id==='near-overlap').rows;
    expect(near).toHaveLength(1);
    expect(near[0].distinct).toContain('Blend e');
+   expect(r.tables.find(t=>t.id==='identical-top-three').rows).toHaveLength(1);
+   expect(r.tables.find(t=>t.id==='ranking-concentration').rows[0].topThree).toBe(2);
    expect(r.tables.find(t=>t.id==='coverage-scenarios').rows).toHaveLength(0);
  });
  it('makes confidence, review outcomes and follow-up evidence available in the actual report',()=>{

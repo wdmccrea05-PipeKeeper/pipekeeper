@@ -391,3 +391,24 @@ describe("safeUpdate — H.13: pipe photos and stamping_photos preserved", () =>
     expect(payload).not.toHaveProperty("photos");
   });
 });
+
+describe("deliberate gallery deletion",()=>{
+  it("removes just the selected photo and leaves stamping images untouched", async()=>{
+    const {base44}=await import("@/api/base44Client");
+    const {safeUpdate}=await import("../safeUpdate");
+    base44.entities.Pipe.get.mockResolvedValue({id:"gallery",created_by:"user@example.com",photos:["a","b","c"],stamping_photos:["stamp"]});
+    base44.entities.Pipe.update.mockResolvedValue({id:"gallery",photos:["a","c"]});
+    await safeUpdate("Pipe","gallery",{photos:["a","c"],replace_photos:true},"user@example.com");
+    const payload=base44.entities.Pipe.update.mock.calls.at(-1)[1];
+    expect(payload.photos).toEqual(["a","c"]);expect(payload).not.toHaveProperty("stamping_photos");expect(payload).not.toHaveProperty("replace_photos");
+  });
+  it("supports removing a stamping photo while retaining remaining images",async()=>{
+    const {base44}=await import("@/api/base44Client");
+    const {safeUpdate}=await import("../safeUpdate");
+    base44.entities.Pipe.get.mockResolvedValue({id:"gallery",created_by:"user@example.com",photos:["a"],stamping_photos:["s1","s2"]});
+    base44.entities.Pipe.update.mockResolvedValue({id:"gallery"});
+    await safeUpdate("Pipe","gallery",{stamping_photos:["s2"],replace_stamping_photos:true},"user@example.com");
+    const payload=base44.entities.Pipe.update.mock.calls.at(-1)[1];
+    expect(payload.stamping_photos).toEqual(["s2"]);expect(payload).not.toHaveProperty("photos");
+  });
+});
