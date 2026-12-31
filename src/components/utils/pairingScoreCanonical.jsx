@@ -521,7 +521,13 @@ export function inferBlendFamily(blend, aromaticInfo, components) {
   // Aromatic override only when no stronger structural family (Latakia) is present.
   if (aromaticInfo.isAromatic === true) return 'aromatic';
 
-  if (bt.includes('virginia/perique') || bt.includes('va/per') || family.includes('vaper') || family.includes('virginia/perique')) return 'vaper';
+  if (bt.includes('virginia/perique') || bt.includes('va/per')) return 'vaper';
+  // An explicitly recorded Burley or Virginia category is not converted into
+  // VaPer merely because the ingredient list contains Virginia and Perique.
+  // Composition remains in the component-level evidence model.
+  if (bt.includes('burley') || bt === 'american' || bt === 'codger blend') return 'burley';
+  if (bt === 'virginia') return 'virginia';
+  if (family.includes('vaper') || family.includes('virginia/perique')) return 'vaper';
   if (hasVirginia && hasPerique) return 'vaper';
   if (hasDarkFired) return 'darkFired';
   if (bt.includes('burley') || family.includes('burley') || bt === 'american' || bt === 'codger blend' || (hasBurley && !hasVirginia)) return 'burley';

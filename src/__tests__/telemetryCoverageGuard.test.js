@@ -41,9 +41,7 @@ const INTEGRATION_CALL_PATTERNS = [
 const ALLOWED_DIRECT_CALL_FILES = new Set([
   'src/lib/integrationTelemetry.js',
   'base44/shared/integrationTelemetry.ts',
-  'base44/functions/enrichTobaccoBlend/entry.ts',
   'base44/functions/invokeCuratorLLM/entry.ts',
-  'base44/functions/reclassifyTobaccoBlends/entry.ts',
   'base44/functions/extractCuratorSignals/entry.ts',
   'base44/functions/adminEmailCampaigns/entry.ts',
   'base44/functions/_hub/MODULE_EXPERIENCE_EXPANSION_SUMMARY/entry.ts',
@@ -120,10 +118,8 @@ describe('Telemetry Coverage Guard', () => {
 
   it('allowlisted backend functions have inline telemetry', () => {
     const allowlistBackendFiles = [
-      'base44/functions/enrichTobaccoBlend/entry.ts',
-      'base44/functions/invokeCuratorLLM/entry.ts',
-      'base44/functions/reclassifyTobaccoBlends/entry.ts',
-      'base44/functions/extractCuratorSignals/entry.ts',
+          'base44/functions/invokeCuratorLLM/entry.ts',
+          'base44/functions/extractCuratorSignals/entry.ts',
     ];
 
     for (const relPath of allowlistBackendFiles) {

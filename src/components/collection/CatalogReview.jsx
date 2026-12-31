@@ -16,7 +16,7 @@ const countPending = result => result?.proposals.filter(p=>p.rows.length).length
 // In-flight deduplication for automatic checks when moving between home pages.
 const automaticRuns=new Map();
 
-function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, compact=false}){
+function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, compact=false, schedule=true}){
   const {t}=useTranslation();
   const client=useQueryClient();
   const key=account.id+':'+kinds.join(',')+':'+(target||'all');
@@ -52,7 +52,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
       }
       if(!isCurrent())return;
       setResult(next);
-      if(!target&&!next.stats.errors)remember({...loadCatalogCheck(storage(),account),lastRun:next.finishedAt,pending:countPending(next)});
+      if(!target&&schedule&&!next.stats.errors)remember({...loadCatalogCheck(storage(),account),lastRun:next.finishedAt,pending:countPending(next)});
     }catch{if(isCurrent()){setResult(null);setIssue('failed');}}
     finally{busyRef.current=false;if(isCurrent())setBusy(false);}
   };
@@ -102,7 +102,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
     const remaining=proposals.filter(p=>!completed.has(p.key));
     setResult(prev=>prev?{...prev,proposals:remaining}:prev);
     // A partial field selection requires a new scan to show remaining corrections.
-    if(!target)remember({...loadCatalogCheck(storage(),account),lastRun:0,pending:remaining.filter(p=>p.rows.length).length});
+    if(!target&&schedule)remember({...loadCatalogCheck(storage(),account),lastRun:0,pending:remaining.filter(p=>p.rows.length).length});
     if(report.saved)void client.invalidateQueries();
   };
   const exactCount=proposals.filter(p=>p.identity==='exact'&&p.rows.length).length;
@@ -119,7 +119,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
       <DialogContent className="w-[calc(100%_-_1.5rem)] max-w-3xl max-h-[85dvh] overflow-y-auto bg-[#292c2e] text-[#f5f1e7] p-4 sm:p-6">
         <DialogHeader><DialogTitle>{t('catalogReview.title')}</DialogTitle>
           <DialogDescription className="text-[#d8cbb6]">{t('catalogReview.description')}</DialogDescription></DialogHeader>
-        {!target&&<div className="rounded-lg border border-[#b48c4b]/30 p-3 space-y-2">
+        {!target&&schedule&&<div className="rounded-lg border border-[#b48c4b]/30 p-3 space-y-2">
           <label className="flex items-start gap-3 text-sm cursor-pointer">
             <input type="checkbox" className="h-4 w-4 mt-0.5 shrink-0 accent-[#c69a54]" checked={check.enabled}
               onChange={e=>remember({...check,enabled:e.target.checked})}/><span>{t('catalogReview.periodic')}</span>
@@ -179,10 +179,14 @@ export function RecordCatalogReview({itemType,record,onEnriched}){
   if(!authAccount?.id||!authAccount.email||!record?.id||!CATALOG_KINDS[itemType])return null;
   return <CatalogReviewBody key={authAccount.id+':'+itemType+':'+record.id} account={authAccount} kinds={kinds} target={record.id} onEnriched={onEnriched}/>;
 }
-export function CollectionCatalogReview({auto=false,compact=false}){
+export function CollectionCatalogReview(props){
   const {authAccount}=useCurrentUser();
+  if(!authAccount?.id||!authAccount.email)return null;
+  return <EnabledCatalogReview {...props} account={authAccount}/>;
+}
+function EnabledCatalogReview({account,auto=false,compact=false,moduleFilter=null}){
   const {enabledModuleKeys,isLoading}=useEnabledModules();
-  const kinds=useMemo(()=>Object.entries(CATALOG_KINDS).filter(([,v])=>enabledModuleKeys?.includes(v.module)).map(([kind])=>kind),[enabledModuleKeys]);
-  if(!authAccount?.id||!authAccount.email||isLoading||!kinds.length)return null;
-  return <CatalogReviewBody key={authAccount.id+':'+kinds.join(',')} account={authAccount} kinds={kinds} auto={auto} compact={compact}/>;
+  const kinds=useMemo(()=>Object.entries(CATALOG_KINDS).filter(([,v])=>enabledModuleKeys?.includes(v.module)&&(!moduleFilter||moduleFilter===v.module)).map(([kind])=>kind),[enabledModuleKeys,moduleFilter]);
+  if(isLoading||!kinds.length)return null;
+  return <CatalogReviewBody key={account.id+':'+kinds.join(',')} account={account} kinds={kinds} auto={auto} compact={compact} schedule={!moduleFilter}/>;
 }
