@@ -21,31 +21,7 @@ export async function generatePairingsAI({ pipes, blends, profile }) {
   // parent pipe via resolveBowlVariant(), so a bowl with no focus of its own is
   // scored exactly the same here as it is on the pipe detail screen.
   const toPipeData = (source, { pipeId, pipeName, bowlVariantId }) => ({
-    pipe_id: pipeId,
-    pipe_name: pipeName,
-    bowl_variant_id: bowlVariantId,
-
-    maker: source.maker || null,
-    shape: source.shape || null,
-    bowlStyle: source.bowlStyle || null,
-    shankShape: source.shankShape || null,
-    bend: source.bend || null,
-    sizeClass: source.sizeClass || null,
-
-    bowl_material: source.bowl_material ?? null,
-    chamber_volume: source.chamber_volume ?? null,
-    bowl_diameter_mm: source.bowl_diameter_mm ?? null,
-    bowl_depth_mm: source.bowl_depth_mm ?? null,
-    bowl_height_mm: source.bowl_height_mm ?? null,
-    bowl_width_mm: source.bowl_width_mm ?? null,
-    filter_type: source.filter_type ?? null,
-    usage_characteristics: source.usage_characteristics ?? null,
-    smoking_characteristics: source.smoking_characteristics ?? null,
-
-    // Raw focus tags — canonical normalizeFocus()/normalizePipeForPairing() in
-    // pairingScoreCanonical is the ONLY place focus is interpreted.
-    focus: Array.isArray(source.focus) ? source.focus : [],
-    notes: source.notes || "",
+    ...source, pipe_id: pipeId, pipe_name: pipeName, bowl_variant_id: bowlVariantId,
   });
 
   const pipesData = [];
@@ -69,44 +45,8 @@ export async function generatePairingsAI({ pipes, blends, profile }) {
     }
   }
 
-  const blendsData = eligibleBlends.map((b) => {
-    // Use canonical helpers
-    const category = inferBlendCategory(b);
-    const intensity = category === "aromatic" ? getAromaticIntensity(b) : null;
-
-    return {
-      tobacco_id: String(b.id),
-      tobacco_name: b.name,
-      manufacturer: b.manufacturer || null,
-      blend_type: b.blend_type || null,
-      blend_family: b.blend_family || null,
-      strength: b.strength || null,
-      cut: b.cut || null,
-      flavor_notes: b.flavor_notes || null,
-      flavor_profile: b.flavor_profile || null,
-      tobacco_components: b.tobacco_components || null,
-      casing: b.casing || null,
-      topping: b.topping || null,
-      is_aromatic: typeof b.is_aromatic === "boolean" ? b.is_aromatic : undefined,
-      category,
-      aromatic_intensity: intensity,
-    };
-    });
-
-    // Build a profile object in the same shape used by the scorer
-    const userProfile = profile
-    ? {
-        preferred_blend_types: profile.preferred_blend_types || [],
-        strength_preference: profile.strength_preference || null,
-        pipe_size_preference: profile.pipe_size_preference || null,
-        clenching_preference: profile.clenching_preference || null,
-        smoke_duration_preference: profile.smoke_duration_preference || null,
-        notes: profile.notes || null,
-      }
-    : null;
-
-    // IMPORTANT: blendsData already contains tobacco_id / tobacco_name in your code above.
-    // Ensure it also carries flavor_notes / tobacco_components / aromatic_intensity if present.
+  const blendsData = eligibleBlends.map(b => ({ ...b, tobacco_id: String(b.id), tobacco_name: b.name }));
+  const userProfile = profile || null;
     const pairings = buildPairingsForPipes(pipesData, blendsData, userProfile);
 
     if (!pairings.length) {

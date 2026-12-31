@@ -1,3 +1,4 @@
+import { getCanonicalUserProfile } from "@/utils/getCanonicalUserProfile";
 import React, { useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,8 +30,7 @@ export default function MatchingEngine({ pipe, blends = [], isPaidUser }) {
   const { data: userProfile } = useQuery({
     queryKey: ['user-profile', user?.email],
     queryFn: async () => {
-      const profiles = await base44.entities.UserProfile.filter({ user_email: user?.email });
-      return profiles[0];
+      return (await getCanonicalUserProfile({ userId: user?.id, userEmail: user?.email })).profile;
     },
     enabled: !!user?.email,
     staleTime: 30_000,

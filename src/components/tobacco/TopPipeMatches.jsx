@@ -1,3 +1,4 @@
+import { getCanonicalUserProfile } from "@/utils/getCanonicalUserProfile";
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -28,8 +29,7 @@ export default function TopPipeMatches({ blend, pipes }) {
   const { data: userProfile } = useQuery({
     queryKey: ['user-profile', user?.email],
     queryFn: async () => {
-      const profiles = await base44.entities.UserProfile.filter({ user_email: user?.email });
-      return profiles[0];
+      return (await getCanonicalUserProfile({ userId: user?.id, userEmail: user?.email })).profile;
     },
     enabled: !!user?.email,
   });
