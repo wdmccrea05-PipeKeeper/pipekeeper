@@ -4,7 +4,7 @@ import {render,screen,fireEvent,waitFor} from '@testing-library/react';
 import OnboardingRouter from '../OnboardingRouter';
 const account={id:'test',email:'test@example.test'};
 let enabled,remote;
-vi.mock('@/components/hooks/useCurrentUser',()=>({useCurrentUser:()=>({user:account,isLoading:false})}));
+vi.mock('@/components/hooks/useCurrentUser',()=>({useCurrentUser:()=>({user:{...account,id:'profile-test'},authAccount:{...account,beginnerLegacyProfileId:'profile-test'},isLoading:false})}));
 vi.mock('@/components/hooks/useEnabledModules',()=>({useEnabledModules:()=>({enabled,isLoading:false})}));
 vi.mock('@/components/i18n/safeTranslation',()=>({useTranslation:()=>({t:(_k,f)=>f,lang:'en'})}));
 vi.mock('@/api/base44Client',()=>({base44:{auth:{me:async()=>({...remote}),updateMe:async patch=>{remote={...remote,...patch};return remote;}}}}));
