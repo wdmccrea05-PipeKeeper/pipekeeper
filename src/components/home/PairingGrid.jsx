@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { Link } from "react-router-dom";
+import { fetchAllEntities } from "@/lib/base44/fetchAllEntities";
+import { isCatalogComparisonEligible, isStockedCatalogBlend, compareCatalogBlendRows } from "@/lib/collection/catalogPairingScope";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -27,18 +30,18 @@ export default function PairingGrid({ user, pipes, blends, profile }) {
   // Fallback to fetch pipes if not provided
   const { data: fetchedPipes = [], isLoading: pipesLoading } = useQuery({
     queryKey: ["pipes", user?.email],
-    queryFn: async () => (await base44.entities.Pipe.filter({ created_by: user?.email }, "-updated_date", 500)) || [],
+    queryFn: async () => (await fetchAllEntities(base44.entities.Pipe, { created_by: user?.email }, "-updated_date")) || [],
     enabled: !!user?.email && !pipes,
   });
 
   const { data: fetchedBlends = [], isLoading: blendsLoading } = useQuery({
     queryKey: ["tobaccos", user?.email],
-    queryFn: async () => (await base44.entities.TobaccoBlend.filter({ created_by: user?.email }, "-updated_date", 500)) || [],
+    queryFn: async () => (await fetchAllEntities(base44.entities.TobaccoBlend, { created_by: user?.email }, "-updated_date")) || [],
     enabled: !!user?.email && !blends,
   });
 
-  const allPipes = pipes || fetchedPipes;
-  const allBlends = blends || fetchedBlends;
+  const allPipes = useMemo(()=>(pipes || fetchedPipes).filter(isCatalogComparisonEligible),[pipes,fetchedPipes]);
+  const allBlends = useMemo(()=>(blends || fetchedBlends).filter(isStockedCatalogBlend),[blends,fetchedBlends]);
 
   // ✅ Pairings in your app are stored in PairingMatrix (not AIArtifact)
   const { data: activePairings, isLoading: pairingsLoading } = useQuery({
@@ -178,7 +181,7 @@ export default function PairingGrid({ user, pipes, blends, profile }) {
       boxShadow: "0 10px 28px rgba(0,0,0,0.6), inset 0 1px 0 rgba(200,160,110,0.12)"
     }}>
       <CardHeader>
-         <div className="flex items-center justify-between">
+         <div className="flex flex-wrap items-start justify-between gap-2">
            <div className="flex-1 min-w-0">
              <div className="flex items-center gap-2 flex-wrap">
                <CardTitle className="break-words whitespace-normal">{t("pairingGrid.title")}</CardTitle>
@@ -212,11 +215,12 @@ export default function PairingGrid({ user, pipes, blends, profile }) {
         </div>
       </CardHeader>
       {!collapsed && (
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 min-w-0">
+          <div className="text-xs text-[#E0D8C8]/90 break-words">{t("pairingGrid.scopeNote",{defaultValue:"Ranked catalog view includes eligible active pipes and positive recorded blend inventory. For excluded records, complete coverage, and overlap evidence, see "})}<Link className="underline underline-offset-2" to="/ReportingCenter?report=blend-coverage&module=pipekeeper">{t("pairingGrid.coverageReport",{defaultValue:"Blend Coverage & Specialization Review"})}</Link>.</div>
           {rows.length === 0 ? (
             <div className="text-sm text-[#A4B0C4]">{t("pairingGrid.noPipes")}</div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 min-w-0">
               {rows.map((r) => (
                 <PipeCard key={r.key} row={r} allBlends={allBlends} userProfile={resolvedProfile} />
               ))}
@@ -247,14 +251,14 @@ function PipeCard({ row, allBlends, userProfile }) {
   // Top matches: always recompute locally to ensure up-to-date scores (artifact may be stale)
   const topMatches = useMemo(() => {
     const scored = (allBlends || []).map((b) => {
-      const { score, confidence, components } = scorePipeBlend(
+      const { score, confidence, components, technicalScore, rawTechnicalScore } = scorePipeBlend(
         pipeForScore,
         { ...b, tobacco_id: String(b.id), tobacco_name: b.name },
         userProfile
       );
-      return { tobacco_id: String(b.id), tobacco_name: b.name, score, confidence, geometry: components?.chamberGeometry?.score };
+      return { tobacco_id: String(b.id), tobacco_name: b.name, score, confidence, technicalScore, rawTechnicalScore, geometry: components?.chamberGeometry?.score };
     });
-    return scored.filter(s => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+    return scored.sort(compareCatalogBlendRows).slice(0, 3);
   }, [pipeForScore, allBlends, userProfile]);
 
   const selectedBlendScore = useMemo(() => {
@@ -308,11 +312,11 @@ function PipeCard({ row, allBlends, userProfile }) {
   }, [selectedBlendId, allBlends]);
 
   return (
-    <div className="border rounded-lg p-3" style={{
+    <div className="border rounded-lg p-3 min-w-0" style={{
       background: "linear-gradient(135deg, rgba(69,74,76,0.4), rgba(40,30,20,0.6))",
       border: "1px solid rgba(140,105,65,0.25)"
     }}>
-      <div className="font-semibold text-white">{row.name}</div>
+      <div className="font-semibold text-white break-words">{row.name}</div>
       <div className="text-xs text-[#E0D8C8]/80 mt-1">
         {t("pairingGrid.focus")} {catalog.designations.length ? catalog.designations.map(d=>d.label).join(", ") : "—"}
       </div>

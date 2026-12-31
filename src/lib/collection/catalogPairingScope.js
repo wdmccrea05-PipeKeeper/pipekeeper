@@ -6,7 +6,7 @@ export function isCatalogComparisonEligible(record) {
   return Boolean(isActiveRecord(record) && isItemAiEligible(record) && !record.retired && !record.wishlist && !record.shopping_list && (!record.lifecycle_status || record.lifecycle_status === 'active'));
 }
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
-const first = (value,fallback) => value != null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : fallback;
+const first = (value,fallback) => number(value)>0 ? number(value) : Math.max(0,fallback);
 export function catalogBlendQuantity(record) {
   const canonical=getBlendTotalOz(record);
   if(canonical>0)return canonical;
