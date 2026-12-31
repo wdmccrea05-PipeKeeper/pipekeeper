@@ -1,6 +1,6 @@
 import SessionDurationField from "@/components/session/SessionDurationField";
 import { timerDraftKey, clearTimerDraft } from "@/lib/sessionHistory/timerDraft";
-import { durationMinutes } from "@/lib/sessionHistory/sessionDetails";
+import { cigarDurationDraft, cigarDurationFields } from "@/lib/sessionHistory/sessionDetails";
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,7 +36,6 @@ const DEFAULT_SESSION = {
   ash_quality: '',
   touch_ups: '',
   relights: '',
-  duration_actual_minutes: '',
   strength_impression: '',
   overall_enjoyment: 0,
   would_buy_again: '',
@@ -297,7 +296,7 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
       // Populate form from existing session for editing
       setForm({
         date: editSession.date || DEFAULT_SESSION.date,
-        duration_minutes: editSession.duration_minutes != null ? String(editSession.duration_minutes) : '',
+        duration_minutes: cigarDurationDraft(editSession),
         pairing: editSession.pairing || '',
         construction_notes: editSession.construction_notes || '',
         burn_notes: editSession.burn_notes || '',
@@ -311,7 +310,6 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
         ash_quality: editSession.ash_quality || '',
         touch_ups: editSession.touch_ups != null ? String(editSession.touch_ups) : '',
         relights: editSession.relights != null ? String(editSession.relights) : '',
-        duration_actual_minutes: editSession.duration_actual_minutes != null ? String(editSession.duration_actual_minutes) : '',
         strength_impression: editSession.strength_impression || '',
         overall_enjoyment: editSession.overall_enjoyment || 0,
         would_buy_again: editSession.would_buy_again || '',
@@ -347,8 +345,8 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
         setSaving(false);
         return;
       }
-      const { restock_after, favorite_after, _timer, ...sessionFields } = form;
-      const recordedDuration = durationMinutes(form);
+      const { restock_after, favorite_after, _timer, duration_minutes, ...sessionFields } = form;
+      const durationFields = cigarDurationFields(form, isEditMode ? editSession : null);
       const payload = {
         ...sessionFields,
         date: form.date || TODAY,
@@ -357,8 +355,7 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
         cigar_name: !isExternal && selectedCigar
           ? [selectedCigar.brand, selectedCigar.name].filter(Boolean).join(' ')
           : undefined,
-        duration_minutes: recordedDuration ?? undefined,
-        duration_actual_minutes: form._timer ? recordedDuration ?? undefined : form.duration_actual_minutes !== '' ? Number(form.duration_actual_minutes) : undefined,
+        ...durationFields,
         touch_ups: form.touch_ups !== '' ? Number(form.touch_ups) : undefined,
         relights: form.relights !== '' ? Number(form.relights) : undefined,
         overall_enjoyment: form.overall_enjoyment || undefined,
@@ -367,6 +364,7 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
       if (isEditMode && editSession?.id) {
         // Update existing session
         await base44.entities.CigarSession.update(editSession.id, payload);
+        clearTimerDraft(draftKey, form._timer?.id);
         toast.success(t('cigarSession.sessionUpdated'));
       } else {
         // Create new session
@@ -527,10 +525,6 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
                   </SelectItem>
                 ))}
               </StyledSelect>
-            </div>
-            <div>
-              <FieldLabel>{t('cigarSession.actualDuration')}</FieldLabel>
-              <StyledInput type="number" value={form.duration_actual_minutes} onChange={set('duration_actual_minutes')} placeholder={t('cigarSession.actualTimePlaceholder')} />
             </div>
             <div>
               <FieldLabel>{t('cigarSession.burnQuality')}</FieldLabel>

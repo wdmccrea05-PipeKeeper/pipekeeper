@@ -29,3 +29,22 @@ it('compares only earlier matching known records and never invents durations',()
  const row={moduleType:'pipe',comparisonKey:'pair',date:'2026-12-30'};
  expect(summarizeSessionHistory(selected,[{...row,id:'1',duration:20},{...row,id:'2',duration:40},{...row,id:'4',duration:null},{...row,id:'5',comparisonKey:'other',duration:100},{...row,id:'6',date:'2027-01-01',duration:100},selected])).toEqual({count:2,median:30});
 });
+
+import { cigarDurationDraft, cigarDurationFields } from '../sessionDetails';
+describe('single cigar duration field', () => {
+  it('prefers historical actual duration without rewriting unrelated edits', () => {
+    const previous = { duration_minutes: 45, duration_actual_minutes: 38 };
+    expect(cigarDurationDraft(previous)).toBe('38');
+    expect(cigarDurationFields({duration_minutes:'38'}, previous)).toEqual({});
+    expect(cigarDurationDraft({duration_minutes:45})).toBe('45');
+  });
+  it('records stopwatch time consistently', () => {
+    expect(cigarDurationFields({_timer:{seconds:180,startedAt:null}})).toEqual({duration_minutes:3,duration_actual_minutes:3});
+  });
+  it('replaces stale actual time when explicitly editing or clearing the single duration', () => {
+    const previous = { duration_minutes: 45, duration_actual_minutes: 38 };
+    expect(cigarDurationFields({duration_minutes:'40'}, previous)).toEqual({duration_minutes:40,duration_actual_minutes:null});
+    expect(cigarDurationFields({duration_minutes:''},previous)).toEqual({duration_minutes:null,duration_actual_minutes:null});
+    expect(cigarDurationFields({duration_minutes:''})).toEqual({});
+  });
+});
