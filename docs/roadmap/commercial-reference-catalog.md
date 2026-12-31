@@ -1,0 +1,39 @@
+# Shared commercial reference catalog — roadmap
+Approved direction, 2026-12-31: efficiently reuse verified product information across CollectionKeeper. This is a collection-management reference, not a shopping, consumption, or acquisition recommendation system.
+
+## Existing implementation audit
+- TobaccoLogoLibrary stores brand/blend image references, including custom uploads. It is not an authoritative product identity registry.
+- TobacconistKnowledge stores topic-level observations; it is not a verified, edition-specific specification database.
+- src/components/identify/upcLookup.js currently calls trackedInvokeLLM with internet context for each barcode lookup.
+- src/components/identify/imageLookup.js sends photos for identification and searches for product details; it cannot eliminate image recognition when the product identity is unknown.
+- The Pipe, TobaccoBlend, Bottle, Cigar, and Wine tables represent users' collections, not public product master records. Do not promote personal records, purchase history, photos, notes, preferences, or condition observations into the shared catalog automatically.
+
+## Product identity and provenance
+- One canonical product record per documented commercial variant. Distinguish pipe model/shape code/size/edition, blend packaging/edition, spirit expression/ABV/volume/batch, cigar line/vitola/edition, and wine producer/cuvée/vintage/bottle format. Do not treat a maker name, shared description, or similar photo as exact identity.
+- Separately model barcode, SKU and source-record identifiers as typed aliases; multiple products matching an alias are ambiguous, not an automatic selection. Normalize GTIN with checksum and preserve leading zeroes. A vintage or limited edition distinction must not silently collapse.
+- Store structured factual claims with source identity, verified date, method, licensing/usage status, and units. Unknown values remain absent. Conflicts trigger review; never use an AI result as a verified fact merely because it has high confidence.
+- Shared records are independent of collector records. When a collector chooses a verified catalog result, offer field-by-field prefill; never overwrite an existing personal measurement, condition, purchase cost or preference without clear approval.
+- Images: store only authorized assets. Store one asset per content hash/edition as applicable, metadata and rights per image; use separate thumbnail/display versions and object storage, not base64/blobs in product rows. Preserve personal photos separately. Prefer text-only references before licensed images are available.
+
+## Query and credit strategy
+1. First try exact indexed identifiers and canonical variant keys. Fetch bounded pages; never load a whole catalog in the client.
+2. For typed partial names, search normalized maker/name/variant fields; surface candidates and ask the collector to confirm ambiguity.
+3. Only when verified data is missing or expired, use an existing lookup/integration. Cache approved factual results; unverified lookups are private temporary suggestions pending a separate review. Negative-cache only a temporary miss, not a permanent product nonexistence claim.
+4. Keep a private import queue and administrative approval path for licensed manufacturer/dataset files. Upsert by source identity and canonical variant key, validate and deduplicate, track source refresh and conflicts. Never bulk publish unverified guesses or private user data.
+5. Measure reference hits, misses, ambiguity, verification gaps, freshness, and actual avoided AI calls; use aggregated counters without exposing personal collection data.
+
+## Scale and storage planning
+At an illustrative 5 KB structured metadata and two optimized 300 KB images per variant:
+| Variants | Metadata | Photos |
+|---:|---:|---:|
+| 100,000 | 0.5 GB | 60 GB |
+| 1,000,000 | 5 GB | 600 GB |
+| 10,000,000 | 50 GB | 6 TB |
+These are decimal storage estimates, not configured storage quotas or prices. Add indexes, backups, object versions and thumbnails; actual size depends on datasets, image reuse and compression. User uploads remain separate. Confirm provider quotas, indexing and pagination before million-scale loads; use an indexed scalable reference store and object storage appropriate to load rather than unbounded entity scans.
+
+## Phases
+1. Schema, strict verification rules, exact-match lookup adapter, tests for ID ambiguity/edition separation and privacy. Reference-first integration into identification, preserving fallback behavior.
+2. Administrator ingestion and review with source/licensing metadata, deduplication and safe incremental imports. Add existing authorized reference data only after verification. Do not claim data scale or savings before measuring.
+3. Expand exact/typed matching to all five product types and existing enrich/autofill flows. For wine, distinguish vintage; for pipes distinguish shape-size variants; for spirits and cigars distinguish edition/format.
+4. Licensed image asset pipeline, object-key deduplication, optimized derivatives, moderation and rights-removal workflow.
+5. Load test indexed queries and bulk ingestion; measure avoided lookups, error rates, freshness, and cost. Scale underlying storage only as warranted.
