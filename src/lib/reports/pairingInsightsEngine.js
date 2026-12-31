@@ -12,6 +12,7 @@
 import { scorePipeBlend, normalizePipeForPairing } from "@/components/utils/pairingScoreCanonical";
 import { compareCatalogBlendRows, compareCatalogScores, isCatalogComparisonEligible } from "@/lib/collection/catalogPairingScope";
 import { pipeCatalogProfile } from "@/lib/collection/pipeCatalogProfile";
+import { expandPipesToVariants } from "@/components/utils/pipeVariants";
 import { generatePairingRecommendations } from "@/lib/curator/pairingEngine";
 
 const SPECIALIZATION_LABELS = {
@@ -212,29 +213,35 @@ export function buildPairingInsights({
     weightField: "bowls_used",
   });
 
-  const matrix = activePipes.map((pipe) => ({
-    pipe,
-    normalized: normalizePipeForPairing(pipe),
-    results: activeBlends.map((blend) => ({
-      blend,
-      result: scorePipeBlend(pipe, blend, userProfile),
-    })),
-  }));
-
+  // Grid rows are individual bowls. Reports retain one parent record and use
+  // the highest existing modeled relationship across its actual resolved bowls.
+  const matrix = activePipes.map((pipe) => {
+    const variants=expandPipesToVariants([pipe],{includeMainWhenBowls:false}).filter(isCatalogComparisonEligible);
+    return {pipe,normalized:normalizePipeForPairing(pipe),results:activeBlends.flatMap(blend=>{
+      const candidates=variants.map(variant=>({variant,result:scorePipeBlend(variant,blend,userProfile)}));
+      candidates.sort((a,b)=>compareCatalogScores(a.result,b.result)||String(a.variant.variant_name).localeCompare(String(b.variant.variant_name))||String(a.variant.bowl_variant_id).localeCompare(String(b.variant.bowl_variant_id)));
+      const best=candidates[0];
+      return best?[{blend,...best,variantTies:candidates.filter(c=>c.result.score===best.result.score).map(c=>c.variant.variant_name)}]:[];
+    })};
+  });
   const pipeRows = matrix.map(({ pipe, normalized, results }) => {
     const scored = results
-      .map(({ blend, result }) => ({
+      .map(({ blend, result, variant, variantTies }) => ({
         blendId: blend.id,
         blendName: blend.name || blend.tobacco_name || "Unnamed blend",
         blendType: blend.blend_type || blend.blend_family || "",
         manufacturer: blend.manufacturer || "",
         score: round1(result?.score),
         confidence: result?.confidence ?? null,
+        variantName:variant?.variant_name||pipe.name,
+        variantId:variant?.bowl_variant_id??null,
+        variantTies,
+        variantProfile:variant?.bowl_variant_id?pipeCatalogProfile(variant).description:null,
         technicalScore: result?.technicalScore ?? null,
         rawTechnicalScore: result?.rawTechnicalScore ?? null,
         personalFit: result?.personalFit ?? null,
         componentScores: Object.fromEntries(Object.entries(result?.components || {}).map(([key,value])=>[key,value.score])),
-        why: buildMatchWhy(blend, result, normalized),
+        why: buildMatchWhy(blend, result, variant?.bowl_variant_id?normalizePipeForPairing(variant):normalized),
         sessions: blendUsage.get(blend.id)?.sessions || 0,
       }))
       .sort(compareCatalogBlendRows);
@@ -265,7 +272,7 @@ export function buildPairingInsights({
   // Best pipe for each blend, from the same matrix.
   const blendBest = new Map();
   for (const { pipe, results } of matrix) {
-    for (const { blend, result } of results) {
+    for (const { blend, result, variant } of results) {
       const score = round1(result?.score);
       const current = blendBest.get(blend.id);
       if (!current || compareCatalogScores({score,technicalScore:result.technicalScore,rawTechnicalScore:result.rawTechnicalScore,confidence:result.confidence}, current)<0 || (compareCatalogScores({score,technicalScore:result.technicalScore,rawTechnicalScore:result.rawTechnicalScore,confidence:result.confidence}, current)===0 && String(pipe.name||"").localeCompare(current.bestPipeName)<0)) {
@@ -275,7 +282,7 @@ export function buildPairingInsights({
           type: blend.blend_type || blend.blend_family || "",
           manufacturer: blend.manufacturer || "",
           photo: blend.photos?.[0] || blend.logo || null,
-          bestPipeName: pipe.name || "Unnamed pipe",
+          bestPipeName: variant?.variant_name || pipe.name || "Unnamed pipe",
           bestPipeId: pipe.id,
           technicalScore:result.technicalScore, rawTechnicalScore:result.rawTechnicalScore, confidence:result.confidence,
           score,

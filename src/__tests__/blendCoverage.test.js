@@ -1,6 +1,8 @@
 import {describe,it,expect} from 'vitest';
 import {runReport,buildReportContext} from '@/lib/reports/reportCatalog';
 import {analyzeBlendCoverage,isBlendCoverageRequest} from '@/lib/reports/blendCoverage';
+import {isCatalogComparisonEligible,isStockedCatalogBlend,compareCatalogBlendRows,catalogBlendQuantity} from '@/lib/collection/catalogPairingScope';
+import {buildPairingInsights} from '@/lib/reports/pairingInsightsEngine';
 import {detectReportRequest} from '@/lib/curator/curatorGrounding';
 const pipe=(id,extra={})=>({id,name:'Pipe '+id,focus:['Virginia'],shape:'Billiard',bowl_material:'Briar',bowl_diameter_mm:20,bowl_depth_mm:42,...extra});
 const blend=(id,extra={})=>({id,name:'Blend '+id,blend_type:'Virginia',blend_family:'Virginia',cut:'Flake',tobacco_components:['Virginia'],is_aromatic:false,bulk_total_quantity_oz:2,...extra});
@@ -48,4 +50,37 @@ describe('blend-first coverage',()=>{
    expect(isBlendCoverageRequest('Change blend coverage')).toBe(false);
    expect(isBlendCoverageRequest('Where can I buy underused blends')).toBe(false);
  });
+});
+
+describe('shared catalog comparison scope',()=>{
+  it('preserves historical and collector-only records but never ranks them',()=>{
+    const d={...data,pipes:[pipe('a'),pipe('b',{scope:'collector_only'})],blends:[...blends,blend('private',{scope:'collector_only'}),blend('wish',{wishlist:true})]};
+    const r=result(d);
+    expect(rows(r).find(x=>x.id==='private').evidence).toBe('Excluded by collector');
+    expect(rows(r).find(x=>x.id==='wish').score).toBeNull();
+    expect(r.kpis.find(k=>k.label==='Eligible pipe records').value).toBe(1);
+    expect(isCatalogComparisonEligible(d.pipes[1])).toBe(false);
+    expect(d.blends.filter(isStockedCatalogBlend)).toHaveLength(6);
+  });
+  it('keeps legacy container quantity and deterministic technical tie ordering',()=>{
+    expect(catalogBlendQuantity({tin_total_quantity_oz:0,tin_size_oz:2,tin_total_tins:3})).toBe(6);
+    const entries=[{name:'A',score:9,technicalScore:7,confidence:1},{name:'Z',score:9,technicalScore:8,confidence:.6},{name:'B',score:9,technicalScore:8,confidence:.9}];
+    expect(entries.sort(compareCatalogBlendRows).map(r=>r.name)).toEqual(['B','Z','A']);
+  });
+  it('explains score gaps and physical distinctions instead of assuming identical labels are duplicate pipes',()=>{
+    const r=result({...data,pipes:[pipe('a'),pipe('b',{bowl_depth_mm:55})]});
+    expect(rows(r).find(b=>b.id==='e').gapMargin).toBeGreaterThanOrEqual(0);
+    expect(r.tables.find(t=>t.id==='identical-top-five').rows[0].physicalEvidence).toContain('Internal depth');
+  });
+  it('uses resolved bowl-specific records without double-counting parent coverage',()=>{
+    const multi=pipe('a',{interchangeable_bowls:[{bowl_variant_id:'v',name:'Narrow',bowl_diameter_mm:16,bowl_depth_mm:50,focus:['Virginia']},{bowl_variant_id:'e',name:'Wide',bowl_diameter_mm:25,bowl_depth_mm:35,focus:['English']}]});
+    const d={...data,pipes:[multi]};
+    const engine=buildPairingInsights({pipes:[multi],blends:blends.filter(isStockedCatalogBlend),blendsPerPipe:6});
+    expect(engine.pipeRows).toHaveLength(1);
+    expect(engine.pipeRows[0].matches.find(m=>m.blendId==='e').variantName).toBe('Pipe a - Wide');
+    const r=result(d),e=rows(r).find(x=>x.id==='e');
+    expect(e.bestPipe).toBe('Pipe a - Wide');
+    expect(e.pipeProfile).toContain('25 × 35 mm');
+    expect(e.bestPipeIds).toEqual(['a']);
+  });
 });
