@@ -71,10 +71,10 @@ export default function HelpCenter() {
         {/* Header */}
         <div className="mb-8 text-center">
           <h1 className="text-2xl sm:text-4xl font-bold text-[#F5F1E7] mb-2">
-            {t('help.center', 'Help Center')}
+            {t('help.center')}
           </h1>
           <p className="text-[#D7C9B2]/80 mb-6">
-            {t('help.centerDesc', 'Tutorials, documentation, and support for CollectionKeeper')}
+            {t('help.centerDesc')}
           </p>
 
           {/* Quick Search */}
@@ -86,33 +86,33 @@ export default function HelpCenter() {
         {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="flex w-full overflow-x-auto justify-start mb-8 bg-[rgba(20,15,10,0.5)] border border-[rgba(180,140,75,0.15)]">
-            <TabsTrigger value="beginners" className="gap-2 shrink-0"><BookOpen className="w-4 h-4"/><span>{t("beginner.tab","Beginner guides")}</span></TabsTrigger>
-            <TabsTrigger value="tutorials" aria-label={t("help.tutorials","Tutorials")} className="gap-2">
+            <TabsTrigger value="beginners" className="gap-2 shrink-0"><BookOpen className="w-4 h-4"/><span>{t("beginner.tab")}</span></TabsTrigger>
+            <TabsTrigger value="tutorials" aria-label={t("help.tutorials")} className="gap-2">
               <BookOpen className="w-4 h-4" />
-              <span className="hidden sm:inline">{t('help.tutorials', 'Tutorials')}</span>
+              <span className="hidden sm:inline">{t('help.tutorials')}</span>
             </TabsTrigger>
-            <TabsTrigger value="search" aria-label={t("help.search","Search")} className="gap-2">
+            <TabsTrigger value="search" aria-label={t("help.search")} className="gap-2">
               <Search className="w-4 h-4" />
-              <span className="hidden sm:inline">{t('help.search', 'Search')}</span>
+              <span className="hidden sm:inline">{t('help.search')}</span>
             </TabsTrigger>
-            <TabsTrigger value="ai" aria-label={t("help.ai","AI Help")} className="gap-2">
+            <TabsTrigger value="ai" aria-label={t("help.ai")} className="gap-2">
               <MessageSquare className="w-4 h-4" />
-              <span className="hidden sm:inline">{t('help.ai', 'AI Help')}</span>
+              <span className="hidden sm:inline">{t('help.ai')}</span>
             </TabsTrigger>
             <TabsTrigger value="tips" aria-label={t("helpCenterAdditional.item5")} className="gap-2">
               <Lightbulb className="w-4 h-4" />
               <span className="hidden sm:inline">{t("helpCenterAdditional.item5")}</span>
             </TabsTrigger>
-            <TabsTrigger value="diagnostic" aria-label={t("help.diagnostic","Diagnostic")} className="gap-2">
+            <TabsTrigger value="diagnostic" aria-label={t("help.diagnostic")} className="gap-2">
               <AlertCircle className="w-4 h-4" />
-              <span className="hidden sm:inline">{t('help.diagnostic', 'Diagnostic')}</span>
+              <span className="hidden sm:inline">{t('help.diagnostic')}</span>
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="beginners" className="space-y-4 min-w-0">
-            <h2 className="text-xl font-bold text-[#F5F1E7]">{t("beginner.tab","Beginner guides")}</h2>
-            <p className="text-sm text-[#D7C9B2]">{t('beginner.guideIntro','Learn collection terminology and explore the tools in your enabled modules. These guides are optional and can be revisited at any time.')}</p>
-            {modulesLoading?<p className="text-[#D7C9B2]">{t('beginner.loadingModules','Loading your modules…')}</p>:guides.length?<><div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{guides.map(m=><button type="button" key={m} aria-pressed={activeGuide===m} onClick={()=>{setGuide(m);const params=new URLSearchParams(location.search);params.set('beginner',m);params.delete('article');navigate({pathname:location.pathname,search:'?'+params.toString()},{replace:true});}} className={'text-left rounded-xl border p-3 min-h-11 text-[#F5F1E7] '+(m===activeGuide?'border-[#d4a574] bg-[#b48c4b]/20':'border-[#b48c4b]/30')}>{t('beginner.'+m+'.title',BEGINNER_GUIDES[m].title)}</button>)}</div>{guide&&!guides.includes(guide)&&<p className="text-amber-200 text-sm">{t('beginner.notEnabled','That module is not enabled. Choose an available module below or manage modules in Profile.')}</p>}<BeginnerGuide key={activeGuide+':'+(authAccount?.id||authAccount?.email||'guest')} module={activeGuide} account={authAccount}/></>:<p className="text-[#D7C9B2]">{t('beginner.enableModule','Enable a collection module in Profile to open its guided checklist.')} <Link className="underline" to="/Profile">{t('nav.profile','Profile')}</Link></p>}
+            <h2 className="text-xl font-bold text-[#F5F1E7]">{t("beginner.tab")}</h2>
+            <p className="text-sm text-[#D7C9B2]">{t('beginner.guideIntro')}</p>
+            {modulesLoading?<p className="text-[#D7C9B2]">{t('beginner.loadingModules')}</p>:guides.length?<><div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{guides.map(m=><button type="button" key={m} aria-pressed={activeGuide===m} onClick={()=>{setGuide(m);const params=new URLSearchParams(location.search);params.set('beginner',m);params.delete('article');navigate({pathname:location.pathname,search:'?'+params.toString()},{replace:true});}} className={'text-left rounded-xl border p-3 min-h-11 text-[#F5F1E7] '+(m===activeGuide?'border-[#d4a574] bg-[#b48c4b]/20':'border-[#b48c4b]/30')}>{t('beginner.'+m+'.title',BEGINNER_GUIDES[m].title)}</button>)}</div>{guide&&!guides.includes(guide)&&<p className="text-amber-200 text-sm">{t('beginner.notEnabled')}</p>}<BeginnerGuide key={activeGuide+':'+(authAccount?.id||authAccount?.email||'guest')} module={activeGuide} account={authAccount}/></>:<p className="text-[#D7C9B2]">{t('beginner.enableModule')} <Link className="underline" to="/Profile">{t('nav.profile','Profile')}</Link></p>}
           </TabsContent>
           {/* Tutorials Tab */}
           <TabsContent value="tutorials" className="space-y-6">

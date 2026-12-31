@@ -34,3 +34,19 @@ export const beginnerUI={
  '入门指南','指南和初始设置清单','设置清单','已完成','仅保存在此设备。','已保存到您的账户。','正在检查账户进度…','请登录以保存进度。','重新开始清单','入门参考','参考资料','刚开始收藏？','选择要查看的可选指南。您可在帮助中心随时打开并重置清单，也可跳过或选择多个指南。','跳过指南','账户同步不可用。再次打开指南时将重试本地更改。','无法保存清单进度。联网后请重试。','重试同步','账户同步不可用。如果设备支持存储，本地选择将保留。您可以继续，稍后再查看指南。','不同步，继续','了解已启用模块的收藏术语和工具。指南是可选的，随时可以查看。','正在加载模块…','此模块尚未启用。请选择可用模块或在个人资料中管理模块。','在个人资料中启用收藏模块即可打开指南。','了解工具后即可标记步骤完成，无需购买、吸烟或饮酒。','目前详细教育内容仅提供英文版本。','返回','新手：','设置完成后，从模块主页或帮助中心打开完整指南。','清单进度'
  ],['烟斗新手指南','雪茄新手指南','威士忌、波本和苏格兰威士忌基础','葡萄酒品鉴和酒窖基础'])
 };
+
+// Shared Help navigation. All locales have explicit values, so callers need no inline English fallback.
+const helpKeys=['center','centerDesc','tutorials','search','ai','diagnostic','searchDocs','popularQuestions','relatedSuggestions','noMatch','tryThese','relatedArticles','backToTutorials'];
+const helpNav={
+ en:['Help Center','Tutorials, documentation, and support for CollectionKeeper','Tutorials','Search','AI Help','Diagnostic','Search help articles, features, questions…','Popular questions','You might also want','No exact match found for','Try one of these:','Related articles','Back to tutorials'],
+ es:['Centro de ayuda','Tutoriales, documentación y asistencia de CollectionKeeper','Tutoriales','Buscar','Ayuda de IA','Diagnóstico','Buscar artículos, funciones o preguntas…','Preguntas frecuentes','También puede interesarte','No se encontró coincidencia exacta para','Prueba una de estas opciones:','Artículos relacionados','Volver a tutoriales'],
+ fr:['Centre d’aide','Tutoriels, documentation et assistance CollectionKeeper','Tutoriels','Recherche','Aide IA','Diagnostic','Rechercher articles, fonctionnalités ou questions…','Questions fréquentes','Vous aimerez aussi','Aucune correspondance exacte pour','Essayez une de ces options :','Articles connexes','Retour aux tutoriels'],
+ de:['Hilfezentrum','Anleitungen, Dokumentation und Support für CollectionKeeper','Anleitungen','Suche','KI-Hilfe','Diagnose','Hilfeartikel, Funktionen oder Fragen suchen…','Häufige Fragen','Auch interessant','Keine genaue Übereinstimmung für','Versuche eine dieser Optionen:','Verwandte Artikel','Zurück zu Anleitungen'],
+ it:['Centro assistenza','Tutorial, documentazione e supporto per CollectionKeeper','Tutorial','Cerca','Aiuto IA','Diagnostica','Cerca articoli, funzioni o domande…','Domande frequenti','Potrebbe interessarti anche','Nessuna corrispondenza esatta per','Prova una di queste opzioni:','Articoli correlati','Torna ai tutorial'],
+ 'pt-BR':['Central de ajuda','Tutoriais, documentação e suporte do CollectionKeeper','Tutoriais','Pesquisar','Ajuda de IA','Diagnóstico','Pesquisar artigos, funções ou perguntas…','Perguntas frequentes','Veja também','Nenhuma correspondência exata para','Experimente uma destas opções:','Artigos relacionados','Voltar aos tutoriais'],
+ nl:['Helpcentrum','Handleidingen, documentatie en ondersteuning voor CollectionKeeper','Handleidingen','Zoeken','AI-hulp','Diagnose','Zoek helpartikelen, functies of vragen…','Veelgestelde vragen','Ook interessant','Geen exacte overeenkomst voor','Probeer een van deze opties:','Gerelateerde artikelen','Terug naar handleidingen'],
+ pl:['Centrum pomocy','Poradniki, dokumentacja i pomoc dla CollectionKeeper','Poradniki','Szukaj','Pomoc AI','Diagnostyka','Szukaj artykułów, funkcji lub pytań…','Częste pytania','Może Cię zainteresować','Brak dokładnego wyniku dla','Wypróbuj jedną z opcji:','Powiązane artykuły','Wróć do poradników'],
+ ja:['ヘルプセンター','CollectionKeeper のチュートリアル、資料、サポート','チュートリアル','検索','AI ヘルプ','診断','ヘルプ記事、機能、質問を検索…','よくある質問','こちらもご覧ください','完全一致する結果はありません：','以下をお試しください：','関連記事','チュートリアルに戻る'],
+ 'zh-Hans':['帮助中心','CollectionKeeper 教程、文档和支持','教程','搜索','AI 帮助','诊断','搜索帮助文章、功能或问题…','常见问题','您可能还想了解','未找到完全匹配项：','试试以下选项：','相关文章','返回教程']
+};
+for(const [lang,labels] of Object.entries(helpNav))beginnerUI[lang].help=Object.fromEntries(helpKeys.map((key,index)=>[key,labels[index]]));

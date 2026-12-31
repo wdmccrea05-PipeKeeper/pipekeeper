@@ -74,7 +74,7 @@ export default function DocumentationSearch({ fullPage = false }) {
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#D7C9B2]/50 pointer-events-none" />
         <input
           type="text"
-          placeholder={t('help.searchDocs', 'Search help articles, features, questions…')}
+          placeholder={t('help.searchDocs')}
           value={query}
           onChange={e => setQuery(e.target.value)}
           onFocus={() => setFocused(true)}
@@ -99,7 +99,7 @@ export default function DocumentationSearch({ fullPage = false }) {
           {/* No query — show top questions */}
           {!query && (
             <div className="p-3">
-              <p className="text-[10px] uppercase tracking-widest text-[#D7C9B2]/40 px-1 mb-2">Popular questions</p>
+              <p className="text-[10px] uppercase tracking-widest text-[#D7C9B2]/40 px-1 mb-2">{t('help.popularQuestions')}</p>
               {TOP_QUESTIONS.map(tq => (
                 <button
                   key={tq.query}
@@ -142,7 +142,7 @@ export default function DocumentationSearch({ fullPage = false }) {
           {/* Near-miss suggestions when no results */}
           {query.length >= 2 && results.length === 0 && suggestions.length > 0 && (
             <div className="p-3">
-              <p className="text-[10px] uppercase tracking-widest text-[#D7C9B2]/40 px-1 mb-2">You might also want</p>
+              <p className="text-[10px] uppercase tracking-widest text-[#D7C9B2]/40 px-1 mb-2">{t('help.relatedSuggestions')}</p>
               {suggestions.map(article => (
                 <button
                   key={article.id}
@@ -163,8 +163,8 @@ export default function DocumentationSearch({ fullPage = false }) {
           {/* True no results */}
           {query.length >= 2 && results.length === 0 && suggestions.length === 0 && (
             <div className="p-5 text-center">
-              <p className="text-sm text-[#D7C9B2]/60 mb-3">No exact match found for <em className="text-[#F5F1E7]/80">"{query}"</em></p>
-              <p className="text-xs text-[#D7C9B2]/40 mb-3">Try one of these:</p>
+              <p className="text-sm text-[#D7C9B2]/60 mb-3">{t('help.noMatch')} <em className="text-[#F5F1E7]/80">"{query}"</em></p>
+              <p className="text-xs text-[#D7C9B2]/40 mb-3">{t('help.tryThese')}</p>
               <div className="flex flex-wrap gap-2 justify-center">
                 {TOP_QUESTIONS.slice(0, 3).map(tq => (
                   <button

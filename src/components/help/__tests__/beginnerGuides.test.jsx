@@ -6,7 +6,7 @@ import {BEGINNER_GUIDES,BEGINNER_ARTICLES,FEATURE_GUIDE_ARTICLES,beginnerModules
 import {HELP_ARTICLES,searchHelpArticles,getArticleById} from '../documentationRegistry';
 import BeginnerGuide from '../BeginnerGuide';
 import BeginnerOnboardingChoice from '../BeginnerOnboardingChoice';
-vi.mock('@/components/i18n/safeTranslation',()=>({useTranslation:()=>({t:(_k,f)=>f})}));
+vi.mock('@/components/i18n/safeTranslation',async()=>{const {beginnerUI}=await import('@/components/i18n/locales/beginnerUI');return {useTranslation:()=>({t:(k,f)=>f??k.split('.').reduce((v,key)=>v?.[key],beginnerUI.en)??k})};});
 const owner={id:'owner'},other={id:'other'};
 let remote,operations;
 vi.mock('@/api/base44Client',()=>({base44:{entities:{BeginnerGuideOperation:{filter:async(q,_s,limit,skip)=>operations.filter(o=>o.module===q.module&&o.created_by_id===q.created_by_id).slice(skip,skip+limit),create:async o=>{operations.push({...o,id:String(operations.length+1).padStart(5,'0'),created_by_id:owner.id,created_date:new Date().toISOString()});}}},auth:{me:async()=>({...remote}),updateMe:async patch=>{remote={...remote,...patch};return remote;}}}}));
