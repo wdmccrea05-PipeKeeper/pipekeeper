@@ -69,10 +69,10 @@ function contextFor(overrides = {}) {
 }
 
 describe("report catalogue", () => {
-  it("defines all twenty-one reports in a stable order", () => {
-    expect(REPORTS).toHaveLength(21);
-    expect(REPORTS.map((report) => report.order)).toEqual(Array.from({ length: 21 }, (_, index) => index + 1));
-    expect(new Set(REPORTS.map((report) => report.id)).size).toBe(21);
+  it("defines all twenty-two reports in a stable order", () => {
+    expect(REPORTS).toHaveLength(22);
+    expect(REPORTS.map((report) => report.order)).toEqual(Array.from({ length: 22 }, (_, index) => index + 1));
+    expect(new Set(REPORTS.map((report) => report.id)).size).toBe(22);
   });
 
   it("covers every requested report", () => {
@@ -80,7 +80,7 @@ describe("report catalogue", () => {
       "overview", "composition", "characteristics", "specialization", "pairing",
       "preferences", "discovery", "overlooked", "documentation", "health",
       "aging", "storage", "makers", "ratings", "acquisition", "insurance",
-      "annual", "cross-collection", "valuation-history", "custom-curator", "strategy",
+      "annual", "cross-collection", "valuation-history", "custom-curator", "strategy", "blend-coverage",
     ];
     expected.forEach((id) => expect(getReport(id).id).toBe(id));
   });
@@ -391,7 +391,7 @@ describe("expanded report intelligence and export fidelity", () => {
     const result=runReport("preferences",contextFor({filters:{...DEFAULT_FILTERS,modules:{pipe:true,whiskey:false,cigar:false,wine:false}}}));
     expect(result.kpis.find(k=>k.label==="Distinct sessions logged").value).toBe(1);
   });
-  it("renders all twenty-one report PDFs and preserves chart and methodology text",()=>{
+  it("renders all twenty-two report PDFs and preserves chart and methodology text",()=>{
     for(const report of REPORTS){
       const result=runReport(report.id,contextFor());
       const pdf=createReportPdf(result);
