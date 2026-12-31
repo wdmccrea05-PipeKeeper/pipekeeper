@@ -1,0 +1,48 @@
+import { describe,it,expect } from 'vitest';
+import {catalogDesignations,pipeCatalogProfile,compareCatalogProfiles,catalogOverlap} from '../pipeCatalogProfile';
+import {getVariantFromPipe} from '@/components/utils/pipeVariants';
+import {buildCollectionClassificationReview} from '@/lib/curator/collectionClassificationReview';
+import {analyzeSpecializations} from '@/lib/reports/specializationAnalysis';
+describe('catalog profiles',()=>{
+  const a={id:'a',name:'A',focus:['Burley','Burley-based','Virginia/Perique'],shape:'Billiard',sizeClass:'Large',bowl_material:'Briar',bowl_diameter_mm:24,bowl_depth_mm:45,bowl_width_mm:40,filter_type:'None',notes:'Original estate record'};
+  const b={id:'b',name:'B',focus:['Burley-based','Virginia'],shape:'Dublin',sizeClass:'Small',bowl_material:'Morta',bowl_diameter_mm:17,bowl_depth_mm:31,filter_type:'9mm'};
+  it('groups only equivalent catalog labels, not distinct families or custom labels',()=>{
+    expect(catalogDesignations(a).map(d=>d.key)).toEqual(['burley','virginia/perique']);
+    expect(catalogDesignations({focus:['Virginia','Virginia/Perique','Kentucky','Burley','Maltese Falcon']}).length).toBe(5);
+  });
+  it('uses actual dimensions and variant overrides, never external width as internal diameter',()=>{
+    const profile=pipeCatalogProfile(a);
+    expect(profile.dimensions).toBe('24 × 45 mm');
+    expect(profile.wallEstimate).toBe(8);
+    expect(profile.description).toContain('Filter: None');
+    expect(profile.description).toContain('Original estate record');
+    expect(pipeCatalogProfile({bowl_width_mm:40}).diameter).toBeNull();
+    const resolved=getVariantFromPipe({...a,interchangeable_bowls:[{bowl_variant_id:'x',bowl_diameter_mm:16,bowl_depth_mm:29}]},'x');
+    expect(pipeCatalogProfile(resolved).dimensions).toBe('16 × 29 mm');
+  });
+  it('recognizes distinct size, shape, material and measurement evidence despite the same family',()=>{
+    const result=compareCatalogProfiles(a,b);
+    expect(result.status).toBe('Physically differentiated');
+    expect(result.differences.join(';')).toContain('Internal diameter: 24 vs 17 mm');
+    expect(result.differences.join(';')).toContain('Filter: None vs 9mm');
+    expect(catalogOverlap([a,b])[0].overlap).toEqual(['burley']);
+  });
+  it('does not infer redundancy, measurements or alternative labels without data',()=>{
+    expect(compareCatalogProfiles({shape:'Billiard'},{shape:'Billiard'}).status).toBe('Insufficient comparable physical data');
+    const result=buildCollectionClassificationReview({pipes:[a,b],blends:[{id:'v',blend_type:'Aromatic'}]},['pipekeeper'],{pipekeeper:true});
+    expect(result.content).toContain('Physically differentiated');
+    expect(result.content).toContain('Burley / Burley-based');
+    expect(result.content).not.toContain('label-only what-if');
+    expect(result.actions).toEqual([]);
+  });
+  it('includes same physical evidence in reports and preserves saved data',()=>{
+    const before=JSON.stringify([a,b]);
+    const ctx={items:[a,b].map(p=>({id:p.id,name:p.name,module:'pipe',category:p.shape,specialization:p.focus})),data:{pipes:[a,b]},sources:{},usage:[]};
+    const result=analyzeSpecializations(ctx);
+    const row=result.tables.find(t=>t.id==='pipe-detail').rows[0];
+    expect(row.physical).toContain('24 × 45 mm');
+    expect(row.aliases).toContain('Burley / Burley-based');
+    expect(result.tables.find(t=>t.id==='physical-overlap').rows[0].status).toBe('Physically differentiated');
+    expect(JSON.stringify([a,b])).toBe(before);
+  });
+});

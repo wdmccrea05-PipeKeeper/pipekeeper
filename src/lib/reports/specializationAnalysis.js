@@ -1,8 +1,7 @@
 import { pipeCatalogProfile, catalogDesignations, catalogOverlap } from "@/lib/collection/pipeCatalogProfile";
 import { percent, round } from "./reportModel";
 
-const norm = value => String(value || "").trim().replace(/[_-]+/g, " ").replace(/\s+/g, " ").toLowerCase();
-const label = value => norm(value).replace(/\b\w/g, char => char.toUpperCase());
+const label = value => String(value || "").replace(/\b\w/g, char => char.toUpperCase());
 const keyOf = item => item.id;
 const pipeRow = item => ({ id: item.id, module: item.module, detailPath: item.detailPath, name: item.name, maker: item.maker, shape: item.category });
 const col = (key, label, format) => ({ key, label, ...(format ? { format, align: "right" } : {}) });
