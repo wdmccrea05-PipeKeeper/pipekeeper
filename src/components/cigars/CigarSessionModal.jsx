@@ -444,15 +444,10 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-5 mt-2">
-          {/* Date & Duration */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <FieldLabel>{t('fields.date', 'Date')}</FieldLabel>
-              <StyledInput type="date" value={form.date} onChange={set('date')} />
-            </div>
-            <div>
-              <SessionDurationField draftKey={draftKey} form={form} onChange={patch=>setForm(f=>({...f,...patch}))} disabled={saving}/>
-            </div>
+          <SessionDurationField draftKey={draftKey} form={form} onChange={patch=>setForm(f=>({...f,...patch}))} disabled={saving}/>
+          <div>
+            <FieldLabel>{t('fields.date', 'Date')}</FieldLabel>
+            <StyledInput type="date" value={form.date} onChange={set('date')} />
           </div>
 
           {/* Cigar selection */}

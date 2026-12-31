@@ -27,7 +27,7 @@ import ExternalItemSearch from "@/components/session/ExternalItemSearch";
 import ExternalItemManualEntry from "@/components/session/ExternalItemManualEntry";
 import PipeSessionDetails from "@/components/session/PipeSessionDetails";
 import { timerDraftKey, clearTimerDraft } from "@/lib/sessionHistory/timerDraft";
-import { applyPipeSessionInventory, parseInventoryReceipt } from "@/lib/sessionHistory/pipeInventoryAdjustment";
+import { applyPipeSessionInventory } from "@/lib/sessionHistory/pipeInventoryAdjustment";
 import { pipeSessionDetails } from "@/lib/sessionHistory/sessionDetails";
 import SessionContextTags from "@/components/session/SessionContextTags";
 import PostSessionPrompt from "@/components/session/PostSessionPrompt";
@@ -493,6 +493,7 @@ export default function LogSessionModal({
             </div>
           ) : (
           <form onSubmit={handleSubmit} className="space-y-5 px-7 pb-[calc(env(safe-area-inset-bottom)+2.5rem)]">
+            <PipeSessionDetails draftKey={draftKey} form={formData} onChange={patch=>setFormData(f=>({...f,...patch}))} disabled={saving}/>
             <div className="space-y-3">
               <div>
                 <Label className="text-[#E0D8C8] text-sm font-semibold block mb-2">Pipe Source</Label>
@@ -770,7 +771,6 @@ export default function LogSessionModal({
               />
             </div>
 
-            <PipeSessionDetails draftKey={draftKey} form={formData} onChange={patch=>setFormData(f=>({...f,...patch}))} disabled={saving}/>
             <SessionContextTags value={contextTag} onChange={setContextTag} />
 
             <div className="space-y-3">

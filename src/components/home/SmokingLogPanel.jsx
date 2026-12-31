@@ -556,6 +556,7 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
             <SheetTitle>{t("smokingLog.logSession")}</SheetTitle>
           </SheetHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <PipeSessionDetails draftKey={draftKey} form={formData} onChange={patch=>setFormData(f=>({...f,...patch}))} disabled={createLogMutation.isPending}/>
             <div className="space-y-2">
               <Label className="text-[#E0D8C8]">{t("smokingLog.pipe")}</Label>
               <Select value={formData.pipe_id} onValueChange={(v) => setFormData({ ...formData, pipe_id: v, bowl_variant_id: '' })}>
@@ -671,7 +672,6 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
               />
             </div>
 
-            <PipeSessionDetails draftKey={draftKey} form={formData} onChange={patch=>setFormData(f=>({...f,...patch}))} disabled={createLogMutation.isPending}/>
             <div className="space-y-3">
               <div className="flex items-center gap-3">
                 <Switch

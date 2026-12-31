@@ -60,7 +60,7 @@ export function parseInventoryReceipt(log){
 // SDK writes are not atomic. Save a receipt BEFORE mutating and never retry
 // a pending or failed update automatically; read back the changed fields.
 export async function applyPipeSessionInventory({log,user,enabled,estimateOz,api,update}){
- if(!log?.id || !user?.email) throw new Error('Missing session or account');
+ if(!log?.id || !user?.email) return {status:'review_required',reason:'Missing saved session or account; no stock adjustment was attempted.'};
  if(!enabled||!log.blend_id)return {status:'not_requested'};
  const quantity=resolveInventoryQuantity(log.recorded_quantity_grams,estimateOz);
  if(quantity.grams===0)return {status:'not_requested'};
@@ -88,6 +88,7 @@ export async function applyPipeSessionInventory({log,user,enabled,estimateOz,api
   receipt.status='applied';
   receipt.stock_updated_date=readback.updated_date||null;
   await saveReceipt(receipt);
+  if(parseInventoryReceipt(await api.SmokingLog.get(log.id))?.status!=='applied')throw new Error('Applied receipt could not be verified');
   return receipt;
  }catch(err){
   receipt.status='review_required';receipt.reason=String(err?.message||'Inventory adjustment could not be verified');
