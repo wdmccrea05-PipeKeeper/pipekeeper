@@ -1,3 +1,4 @@
+import { inspectPipeMeasurements } from './pipeMeasurementEvidence';
 // Catalog characteristics, independent of consumption or compatibility scores.
 // Never infer internal dimensions from external measurements or shape.
 const known = value => value != null && !/^(?:|unknown|other|none|unclassified|n\/a|not recorded|unspecified)$/i.test(String(value).trim());
@@ -29,7 +30,8 @@ const measurements = [
   ['length_mm','Length','mm',10], ['weight_grams','Weight','g',10],
 ];
 export function pipeCatalogProfile(pipe = {}) {
-  const diameter = positive(pipe.bowl_diameter_mm), depth = positive(pipe.bowl_depth_mm);
+  const evidence=inspectPipeMeasurements(pipe);
+  const {diameter,depth}=evidence;
   const attributes = fields.filter(([key]) => recordedField(key,pipe[key])).map(([key,label]) => ({key,label,value:String(pipe[key])}));
   const measured = measurements.flatMap(([key,label,unit]) => positive(pipe[key]) == null ? [] : [{key,label,value:positive(pipe[key]),unit}]);
   const dimensions = diameter && depth ? diameter+' × '+depth+' mm' : diameter ? 'Diameter '+diameter+' mm; depth not recorded' : depth ? 'Depth '+depth+' mm; diameter not recorded' : 'Internal chamber measurements not recorded';
@@ -41,13 +43,13 @@ export function pipeCatalogProfile(pipe = {}) {
   const designations = catalogDesignations(pipe);
   const identity = [['maker','Maker'],['year_made','Year/era'],['country_of_origin','Origin'],['stamping','Stamping']].filter(([key])=>known(pipe[key])).map(([key,label])=>label+': '+pipe[key]);
   const notes = [['dimensions_notes','Measurement notes'],['usage_characteristics','Recorded characteristics'],['smoking_characteristics','Legacy characteristics'],['condition_notes','Condition notes'],['provenance_notes','Provenance'],['notes','Collector notes']].filter(([key])=>known(pipe[key])&&typeof pipe[key]==='string').map(([key,label])=>label+': '+pipe[key]);
-  const details = [...identity,...attributes.map(a => a.label+': '+a.value), ...measured.filter(a=>!['bowl_diameter_mm','bowl_depth_mm'].includes(a.key)).map(a=>a.label+': '+a.value+' '+a.unit)];
+  const details = [...(evidence.issues.length?['Measurement verification required: '+evidence.recorded+'; '+evidence.issues.join(' ')]:[]),...(evidence.inherited.length?['Inherited internal dimensions are not confirmed for this bowl']:[]),...identity,...attributes.map(a => a.label+': '+a.value), ...measured.filter(a=>!['bowl_diameter_mm','bowl_depth_mm'].includes(a.key)).map(a=>a.label+': '+a.value+' '+a.unit)];
   if (externalWidth && !positive(pipe.bowl_width_mm)) details.push('Outer bowl width: '+externalWidth+' mm');
   if (areaMm2 != null) details.push('Chamber opening area: '+Math.round(areaMm2)+' mm²');
   if (cylindricalCapacityMl != null) details.push('Cylindrical capacity estimate: '+cylindricalCapacityMl.toFixed(1)+' mL (actual chamber profile may differ; not a duration prediction)');
   if (aspectRatio != null) details.push('Depth/diameter ratio: '+aspectRatio);
   if (wallEstimate != null) details.push('Approx. radial wall thickness: '+wallEstimate+' mm (external width and internal diameter; not a direct measurement)');
-  return {designations, attributes, measured, diameter, depth, dimensions, aspectRatio, wallEstimate, areaMm2, cylindricalCapacityMl,
+  return {designations, attributes, measured, diameter, depth, dimensions, measurementEvidence:evidence, aspectRatio, wallEstimate, areaMm2, cylindricalCapacityMl,
     completeness: diameter && depth ? 'Both internal dimensions recorded' : diameter || depth ? 'Partial internal dimensions' : 'Internal dimensions missing',
     description: [dimensions,...details,...notes].join('; '),
   };
@@ -61,7 +63,9 @@ export function compareCatalogProfiles(a,b) {
     if (designationKey(a[key]) !== designationKey(b[key])) differences.push(label+': '+a[key]+' vs '+b[key]);
     else shared.push(label);
   }
+  const ea=inspectPipeMeasurements(a),eb=inspectPipeMeasurements(b);
   for (const [key,label,unit,tolerance] of measurements) {
+    if(key==='bowl_diameter_mm'&&(!ea.diameter||!eb.diameter)||key==='bowl_depth_mm'&&(!ea.depth||!eb.depth)){missing.push(label+(ea.issues.length||eb.issues.length?' (verify recorded measurements)':''));continue;}
     const x=positive(a[key]) || (key==='bowl_width_mm'?positive(a.bowl_outer_diameter_mm):null), y=positive(b[key]) || (key==='bowl_width_mm'?positive(b.bowl_outer_diameter_mm):null);
     if (x == null || y == null) { missing.push(label); continue; }
     if (Math.abs(x-y)>=tolerance) differences.push(label+': '+x+' vs '+y+' '+unit);
@@ -74,7 +78,7 @@ export function compareCatalogProfiles(a,b) {
     const x=pa[k],y=pb[k];
     if(x&&y&&Math.abs(x-y)/Math.max(x,y)>=.15)differences.push(label+': '+Math.round(x*10)/10+' vs '+Math.round(y*10)/10+' '+unit);
   }
-  const complete = ['shape','bowl_material'].every(k=>known(a[k])&&known(b[k])) && ['bowl_diameter_mm','bowl_depth_mm'].every(k=>positive(a[k])&&positive(b[k]));
+  const complete = ['shape','bowl_material'].every(k=>known(a[k])&&known(b[k])) && !!(ea.diameter&&ea.depth&&eb.diameter&&eb.depth);
   return {differences,shared,missing, status:differences.length ? 'Physically differentiated' : complete ? 'Similar recorded physical profile; verify identity' : 'Insufficient comparable physical data'};
 }
 export function catalogOverlap(pipes = [], limit = Infinity) {
