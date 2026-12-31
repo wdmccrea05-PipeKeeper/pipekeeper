@@ -234,7 +234,7 @@ export function buildPairingInsights({
         score: round1(result?.score),
         confidence: result?.confidence ?? null,
         confidenceDetails:result?.confidenceDetails??null,
-        tier:result?.tier??null,
+        tier:result?.tier?.name??null,
         variantName:variant?.variant_name||pipe.name,
         variantId:variant?.bowl_variant_id??null,
         variantTies,
