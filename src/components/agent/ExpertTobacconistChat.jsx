@@ -1665,6 +1665,7 @@ export default function ExpertTobacconistChat({
   const [analysisContext, setAnalysisContext] = useState(null);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [switchingThread, setSwitchingThread] = useState(false);
   const cancelRef = useRef(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
@@ -1706,7 +1707,7 @@ export default function ExpertTobacconistChat({
   }, [initialEntityContext]);
 
   const starterPrompts = isSingleModuleMode ? STARTER_PROMPTS_SINGLE : STARTER_PROMPTS_MULTI;
-  const canSend = useMemo(() => !!input.trim() && !isSending && historyLoaded, [input, isSending, historyLoaded]);
+  const canSend = useMemo(() => !!input.trim() && !isSending && !switchingThread, [input, isSending, switchingThread]);
 
   const continueAnalysis = (ctx) => {
     if (!ctx || !ctx.lastResults || ctx.lastResults.length === 0) return null;
@@ -1852,7 +1853,7 @@ export default function ExpertTobacconistChat({
 
   const sendMessage = useCallback(async (override) => {
     const text = (typeof override === 'string' ? override : input).trim();
-    if (!text || isSending) return;
+    if (!text || isSending || switchingThread) return;
     cancelRef.current = false;
     setIsSending(true);
     const userMsgId = `user-${Date.now()}`;
@@ -2293,7 +2294,7 @@ export default function ExpertTobacconistChat({
     } finally {
       setIsSending(false);
     }
-  }, [input, isSending, collectionContext, entityContext, isSingleModuleMode, activeModules, continueAnalysis, messages, runUndo, applyActions, updateMessage]);
+  }, [input, isSending, switchingThread, collectionContext, entityContext, isSingleModuleMode, activeModules, continueAnalysis, messages, runUndo, applyActions, updateMessage]);
 
   const startNewConversation = useCallback(() => {
     setMessages([]);
@@ -2321,6 +2322,7 @@ export default function ExpertTobacconistChat({
     if (!sessionId) return;
     setHistoryOpen(false);
     setHistoryLoaded(false);
+    setSwitchingThread(true);
     setMessages([]);
     setEntityContext({});
     setAnalysisContext(null);
@@ -2347,7 +2349,7 @@ export default function ExpertTobacconistChat({
         role: 'assistant',
         content: 'That conversation could not be opened. Ask again here and I will pick it up.',
       }]);
-    } finally { setHistoryLoaded(true); }
+    } finally { setHistoryLoaded(true); setSwitchingThread(false); }
   }, [activeModules]);
 
   const retryMessage = useCallback((text) => {
