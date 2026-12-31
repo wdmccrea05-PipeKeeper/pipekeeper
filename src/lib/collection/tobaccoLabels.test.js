@@ -1,3 +1,4 @@
+import { tobaccoLabelTranslations } from '../../components/i18n/locales/tobaccoLabels.jsx';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -151,16 +152,11 @@ test('UI is reached in cellar documentation, gates output on fresh scoped data a
 });
 
 test('all supported locales define every label string and interpolation marker', () => {
-  const localeSource = readFileSync(new URL('../../components/i18n/locales/tobaccoLabels.jsx', import.meta.url), 'utf8');
-  // The isolated locale module contains plain JS; import via data URL so this
-  // test works identically in Vitest and the Node validation harness.
-  return import('data:text/javascript;base64,' + Buffer.from(localeSource).toString('base64')).then(({ tobaccoLabelTranslations }) => {
-    const expected = Object.keys(tobaccoLabelTranslations.en.tobaccoLabels);
-    assert.equal(Object.keys(tobaccoLabelTranslations).length, 10);
-    for (const { tobaccoLabels: pack } of Object.values(tobaccoLabelTranslations)) {
-      assert.deepEqual(Object.keys(pack), expected);
-      assert.ok(Object.values(pack).every(value => typeof value === 'string' && value.length > 0));
-      assert.ok(pack.selectedCount.includes('{count}'));
-    }
-  });
+  const expected = Object.keys(tobaccoLabelTranslations.en.tobaccoLabels);
+  assert.equal(Object.keys(tobaccoLabelTranslations).length, 10);
+  for (const { tobaccoLabels: pack } of Object.values(tobaccoLabelTranslations)) {
+    assert.deepEqual(Object.keys(pack), expected);
+    assert.ok(Object.values(pack).every(value => typeof value === 'string' && value.length > 0));
+    assert.ok(pack.selectedCount.includes('{count}'));
+  }
 });
