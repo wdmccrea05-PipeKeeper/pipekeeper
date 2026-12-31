@@ -28,7 +28,7 @@ export function historicalCaution(pipe, next, data) {
   const former=[...historicalLabels];
   const addsNonAromatic=next.some(v=>!aromatic(v)&&!currentSpecializations(pipe).some(x=>order(x)===order(v))&&!/specialist$/i.test(v));
   if(!prior.length&&!former.length&&!aromatics.length)return {logs:linked.length,aromatics:0,heavy:0,warning:'',uncertainty:linked.length?'No linked aromatic blend identified; incomplete records cannot rule out prior exposure.':'No linked history; prior exposure is unknown.'};
-  return {logs:linked.length,aromatics:aromatics.length,heavy:intense.length,warning:(addsNonAromatic?'New family designation may be affected by potential ghosting. ':'Review potential ghosting when interpreting a changed designation. ')+(prior.length?'Recorded aromatic designation: '+prior.join(', ')+'. ':'')+(former.length?'Prior aromatic designation in change history: '+former.join(', ')+'. ':'')+aromatics.length+' linked aromatic history record(s), including '+intense.length+' explicitly high-intensity record(s). Historical exposure does not establish actual residue; verify the record and condition before approval.',uncertainty:'Only existing linked records are counted.'};
+  return {logs:linked.length,aromatics:aromatics.length,heavy:intense.length,warning:(addsNonAromatic?'New family designation may be affected by potential ghosting. ':'Review potential ghosting when interpreting a changed designation. ')+(prior.length?'Recorded aromatic designation: '+prior.join(', ')+'. ':'')+(former.length?'Prior aromatic designation in change history: '+former.join(', ')+'. ':'')+aromatics.length+' linked aromatic history record(s), including '+intense.length+' explicitly high-intensity record(s). Historical exposure does not establish actual residue; verify the record and condition before approval.',priorLabels:prior,formerLabels:former,uncertainty:'Only existing linked records are counted.'};
 }
 function metrics(data, profile) {
   const ctx=buildReportContext({data,userProfile:profile});
@@ -187,7 +187,7 @@ export function explainBalancingComparison(before,after,suggestions,checked,data
     const oldThree=matches(original,3), newThree=matches(replacement,3);
     const why=[physicalSentence(p)];
     if(s.cutOnly){
-      for(const a of s.annotations||[])why.push('The collection has '+(a.categoryCount??'recorded')+' blend records in the '+a.category+' cut category. '+(a.compatibleCount!=null?'This pipe has a modeled catalog fit for '+a.compatibleCount+' of them. ':'')+(a.gain!=null?'The label was considered because '+plural(a.gain,'record')+' lacked that category link in the comparison at the time.':'The label describes a recorded cut category.'));
+      for(const a of s.annotations||[])why.push('The collection has '+(a.categoryCount!=null?plural(a.categoryCount,'blend record'):'recorded blends')+' with the cut label '+a.category+'. '+(a.compatibleCount!=null?'This pipe has a modeled catalog fit for '+a.compatibleCount+' of them. ':'')+(a.gain!=null?'The label was considered because '+plural(a.gain,'record')+' lacked that category link in the comparison at the time.':'The label describes a recorded cut category.'));
       why.push('These are extra catalog labels, not a change in the existing blend family designations.');
     }else{
       why.push(s.familyLogs>0?'There '+(s.familyLogs===1?'is ':'are ')+plural(s.familyLogs,'linked history record')+' for '+(s.family||listText(added))+' on this pipe. That supports reviewing the label.':'There is no linked history supporting the proposed family label. Physical and blend records support a comparison only, not a confirmed designation.');
@@ -209,7 +209,7 @@ export function explainBalancingComparison(before,after,suggestions,checked,data
       const labelsOverlap=added.filter(v=>keys(nextLabels).has(designationKey(v)));
       if(!retains.length&&!labelsOverlap.length&&sharedOld.length<4&&same(sharedOld.slice().sort(),sharedNew.slice().sort())&&same(before3.slice().sort(),after3.slice().sort()))continue;
       if(s.cutOnly&&!labelsOverlap.length&&!retains.length)continue;
-      let reason=selected.has(peer.id)?'This pipe has its own selected change; its proposed labels are '+listText(nextLabels)+'.':'This pipe keeps its saved labels ('+listText(oldLabels)+') because this comparison does not require a change to its record.';
+      let reason=selected.has(peer.id)?'This pipe has its own selected change; its proposed labels are '+listText(nextLabels)+'.':'This pipe keeps its saved labels ('+listText(oldLabels)+'). Its own rankings are unchanged, and no separate change to this record was selected.';
       if(retains.length){
         const pp=pipeCatalogProfile(peer), sp=pipeCatalogProfile(p);
         if(pp.diameter&&pp.depth&&sp.diameter&&sp.depth&&(pp.diameter!==sp.diameter||pp.depth!==sp.depth))reason+=' Its recorded chamber is '+pp.diameter+' mm wide and '+pp.depth+' mm deep, compared with '+sp.diameter+' mm by '+sp.depth+' mm for '+s.name+'.';
@@ -229,10 +229,10 @@ function plainHistory(h){
   if(!h)return '';
   if(!h.logs&&!h.warning)return 'No linked history is available for this pipe, so its prior condition is unknown.';
   if(!h.warning)return 'There '+(h.logs===1?'is ':'are ')+plural(h.logs,'linked history record')+'. No linked aromatic record was identified; incomplete history cannot rule out prior exposure.';
-  return 'The records include '+plural(h.aromatics,'aromatic history entry')+' ('+h.heavy+' explicitly high-intensity). '+(/Recorded aromatic designation:|Prior aromatic designation/.test(h.warning)?'A current or previous designation may also be relevant. ':'')+'Residual aroma (ghosting) may affect how this classification is interpreted. The history does not prove residue is present; check the recorded condition before approving.';
+  return 'The records include '+plural(h.aromatics,'aromatic history entry')+' ('+h.heavy+' explicitly high-intensity). '+((h.priorLabels?.length||h.formerLabels?.length)?'Current or former aromatic labels: '+listText([...new Set([...(h.priorLabels||[]),...(h.formerLabels||[])])])+'. ':'')+'Residual aroma (ghosting) may affect how this classification is interpreted. The history does not prove residue is present; check the recorded condition before approving.';
 }
 export function describeRoleReview(role){
   if(!role)return [];
-  const subject=role.dimension.toLowerCase()+' category '+role.category;
+  const subject=role.category+' '+role.dimension.toLowerCase()+' category';
   return ['The collection has '+plural(role.blends,'blend record')+' in the '+subject+'. Currently '+role.designatedCoverage+' have a matching designation on a compatible pipe.',role.candidateId?role.candidate+' is a catalog comparison candidate, but no change has been selected for this category. Its modeled fit covers '+String(role.coverage).replace('/',' of ')+' records in the category.':'No candidate has enough verified evidence for a proposed change.',role.dimension==='Family'?'A different family designation could affect rankings. This category review alone does not establish which label should change.':'A cut label would describe the existing record without changing its scores. No additional verified annotation was selected.','No labels or rankings change unless an approved proposal is saved.'];
 }
