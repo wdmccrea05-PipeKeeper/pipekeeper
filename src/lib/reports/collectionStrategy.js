@@ -6,6 +6,7 @@ import { MODULE_LABELS } from "./reportModel";
 import { isCatalogComparisonEligible, compareCatalogScores } from "@/lib/collection/catalogPairingScope";
 import { currentSpecializations } from "@/lib/collection/specialization";
 import { pipeCatalogProfile } from "@/lib/collection/pipeCatalogProfile";
+import { reviewCatalogEvidence } from "@/lib/collection/catalogEvidenceReview";
 import { pipePreferenceEvidence } from "@/lib/collection/pipeCatalogPreferences";
 import { rankSpecializationScenarios, resolveSpecializationGoal, specializationGoalLabel } from "@/lib/collection/specializationGoals";
 import { isActiveRecord } from "@/lib/collection/activeFilters";
@@ -116,8 +117,11 @@ export function analyzePipeCoverage(items,pairing,{complete=true}={}){
 
 /** One shared category review for Strategy, Specialization and Balancing.
  * A category role is a catalog annotation, not a score bonus or an instruction to use an item. */
-export function strategyDesignationReview(pipe,{goal="balanced",userProfile={},complete=true,conflictingPipeIds=new Set(),conflictingBlendIds=new Set()}={}){
-  if(!complete)return [];
+export function strategyDesignationReview(pipe,{goal="balanced",userProfile={},complete=true,conflictingPipeIds,conflictingBlendIds}={}){
+  if(!complete||pipe.pipes.some(p=>pipe.blends.some(b=>!validScore(pipe.rowMap.get(p.id)?.get(b.id))||pipe.rowMap.get(p.id)?.get(b.id)?.confidence==null)))return [];
+  const conflicts=reviewCatalogEvidence(pipe.pipes.map(p=>p.raw),pipe.blends.map(b=>b.raw)).filter(r=>r.materialConflict);
+  conflictingPipeIds=conflictingPipeIds||new Set(conflicts.filter(r=>r.module==="pipe").map(r=>r.id));
+  conflictingBlendIds=conflictingBlendIds||new Set(conflicts.filter(r=>r.module==="tobacco").map(r=>r.id));
   const objective=resolveSpecializationGoal(goal);
   const eligible=pipe.lanes.filter(l=>["Specialization gap","Designation mismatch"].includes(l.status));
   return eligible.map(l=>{
@@ -131,7 +135,7 @@ export function strategyDesignationReview(pipe,{goal="balanced",userProfile={},c
     const ranked=rankSpecializationScenarios(candidates,objective), best=ranked[0];
     return {name:l.dimension+": "+l.category,dimension:l.dimension,category:l.category,status:l.status,goal:specializationGoalLabel(objective),covered:l.covered,blends:l.blends,designatedCoverage:l.designatedCoverage,designated:l.designatedNames,
       candidate:best?.name||"No verified candidate",candidateId:best?.id,coverage:best?best.n+"/"+l.blends:"—",gain:best?.gain??0,strong:best?.strong??0,mean:best?Math.round(best.mean*100)/100:null,confidence:best?Math.round(best.meanConfidence*100):null,
-      physical:best?[best.profile.description,...pipePreferenceEvidence(best.pipe.raw,userProfile)].join("; "):"Verify missing or conflicting catalog evidence",
+      physical:best?[best.profile.description,...pipePreferenceEvidence(best.pipe.raw,userProfile||{})].join("; "):"Verify missing or conflicting catalog evidence",
       alternatives:ranked.slice(1,4).map(c=>c.name+" ("+c.n+"/"+l.blends+" compatible; mean "+c.mean.toFixed(2)+"/10)").join("; ")||"None established",
       review:best?(l.dimension==="Cut"?"Optional cut annotation; preserve family and named-blend designations. No score change modeled.":"Review family designation against saved collector intent; no change modeled here."):"Evidence verification required; do not infer a gap in functional compatibility",
       specificity:best?Math.round(best.specificity*100):null};
