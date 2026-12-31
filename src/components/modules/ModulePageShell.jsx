@@ -27,6 +27,7 @@
  */
 
 import React from 'react';
+import {BeginnerGuideLink} from '@/components/help/BeginnerGuide';
 import { MODULE_ASSETS } from '@/components/branding/moduleAssets';
 import ComplimentaryProBanner from '@/components/subscription/ComplimentaryProBanner';
 import AppreciationOfferCard from '@/components/campaign/AppreciationOfferCard';
@@ -175,6 +176,7 @@ export default function ModulePageShell({
 
       {/* 2 — Module navigation */}
       {moduleNav && <div className="ck-module-nav-surface min-w-0">{moduleNav}</div>}
+      <BeginnerGuideLink module={moduleKey}/>
 
       {/* 3 — Summary metrics */}
       {stats.length > 0 && <ModuleStatsGrid stats={stats} />}

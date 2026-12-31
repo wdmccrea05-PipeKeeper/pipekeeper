@@ -5,7 +5,7 @@ import { useTranslation } from "@/components/i18n/safeTranslation";
 import { base44 } from "@/api/base44Client";
 import { fetchAllEntities } from "@/lib/base44/fetchAllEntities";
 import { useCurrentUser } from "@/components/hooks/useCurrentUser";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/components/utils/createPageUrl";
 import {
   calculateCellaredOzFromBlend,
@@ -1132,7 +1132,11 @@ export default function Insights() {
     [smokingLogs]
   );
 
-  const [activeInsightsTab, setActiveInsightsTab] = useState('summary');
+  const location = useLocation();
+  const query = new URLSearchParams(location.search);
+  const requestedTab=query.get('tab');
+  const [activeInsightsTab, setActiveInsightsTab] = useState(()=>TABS.some(t=>t.key===requestedTab)?requestedTab:'summary');
+  useEffect(()=>{if(TABS.some(t=>t.key===requestedTab))setActiveInsightsTab(requestedTab);},[requestedTab]);
 
   // Campaign attribution: only recorded while a complimentary grant is live.
   useEffect(() => {
@@ -1468,7 +1472,7 @@ export default function Insights() {
       {activeInsightsTab === 'pairings' && (
         pipes.length === 0 || blends.length === 0
           ? <InsightsEmptyState message="Add pipes and blends to see pairing analytics." icon={Leaf} />
-          : <PairingSection user={user} pipes={pipes} blends={blends} smokingLogs={smokingLogs} />
+          : <PairingSection key={location.search} user={user} pipes={pipes} blends={blends} smokingLogs={smokingLogs} initialBalancing={query.get("balancing")==="1"} initialGoal={query.get("goal")}/>
       )}
 
       {/* AGING */}

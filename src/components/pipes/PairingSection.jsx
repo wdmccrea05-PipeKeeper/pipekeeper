@@ -5,10 +5,10 @@ import PairingGrid from "@/components/home/PairingGrid";
 import AdvancedPairingReport from "@/components/pipes/AdvancedPairingReport";
 import { MODULE_ACCENTS } from "@/lib/theme/tokens";
 
-export default function PairingSection({ user, pipes, blends, smokingLogs = [] }) {
+export default function PairingSection({ user, pipes, blends, smokingLogs = [], initialBalancing=false, initialGoal=null }) {
   const { t } = useTranslation();
   const [view, setView] = useState("basic");
-  const [balancing,setBalancing]=useState(false);
+  const [balancing,setBalancing]=useState(initialBalancing);
   const accent = MODULE_ACCENTS.pipekeeper;
 
   const views = [
@@ -55,7 +55,7 @@ export default function PairingSection({ user, pipes, blends, smokingLogs = [] }
         </p>
       </div>
 
-      {balancing&&<CollectionBalancingWorkflow user={user} onClose={()=>setBalancing(false)}/>}
+      {balancing&&<CollectionBalancingWorkflow initialGoal={initialGoal} user={user} onClose={()=>setBalancing(false)}/>}
       {view === "basic" ? (
         <PairingGrid user={user} pipes={pipes} blends={blends} />
       ) : (

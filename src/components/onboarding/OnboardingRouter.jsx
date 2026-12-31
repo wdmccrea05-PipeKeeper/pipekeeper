@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useCurrentUser } from "@/components/hooks/useCurrentUser";
 import { useEnabledModules } from "@/components/hooks/useEnabledModules";
 import {
@@ -12,6 +12,8 @@ import {
 import OnboardingFlow from "./OnboardingFlow";
 import WhiskeyKeeperOnboarding from "./WhiskeyKeeperOnboarding";
 import CigarKeeperOnboarding from "./CigarKeeperOnboarding";
+import BeginnerOnboardingChoice from "@/components/help/BeginnerOnboardingChoice";
+import {beginnerModules} from "@/components/help/beginnerGuides";
 
 function shouldAutoLaunchOnboarding() {
   try {
@@ -56,7 +58,7 @@ function MultiModuleStarter({ onSelectPipe, onSelectWhiskey, onSelectCigar, onSk
           </div>
 
           <div className="space-y-3">
-            <button
+            {onSelectPipe&&<button
               type="button"
               onClick={onSelectPipe}
               className="w-full rounded-xl p-4 text-left flex items-center justify-between transition-all"
@@ -67,8 +69,8 @@ function MultiModuleStarter({ onSelectPipe, onSelectWhiskey, onSelectCigar, onSk
                 <p className="text-xs mt-0.5" style={{ color: TEXT_DIM }}>Pipes, tobacco, sessions, pairings</p>
               </div>
               <span className="text-lg" aria-hidden="true">🪴</span>
-            </button>
-            <button
+            </button>}
+            {onSelectWhiskey&&<button
               type="button"
               onClick={onSelectWhiskey}
               className="w-full rounded-xl p-4 text-left flex items-center justify-between transition-all"
@@ -79,7 +81,7 @@ function MultiModuleStarter({ onSelectPipe, onSelectWhiskey, onSelectCigar, onSk
                 <p className="text-xs mt-0.5" style={{ color: TEXT_DIM }}>Bottles, value, strategy, growth</p>
               </div>
               <span className="text-lg" aria-hidden="true">🥃</span>
-            </button>
+            </button>}
             {onSelectCigar && (
               <button
                 type="button"
@@ -119,6 +121,7 @@ export default function OnboardingRouter({ initialSelection = null }) {
   // Track which flow is currently visible
   // 'pipe' | 'whiskey' | 'cigar' | 'multi_picker' | null
   const [activeFlow, setActiveFlow] = useState(null);
+  const afterBeginner = useRef(null);
 
   const seededPipe    = typeof initialSelection?.pipekeeper   === 'boolean' ? initialSelection.pipekeeper   : null;
   const seededWhiskey = typeof initialSelection?.whiskeykeeper === 'boolean' ? initialSelection.whiskeykeeper : null;
@@ -127,6 +130,8 @@ export default function OnboardingRouter({ initialSelection = null }) {
   const hasPipe    = seededPipe    ?? enabled.pipekeeper;
   const hasWhiskey = seededWhiskey ?? enabled.whiskeykeeper;
   const hasCigar   = seededCigar   ?? enabled.cigarkeeper;
+  const hasWine = initialSelection?.winekeeper ?? enabled.winekeeper;
+  const guideModules=beginnerModules({pipekeeper:hasPipe,whiskeykeeper:hasWhiskey,cigarkeeper:hasCigar,winekeeper:hasWine});
 
   useEffect(() => {
     if (userLoading || modulesLoading || !user) return;
@@ -139,36 +144,14 @@ export default function OnboardingRouter({ initialSelection = null }) {
     const whiskeyComplete = isWhiskeyOnboardingComplete();
     const cigarComplete   = isCigarOnboardingComplete();
 
-    // Single-module cases
-    if (hasCigar && !hasPipe && !hasWhiskey) {
-      if (!cigarComplete) setActiveFlow("cigar");
-      return;
-    }
-    if (hasPipe && !hasWhiskey && !hasCigar) {
-      if (!pipeComplete) setActiveFlow("pipe");
-      return;
-    }
-    if (hasWhiskey && !hasPipe && !hasCigar) {
-      if (!whiskeyComplete) setActiveFlow("whiskey");
-      return;
-    }
-
-    // Multi-module: show picker for whichever aren't complete
-    const needPipe    = hasPipe    && !pipeComplete;
-    const needWhiskey = hasWhiskey && !whiskeyComplete;
-    const needCigar   = hasCigar   && !cigarComplete;
-    const needCount   = [needPipe, needWhiskey, needCigar].filter(Boolean).length;
-
-    if (needCount > 1) {
-      setActiveFlow("multi_picker");
-    } else if (needPipe) {
-      setActiveFlow("pipe");
-    } else if (needWhiskey) {
-      setActiveFlow("whiskey");
-    } else if (needCigar) {
-      setActiveFlow("cigar");
-    }
-  }, [userLoading, modulesLoading, user, hasPipe, hasWhiskey, hasCigar, activeFlow]);
+    const needPipe=hasPipe&&!pipeComplete, needWhiskey=hasWhiskey&&!whiskeyComplete, needCigar=hasCigar&&!cigarComplete;
+    const flows=[needPipe&&'pipe',needWhiskey&&'whiskey',needCigar&&'cigar'].filter(Boolean);
+    afterBeginner.current=flows.length>1?'multi_picker':flows[0]||null;
+    // Every selected module can opt into its own guide, including wine-only setup.
+    if (guideModules.length) setActiveFlow('beginner_choice');
+    else if(afterBeginner.current) setActiveFlow(afterBeginner.current);
+    else clearAutoLaunchOnboarding();
+  }, [userLoading, modulesLoading, user, hasPipe, hasWhiskey, hasCigar, hasWine, activeFlow]);
 
   // ── Dismiss helpers ─────────────────────────────────────────────────────────
 
@@ -217,6 +200,8 @@ export default function OnboardingRouter({ initialSelection = null }) {
 
   if (!activeFlow) return null;
 
+  if(activeFlow==='beginner_choice')return <BeginnerOnboardingChoice account={user} modules={guideModules} onContinue={()=>{const next=afterBeginner.current;if(!next)clearAutoLaunchOnboarding();setActiveFlow(next);}}/>;
+
   if (activeFlow === 'pipe') {
     return (
       <OnboardingFlow
@@ -247,9 +232,9 @@ export default function OnboardingRouter({ initialSelection = null }) {
   if (activeFlow === 'multi_picker') {
     return (
       <MultiModuleStarter
-        onSelectPipe={() => setActiveFlow('pipe')}
-        onSelectWhiskey={() => setActiveFlow('whiskey')}
-        onSelectCigar={() => setActiveFlow('cigar')}
+        onSelectPipe={hasPipe&&!isPipeOnboardingComplete()?()=>setActiveFlow('pipe'):null}
+        onSelectWhiskey={hasWhiskey&&!isWhiskeyOnboardingComplete()?()=>setActiveFlow('whiskey'):null}
+        onSelectCigar={hasCigar&&!isCigarOnboardingComplete()?()=>setActiveFlow('cigar'):null}
         onSkip={skipMulti}
       />
     );

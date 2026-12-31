@@ -31,18 +31,25 @@ const TUTORIAL_IDS_ORDERED = [
   'hub-overview',
   'curator-overview',
   'tonights-session',
+  'beginner-pipekeeper',
   'pipekeeper-overview',
+  'pipe-stopwatch',
+  'collection-balancing',
   'add-pipe',
   'log-smoking-session',
   'pipekeeper-ai-pairings',
+  'beginner-whiskeykeeper',
   'whiskeykeeper-overview',
   'add-bottle',
   'log-tasting',
   'whiskey-inventory',
+  'beginner-cigarkeeper',
   'cigarkeeper-overview',
+  'cigar-stopwatch',
   'add-cigar',
   'log-cigar-session',
   'cigar-humidor',
+  'beginner-winekeeper',
   'winekeeper-overview',
   'add-wine',
   'log-wine-tasting',
@@ -53,6 +60,7 @@ const TUTORIAL_IDS_ORDERED = [
   'community-privacy',
   'collection-insights',
   'reports-exports',
+  'journal-record-integrity',
   'plans-and-modules',
   'sharing-stories',
   'global-search',
@@ -75,6 +83,7 @@ function ArticleDetail({ article, onBack }) {
         <p className="text-[#D4A574] text-sm mb-4 font-medium">{article.summary}</p>
         <p className="text-[#E0D8C8]/80 text-sm leading-relaxed whitespace-pre-line">{article.body}</p>
 
+        {!!article.sources?.length&&<div className="mt-4 text-sm space-y-2"><h3 className="font-semibold">Reference sources</h3>{article.sources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="block text-[#edcb8f] underline break-words">{s.label}</a>)}</div>}
         {article.relatedArticles?.length > 0 && (
           <div className="mt-5 pt-4 border-t border-[rgba(180,140,75,0.1)]">
             <p className="text-xs text-[#D7C9B2]/50 uppercase tracking-wider mb-2">Related articles</p>

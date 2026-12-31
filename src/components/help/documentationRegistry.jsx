@@ -3,6 +3,7 @@
  * Every article has: id, title, module, category, summary, body, keywords, questions, synonyms, relatedArticles
  */
 
+import { BEGINNER_ARTICLES,FEATURE_GUIDE_ARTICLES } from './beginnerGuides';
 import { COLLECTION_INTELLIGENCE_ARTICLES } from './collectionIntelligenceArticles.jsx';
 
 export const HELP_ARTICLES = [
@@ -196,8 +197,8 @@ export const HELP_ARTICLES = [
     title: 'Logging a Smoking Session',
     module: 'pipekeeper',
     category: 'how-to',
-    summary: 'Record each smoking session to build your history and improve AI recommendations.',
-    body: 'From PipeKeeper, go to the Tobacco or Pipes tab and click "Log Session", or use Quick Launch from the Hub. Select the pipe you used, the tobacco blend you smoked, the date, and optionally add notes about the session. The number of bowls is recorded. Your session history powers the Insights page and improves Tonight\'s Session recommendations. You can view all sessions in the Insights tab under Smoking Log.',
+    summary: "Record historical pipe sessions, elapsed duration and optional condition observations.",
+    body: "Open PipeKeeper \u2192 Log Session, or use Record Session from the Hub. Start timer opens a large stopwatch. Pause, Resume, Reset, Minimize, or Done. Enter minutes manually or leave blank. Select the pipe, bowl variant when relevant, blend, date and bowl count. Record optional quantity in grams, rating, condition, residual aroma and notes. Review automatic opened-stock adjustment and save only when ready. Open Session History for past records.",
     keywords: ['log session', 'smoking session', 'record session', 'session log', 'bowl', 'smoke', 'history', 'log smoke'],
     questions: [
       'how do i log a smoking session',
@@ -208,15 +209,15 @@ export const HELP_ARTICLES = [
       'how do i log a bowl',
     ],
     synonyms: ['smoking log', 'session record', 'pipe session', 'bowl log'],
-    relatedArticles: ['pipekeeper-overview', 'tonights-session', 'add-pipe'],
+    relatedArticles: ["pipe-stopwatch", "beginner-pipekeeper", "journal-record-integrity"],
   },
   {
     id: 'pipekeeper-ai-pairings',
     title: 'AI Pipe & Tobacco Pairings',
     module: 'pipekeeper',
     category: 'features',
-    summary: 'AI-generated pairing recommendations between your pipes and tobacco blends.',
-    body: 'PipeKeeper generates AI-powered pipe-tobacco pairings based on your collection, ratings, and smoking history. Navigate to Insights > Pairings to see current pairings. If pairings show "out of date", click Regenerate Pairings. The AI considers bowl size, pipe shape, tobacco strength, blend type, and your personal history. You can also assign a Specialization to a pipe — designating it for specific blend types — which improves pairing accuracy.',
+    summary: "Compare catalog relationships and evidence across pipes and blends.",
+    body: "Open PipeKeeper \u2192 Insights \u2192 Pairings. Basic shows the top three; Advanced shows more detail. Scores are modeled comparisons using recorded pipe and blend data, specialization and explicit preferences. Evidence confidence reflects completeness, not certainty or a health/safety measure. Open Balancing & Specialization to choose a collection-wide goal, compare before and after, and approve selected classifications. Reports \u2192 Blend Coverage lists every assessed blend, overlap, missing evidence and alternatives.",
     keywords: ['pairings', 'ai pairings', 'pairing recommendations', 'match', 'tobacco pipe match', 'specialization'],
     questions: [
       'how do ai pairings work',
@@ -226,7 +227,7 @@ export const HELP_ARTICLES = [
       'how do i regenerate pairings',
     ],
     synonyms: ['pipe tobacco pairing', 'ai recommendations', 'pairing matrix'],
-    relatedArticles: ['tonights-session', 'curator-overview', 'log-smoking-session'],
+    relatedArticles: ["collection-balancing", "beginner-pipekeeper", "reporting-center"],
   },
   {
     id: 'break-in-schedule',
@@ -398,8 +399,8 @@ export const HELP_ARTICLES = [
     title: 'Logging a Cigar Session',
     module: 'cigarkeeper',
     category: 'how-to',
-    summary: 'Record a smoking session for any cigar — from your collection or smoked elsewhere.',
-    body: 'Tap "Log Session" from CigarKeeper or from a cigar\'s detail page. You can log a session for a cigar in your collection — select the cigar from the picker — or toggle "Smoked outside my collection" to record a cigar you tried elsewhere. For in-collection cigars you can choose to decrement the quantity. Fill in: Date, Duration, Pairing (drink or food), First/Second/Final third notes, Flavor Progression, Burn Quality, Draw Quality, Ash Quality, Touch-ups and Relights counts, Strength Impression, Overall Enjoyment (1–5), and Would Buy Again. After the session you can add the cigar to your Wishlist or mark it as Not For Me to influence future recommendations. Tap Save.',
+    summary: "Record cigar history with one optional duration field.",
+    body: "Open CigarKeeper \u2192 Log Session. Start timer opens the stopwatch; pause, resume, reset, minimize or tap Done. The same duration field accepts manual time. Select the cigar from Collection or Out of Collection, confirm date, review inventory decrement if offered, and enter optional construction, condition, burn or draw observations and rating. Save only when ready; cancel to explore without changing records. View Session History for recorded entries.",
     keywords: ['log session', 'cigar session', 'record session', 'smoking log', 'tasting notes', 'burn quality', 'draw quality', 'enjoyment', 'out of collection'],
     questions: [
       'how do i log a cigar session',
@@ -410,7 +411,7 @@ export const HELP_ARTICLES = [
       'how do i rate a cigar',
     ],
     synonyms: ['cigar session log', 'session record', 'smoke log', 'cigar notes'],
-    relatedArticles: ['cigarkeeper-overview', 'add-cigar', 'cigar-humidor'],
+    relatedArticles: ["cigar-stopwatch", "beginner-cigarkeeper", "cigar-humidor"],
   },
   {
     id: 'cigar-humidor',
@@ -985,6 +986,8 @@ export const HELP_ARTICLES = [
    relatedArticles: ['reports-exports', 'hub-overview'],
    },
    ...COLLECTION_INTELLIGENCE_ARTICLES,
+   ...BEGINNER_ARTICLES,
+   ...FEATURE_GUIDE_ARTICLES,
    ];
 
 // ─── TOPIC SHORTCUTS ──────────────────────────────────────────────────────────
@@ -1036,7 +1039,16 @@ export const TOPIC_SHORTCUTS = {
   'pipe condition': 'pipe-detail-features',
   'pipe maintenance': 'pipe-detail-features',
   'pipe rotation': 'pipe-detail-features',
-  'pipe specialization': 'pipe-detail-features',
+  'pipe specialization': 'collection-balancing',
+  'collection balancing': 'collection-balancing',
+  'balancing and specialization': 'collection-balancing',
+  'stopwatch': 'pipe-stopwatch',
+  'cigar stopwatch': 'cigar-stopwatch',
+  'pipe stopwatch': 'pipe-stopwatch',
+  'new pipe smoker': 'beginner-pipekeeper',
+  'new cigar smoker': 'beginner-cigarkeeper',
+  'whiskey basics': 'beginner-whiskeykeeper',
+  'wine basics': 'beginner-winekeeper',
   'pipe club': 'pipe-club-overview',
   'club session': 'pipe-club-overview',
   'club meeting': 'pipe-club-overview',

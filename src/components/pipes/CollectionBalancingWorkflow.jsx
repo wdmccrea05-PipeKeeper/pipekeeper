@@ -30,9 +30,9 @@ function DecisionExplanation({detail,alternative=false,individual}){
 function TechnicalEvidence({reason,history}){
   return <details className="text-xs text-[#c4bbab]"><summary className="cursor-pointer">Technical evidence and source notes</summary><p className="break-words whitespace-pre-wrap mt-2">{reason}</p>{history?.warning&&<p className="break-words mt-2">{history.warning}</p>}</details>;
 }
-export default function CollectionBalancingWorkflow({user,onClose}){
+export default function CollectionBalancingWorkflow({user,onClose,initialGoal=null}){
   const profile=usePipeCatalogPreferences(user), client=useQueryClient();
-  const [override,setOverride]=useState(''),[plan,setPlan]=useState(null),[selected,setSelected]=useState([]),[ack,setAck]=useState(false),[confirm,setConfirm]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
+  const [override,setOverride]=useState(initialGoal&&SPECIALIZATION_GOALS.some(g=>g.id===initialGoal)?initialGoal:''),[plan,setPlan]=useState(null),[selected,setSelected]=useState([]),[ack,setAck]=useState(false),[confirm,setConfirm]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
   const lock=useRef(false),confirmRef=useRef(null);
   useEffect(()=>{if(confirm)confirmRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'});},[confirm]);
   const goal=resolveSpecializationGoal(override||profile?.specialization_goal);

@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useCurrentUser } from '@/components/hooks/useCurrentUser';
 import { useTranslation } from '@/components/i18n/safeTranslation';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { createPageUrl } from '@/components/utils/createPageUrl';
 import { BookOpen, MessageSquare, AlertCircle, Search, Mail, ExternalLink, Lightbulb } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -11,11 +11,20 @@ import TutorialSelector from '@/components/help/TutorialSelector';
 import DocumentationSearch from '@/components/help/DocumentationSearch';
 import SelfDiagnosticPanel from '@/components/help/SelfDiagnosticPanel';
 import AiHelpAssistant from '@/components/help/AiHelpAssistant';
+import BeginnerGuide from '@/components/help/BeginnerGuide';
+import {BEGINNER_GUIDES, beginnerModules} from '@/components/help/beginnerGuides';
+import {useEnabledModules} from '@/components/hooks/useEnabledModules';
 
 export default function HelpCenter() {
   const { t } = useTranslation();
   const { user, subscription } = useCurrentUser();
-  const [activeTab, setActiveTab] = useState('tutorials');
+  const location=useLocation(), requested=new URLSearchParams(location.search).get('beginner');
+  const {enabled,isLoading:modulesLoading}=useEnabledModules();
+  const guides=beginnerModules(enabled);
+  const [activeTab, setActiveTab] = useState(()=>requested?'beginners':'tutorials');
+  const [guide,setGuide]=useState(requested);
+  useEffect(()=>{if(requested){setActiveTab('beginners');setGuide(requested);}},[requested]);
+  const activeGuide=guides.includes(guide)?guide:guides[0];
 
   return (
     <div className="ck-help-detail rounded-2xl">
@@ -74,6 +83,7 @@ export default function HelpCenter() {
         {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="flex w-full overflow-x-auto justify-start mb-8 bg-[rgba(20,15,10,0.5)] border border-[rgba(180,140,75,0.15)]">
+            <TabsTrigger value="beginners" className="gap-2 shrink-0"><BookOpen className="w-4 h-4"/><span>{t("beginner.tab","Beginner guides")}</span></TabsTrigger>
             <TabsTrigger value="tutorials" className="gap-2">
               <BookOpen className="w-4 h-4" />
               <span className="hidden sm:inline">{t('help.tutorials', 'Tutorials')}</span>
@@ -96,6 +106,11 @@ export default function HelpCenter() {
             </TabsTrigger>
           </TabsList>
 
+          <TabsContent value="beginners" className="space-y-4 min-w-0">
+            <h2 className="text-xl font-bold text-[#F5F1E7]">{t("beginner.tab","Beginner guides")}</h2>
+            <p className="text-sm text-[#D7C9B2]">Learn collection terminology and explore the tools in your enabled modules. These guides are optional and can be revisited at any time.</p>
+            {modulesLoading?<p className="text-[#D7C9B2]">Loading your modules…</p>:guides.length?<><div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{guides.map(m=><button type="button" key={m} aria-pressed={activeGuide===m} onClick={()=>setGuide(m)} className={'text-left rounded-xl border p-3 min-h-11 text-[#F5F1E7] '+(m===activeGuide?'border-[#d4a574] bg-[#b48c4b]/20':'border-[#b48c4b]/30')}>{t('beginner.'+m+'.title',BEGINNER_GUIDES[m].title)}</button>)}</div><BeginnerGuide key={activeGuide+':'+(user?.id||user?.email||'guest')} module={activeGuide} account={user}/></>:<p className="text-[#D7C9B2]">Enable a collection module in <Link className="underline" to="/Profile">Profile</Link> to open its guided checklist.</p>}
+          </TabsContent>
           {/* Tutorials Tab */}
           <TabsContent value="tutorials" className="space-y-6">
             <Card className="border-[rgba(180,140,75,0.15)] bg-gradient-to-br from-[#34383a] to-[#292c2e]">
