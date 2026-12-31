@@ -1,13 +1,12 @@
 /**
  * Phase 1 — Baseline Capture
  *
- * Captures pairing engine version metadata and writes to docs/certification/baseline.json.
+ * Captures pairing engine metadata; optionally emits an unreviewed candidate.
  * Runs as part of the certification suite.
  */
 
 import { describe, test, expect, afterAll } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
+import { writeCandidate } from './helpers/regressionSnapshot';
 
 import {
   COMPONENT_WEIGHTS,
@@ -22,9 +21,6 @@ import { CERTIFICATION_BLENDS } from './fixtures/tobaccoDataset';
 import { CERTIFICATION_PIPES } from './fixtures/pipeDataset';
 import { SCORER_VERSION, TAXONOMY_VERSION, NORMALIZATION_VERSION } from './helpers/reportBuilder';
 
-// eslint-disable-next-line no-undef
-const REPO_ROOT = process.cwd();
-const BASELINE_PATH = path.join(REPO_ROOT, 'docs/certification/baseline.json');
 
 let capturedBaseline = null;
 
@@ -109,8 +105,7 @@ describe('Phase 1 — Baseline Capture', () => {
       scorerVariableCount: SCORER_VARIABLE_INVENTORY.length,
     };
 
-    fs.mkdirSync(path.dirname(BASELINE_PATH), { recursive: true });
-    fs.writeFileSync(BASELINE_PATH, JSON.stringify(capturedBaseline, null, 2));
+    writeCandidate('baseline-candidate.json', JSON.stringify(capturedBaseline, null, 2));
   });
 });
 

@@ -1,8 +1,7 @@
 /**
  * Pairing Engine Certification Report Generator
  *
- * Executes all certification phases in a single test run and writes
- * docs/certification/PairingEngineCertificationReport.md.
+ * Executes certification checks; optionally emits a candidate report using CERTIFICATION_OUTPUT_DIR.
  *
  * Run this file directly for a full certification run:
  *   npx vitest run src/__tests__/certification/certificationReport.test.js
@@ -11,8 +10,7 @@
  */
 
 import { describe, test, expect, afterAll } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
+import { buildCurrentSnapshot, compareSnapshots, readPinnedSnapshot, writeCandidate } from './helpers/regressionSnapshot';
 
 import {
   scorePipeBlend,
@@ -31,10 +29,6 @@ import { CERTIFICATION_PIPES, CERTIFICATION_PIPES_BY_ARCHETYPE } from './fixture
 import { USER_PROFILES } from './fixtures/userProfiles';
 import { buildCertificationReport, SCORER_VERSION, TAXONOMY_VERSION, NORMALIZATION_VERSION } from './helpers/reportBuilder';
 
-// eslint-disable-next-line no-undef
-const REPO_ROOT = process.cwd();
-const REPORT_PATH = path.join(REPO_ROOT, 'docs/certification/PairingEngineCertificationReport.md');
-const BASELINE_PATH = path.join(REPO_ROOT, 'docs/certification/baseline.json');
 
 const pipes = CERTIFICATION_PIPES.filter((p) => !p.bowl_variants);
 const blends = CERTIFICATION_BLENDS;
@@ -451,16 +445,11 @@ describe('Certification — Final Report', () => {
       bowlVariantCount,
     };
 
-    let previousRegressionData = null;
-    try {
-      const snapshotPath = path.join(REPO_ROOT, 'docs/certification/regression-snapshot.json');
-      if (fs.existsSync(snapshotPath)) {
-        const snap = JSON.parse(fs.readFileSync(snapshotPath, 'utf8'));
-        previousRegressionData = { previousTimestamp: snap.capturedAt, differences: [] };
-      }
-    } catch {
-      // no snapshot
-    }
+    const snap = readPinnedSnapshot();
+    const differences = compareSnapshots(snap, buildCurrentSnapshot());
+    const previousRegressionData = { previousTimestamp: snap.capturedAt, differences };
+    addPhaseResult('regression', differences.length ? 'FAIL' : 'PASS');
+    for (const difference of differences) addDefect('regression', difference, 'HIGH');
 
     const report = buildCertificationReport({
       baseline,
@@ -477,10 +466,7 @@ describe('Certification — Final Report', () => {
       timestamp: new Date().toISOString(),
     });
 
-    fs.mkdirSync(path.dirname(REPORT_PATH), { recursive: true });
-    fs.mkdirSync(path.dirname(BASELINE_PATH), { recursive: true });
-    fs.writeFileSync(REPORT_PATH, report);
-    fs.writeFileSync(BASELINE_PATH, JSON.stringify(baseline, null, 2));
+    writeCandidate('PairingEngineCertificationReport-candidate.md', report);
   });
 
   test('certification suite produces a non-empty report', () => {
