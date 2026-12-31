@@ -6,6 +6,7 @@ export default function ProductHelpUpdates({mode='faq'}){
  const troubleshooting=mode==='troubleshooting';
  const prompts={
   'verified-catalog-quick-add':'How do I use the verified catalog or search more sources?',
+  'catalog-data-check':'How do I check my entire collection and approve catalog corrections?',
   'verified-reference-comparison':'How do I compare and correct a saved record?',
   'private-photo-identify':'How does photo identification protect my images?',
   'storage-zones':'How do I find items in my humidor or cellar?',

@@ -31,6 +31,24 @@ const queryFor = (kind, record) => {
   return query.length >= 3 && query.length <= 160 ? query : null;
 };
 
+const norm=v=>String(v??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+// An exact name is not enough for bulk approval when a catalogue variant
+// contains independent size, edition or proof information.
+function bulkIdentity(kind,record,c) {
+  const d=c.match.documented||c.match.raw||{};
+  const agrees=(key,stored=key)=>norm(record[stored])&&norm(record[stored])===norm(d[key]);
+  if(kind==='blend' && agrees('cut') && norm(c.match.reference.variant)===norm(d.cut))return 'exact';
+  if(kind==='wine')return agrees('vintage')?'exact':'confirmVariant';
+  if(kind==='bottle' && c.match.reference.variant)return agrees('abv')?'exact':'confirmVariant';
+  if(kind==='cigar' && c.match.reference.variant)return agrees('vitola')&&agrees('ring_gauge')&&agrees('length_inches')?'exact':'confirmVariant';
+  if(kind==='pipe' && c.match.reference.variant){
+    const shape=norm(d.shape_number);
+    const name=norm(record.name);
+    return shape&&(' '+name+' ').includes(' '+shape+' ')&&agrees('finish')?'exact':'confirmVariant';
+  }
+  return c.identity;
+}
+
 function allowedRows(kind, comparison) {
   return comparison.rows.filter(row => {
     if (!row.eligible || !WRITE_FIELDS[kind]?.[row.key]) return false;
@@ -58,7 +76,7 @@ export function buildCatalogProposal(kind, record, matches) {
   const observations = c.rows.filter(row=>['missing','different'].includes(row.status) && !rows.includes(row));
   if (!rows.length && !observations.length) return {status:'current'};
   return {status:'review', proposal:{
-    key:kind+':'+record.id, kind, recordId:record.id, name:record.name, identity:c.identity,
+    key:kind+':'+record.id, kind, recordId:record.id, name:record.name, identity:bulkIdentity(kind,record,c),
     signature:referenceReviewKey(kind,record), reference:c.match.reference,
     rows, observations,
   }};
@@ -104,7 +122,7 @@ export async function scanCatalog(api, account, {kinds=Object.keys(CATALOG_KINDS
 
 function reviewFingerprint(proposal) {
   return JSON.stringify([proposal.identity,proposal.reference.id,proposal.reference.verifiedAt,
-    proposal.reference.sourceUrl,proposal.reference.sourceName,proposal.rows.map(r=>[r.key,r.current??null,r.proposed])]);
+    proposal.reference.sourceUrl,proposal.reference.sourceName,proposal.reference.variant,proposal.rows.map(r=>[r.key,r.current??null,r.proposed])]);
 }
 
 // Selection is a separate input. Re-read the actual owner and record, re-query
@@ -127,7 +145,7 @@ export async function commitCatalogProposal(api,account,proposal,{keys,confirmed
   // Re-check after reference lookup so a concurrent edit during that lookup cannot
   // be overwritten. Base44 update is a patch, not an atomic compare-and-swap.
   const latest=await requireOwnedStorageRecord(entity,account,proposal.recordId);
-  if (!isCurrent() || !sameAccount(account,await api.auth.me()) || referenceReviewKey(proposal.kind,latest)!==proposal.signature) throw new Error('Record changed');
+  if (!isCurrent() || !sameAccount(account,await api.auth.me()) || referenceReviewKey(proposal.kind,latest)!==proposal.signature || queryFor(proposal.kind,latest)!==query) throw new Error('Record changed');
   await entity.update(proposal.recordId,patch);
   const updated=await requireOwnedStorageRecord(entity,account,proposal.recordId);
   if (!Object.entries(patch).every(([key,value])=>JSON.stringify(updated[key])===JSON.stringify(value))) throw new Error('Save could not be verified');
