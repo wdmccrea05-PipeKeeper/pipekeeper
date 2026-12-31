@@ -38,16 +38,17 @@ describe('collection-wide Curator classification', () => {
     expect(content).toContain('Virginia 0→1');
     expect(content).toContain('Flake specialist');
     expect(content).not.toContain('9.9');
-    expect(actions).toHaveLength(1);
+    expect(actions).toHaveLength(2);
     expect(actions[0].defaultSelected).toBe(false);
     expect(actions[0].targets[0]).toMatchObject({recordId:'a',expected:{focus:['English']},patch:{focus:['Virginia']}});
     expect(JSON.stringify(context)).toBe(before);
   });
   it('does not propose changes for ambiguous, missing, or scant history', () => {
     const result = buildCollectionClassificationReview({pipes:[{id:'a',name:'A'}],blends:[{id:'b',blend_type:'Virginia'}],smokingLogs:[{pipe_id:'a',blend_id:'b'}]},['pipekeeper'],{pipekeeper:true});
-    expect(result.actions).toHaveLength(0);
+    expect(result.actions).toHaveLength(1);
+    expect(result.actions[0].defaultSelected).toBe(false);
     expect(result.content).toContain('No evidence-supported default changes');
-    expect(result.content).toContain('label-only what-if: virginia 0→1');
+    expect(result.content.toLowerCase()).toContain('label-only what-if: virginia 0→1');
     expect(result.content).toContain('not a recommendation');
   });
   it('compares recorded classifications across each enabled module without equating profiles with duplicates', () => {

@@ -66,8 +66,9 @@ function pipeReview(pipes, context) {
   const actions = [], rows = [];
   // Catalog-only comparison: labels present on documented blends or cuts but
   // not assigned to any pipe are gaps in labels, not gaps in physical capability.
-  const ownedLabels = new Set(active(context.blends).flatMap(b => [b.blend_type, b.cut]).filter(known).map(norm));
-  const unrepresented = [...ownedLabels].filter(v => !currentGroups.has(v)).sort();
+  const ownedLabels = group(active(context.blends), b => [b.blend_type, b.cut]);
+  const unrepresented = [...ownedLabels].filter(([v]) => !currentGroups.has(v))
+    .sort((a,b) => b[1].length-a[1].length || a[0].localeCompare(b[0])).map(([v]) => v);
   const proposed = new Map();
   for (const pipe of pipes) {
     const current = focusOf(pipe);
@@ -82,11 +83,36 @@ function pipeReview(pipes, context) {
     const candidate = confident && !pipe.ai_excluded && currentIsFamily && !current.some(v => norm(v) === norm(top)) ? top : null;
     let result = pipe.ai_excluded ? 'Collectible-only; no proposal' : 'Keep saved classification; insufficient evidence for change';
     if (confident && current.some(v => norm(v) === norm(top))) result = 'Recorded history aligns with saved classification';
-    if (!candidate && !pipe.ai_excluded && current.length <= 1 && unrepresented.length &&
-        (!current.length || (currentGroups.get(norm(current[0]))?.length || 0) > 1)) {
-      const alternative = unrepresented[0];
-      const sourceCount = current.length ? currentGroups.get(norm(current[0])).length : 0;
-      result += '; label-only what-if: ' + (current.length ? label(current[0]) + ' ' + sourceCount + '→' + (sourceCount-1) + '; ' : '') + label(alternative) + ' 0→1 (unverified, not a recommendation)';
+    if (!candidate && !pipe.ai_excluded) {
+      const shared = current.filter(v => (currentGroups.get(norm(v))?.length || 0) > 1);
+      const extra = ranked.find(([family]) => !current.some(v => norm(v) === norm(family)));
+      const alternative = extra ? extra[0] : unrepresented[0];
+      if (alternative && (!current.length || shared.length || extra)) {
+        const destination = currentGroups.get(norm(alternative))?.length || 0;
+        // A multi-label record is not an exclusive family. Preview replacing
+        // only one shared label, keeping the other saved designations intact.
+        const replace = shared.slice().sort((a,b) => currentGroups.get(norm(b)).length-currentGroups.get(norm(a)).length)[0];
+        const sourceCount = replace ? currentGroups.get(norm(replace)).length : 0;
+        const next = [...current.filter(v => v !== replace), alternative];
+        const change = (replace ? label(replace) + ' ' + sourceCount + '→' + (sourceCount-1) + '; ' : '') + label(alternative) + ' ' + destination + '→' + (destination+1);
+        result += '; label-only what-if: ' + change + (current.length ? '; resulting labels: ' + next.map(label).join(', ') : '') +
+          (extra ? ' (' + extra[1] + '/' + total + ' historical logs; unverified, not a recommendation)' : ' (catalog label only; unverified, not a recommendation)');
+        // If there is a recorded history basis, let the collector explicitly
+        // review the hypothetical documentation edit. Never preselect it.
+        if (extra) {
+          const rationale = extra[1] + ' of ' + total + ' linked logs have label ' + alternative + '; this is an optional catalog comparison, not a suitability or performance claim.';
+          const [action] = buildSpecializationActions({ pipe, review: { alternatives: [{ classification: alternative, confidence: 'low', basis: 'recorded history / hypothetical label', rationale }], evidence: { families: ranked.map(([family,count]) => ({family,count})) } } });
+          if (action) {
+            action.title = 'Review label change for ' + name(pipe);
+            action.defaultSelected = false;
+            action.targets[0].expected = { focus: pipe.focus ?? null };
+            action.targets[0].patch = { focus: next };
+            action.alternatives = action.alternatives.map(a => ({ ...a, label: next.join(', '), patch: { focus: next } }));
+            action.currentValues = action.proposedValues = [{ label: 'Specialization', from: current.join(', ') || 'none recorded', to: next.join(', ') }];
+            actions.push(action);
+          }
+        }
+      }
     }
     if (candidate) {
       const sourceCount = current.length ? currentGroups.get(norm(current[0]))?.length || 0 : 0;
@@ -105,7 +131,7 @@ function pipeReview(pipes, context) {
   }
   const overlap = [...currentGroups].filter(([,v]) => v.length>1).map(([k,v]) => '- **' + label(k) + '** (' + v.length + '): ' + v.map(name).join(', '));
   const hypothetical = group(pipes, p => proposed.get(p.id) || focusOf(p));
-  return { actions, headline: pipes.length + ' pipes, ' + overlap.length + ' shared designation groups, ' + proposed.size + ' history-supported proposals.', text: [
+  return { actions, headline: pipes.length + ' pipes, ' + overlap.length + ' shared designation groups, ' + proposed.size + ' high-confidence historical alignments; ' + actions.length + ' optional review cards.', text: [
     '### Pipe specialization review',
     pipes.length + ' active pipe records; ' + pipes.filter(p => !focusOf(p).length).length + ' without a saved designation. Multiple designations are counted independently.',
     'Current distribution: ' + summary(currentGroups) + '.',
@@ -116,7 +142,7 @@ function pipeReview(pipes, context) {
     '### Hypothetical classification comparison',
     proposed.size ? 'If all ' + proposed.size + ' evidence-supported documentation proposals were accepted: ' + summary(hypothetical) + '. Individual comparisons assume only that one change; no scores are recalculated.' : 'No evidence-supported default changes identified. Existing labels may be intentional; no saved pairing scores were used.',
     '| Pipe | Current | Recorded characteristics | Historical evidence | Assessment |\n|---|---|---|---|---|\n' + rows.join('\n'),
-    'Proposals are optional and unselected. Confidence describes historical alignment, not suitability or future results. No records were changed.',
+    'Any proposed edits are optional and unselected. Label-only scenarios compare one change at a time; other saved labels are preserved. Confidence describes historical alignment, not suitability or future results. No records were changed.',
   ].join('\n\n') };
 }
 function catalogReview(records, spec) {
@@ -143,7 +169,9 @@ export function buildCollectionClassificationReview(context, modules, enabled) {
   const parts = [], actions = [], headlines = [];
   let total = 0;
   for (const module of selected) for (const spec of CATALOGS[module]) {
-    const records = active(context[spec.key]);
+    const loaded = context[spec.key] || [];
+    const records = active(loaded);
+    if (loaded.length !== records.length) parts.push(spec.label + ': ' + loaded.length + ' owner-scoped records retrieved; ' + (loaded.length-records.length) + ' excluded by active-record filters (archived, retired, hidden, or nonactive lifecycle). Record counts are not bottle/stick quantities.');
     total += records.length;
     if (spec.key === 'pipes') {
       const review = pipeReview(records, context);
