@@ -45,6 +45,8 @@ describe('collection-wide Curator classification', () => {
     const result = buildCollectionClassificationReview({pipes:[{id:'a',name:'A'}],blends:[{id:'b',blend_type:'Virginia'}],smokingLogs:[{pipe_id:'a',blend_id:'b'}]},['pipekeeper'],{pipekeeper:true});
     expect(result.actions).toHaveLength(0);
     expect(result.content).toContain('No evidence-supported default changes');
+    expect(result.content).toContain('label-only what-if: virginia 0→1');
+    expect(result.content).toContain('not a recommendation');
   });
   it('compares recorded classifications across each enabled module without equating profiles with duplicates', () => {
     const context = {

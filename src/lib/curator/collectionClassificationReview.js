@@ -63,6 +63,10 @@ function pipeReview(pipes, context) {
   const blends = new Map((context.blends || []).map(b => [b.id, b]));
   const logs = [...new Map((context.smokingLogs || []).map((log, index) => [log.id || index, log])).values()];
   const actions = [], rows = [];
+  // Catalog-only comparison: labels present on documented blends or cuts but
+  // not assigned to any pipe are gaps in labels, not gaps in physical capability.
+  const ownedLabels = new Set(active(context.blends).flatMap(b => [b.blend_type, b.cut]).filter(known).map(norm));
+  const unrepresented = [...ownedLabels].filter(v => !currentGroups.has(v)).sort();
   const proposed = new Map();
   for (const pipe of pipes) {
     const current = focusOf(pipe);
@@ -77,6 +81,12 @@ function pipeReview(pipes, context) {
     const candidate = confident && !pipe.ai_excluded && currentIsFamily && !current.some(v => norm(v) === norm(top)) ? top : null;
     let result = pipe.ai_excluded ? 'Collectible-only; no proposal' : 'Keep saved classification; insufficient evidence for change';
     if (confident && current.some(v => norm(v) === norm(top))) result = 'Recorded history aligns with saved classification';
+    if (!candidate && !pipe.ai_excluded && current.length <= 1 && unrepresented.length &&
+        (!current.length || (currentGroups.get(norm(current[0]))?.length || 0) > 1)) {
+      const alternative = unrepresented[0];
+      const sourceCount = current.length ? currentGroups.get(norm(current[0])).length : 0;
+      result += '; label-only what-if: ' + (current.length ? label(current[0]) + ' ' + sourceCount + '→' + (sourceCount-1) + '; ' : '') + label(alternative) + ' 0→1 (unverified, not a recommendation)';
+    }
     if (candidate) {
       const sourceCount = current.length ? currentGroups.get(norm(current[0]))?.length || 0 : 0;
       const destCount = currentGroups.get(norm(candidate))?.length || 0;
@@ -94,10 +104,11 @@ function pipeReview(pipes, context) {
   }
   const overlap = [...currentGroups].filter(([,v]) => v.length>1).map(([k,v]) => '- **' + label(k) + '** (' + v.length + '): ' + v.map(name).join(', '));
   const hypothetical = group(pipes, p => proposed.get(p.id) || focusOf(p));
-  return { actions, text: [
+  return { actions, headline: pipes.length + ' pipes, ' + overlap.length + ' shared designation groups, ' + proposed.size + ' history-supported proposals.', text: [
     '### Pipe specialization review',
     pipes.length + ' active pipe records; ' + pipes.filter(p => !focusOf(p).length).length + ' without a saved designation. Multiple designations are counted independently.',
     'Current distribution: ' + summary(currentGroups) + '.',
+    'Recorded blend family/cut labels with no exact saved pipe designation: ' + (unrepresented.map(label).join(', ') || 'none') + '. These are label gaps only, not performance gaps; broad or custom designations may already include them.',
     '### Shared designations (potential overlap, not confirmed redundancy)',
     overlap.join('\n') || 'No repeated recorded specialization labels.',
     'Shared labels can be intentional; recorded shape, material and chamber differences below help distinguish records. Missing measurements or logs prevent a functional redundancy conclusion.',
@@ -128,18 +139,18 @@ export function buildCollectionClassificationReview(context, modules, enabled) {
   const requested = modules.length ? modules : Object.keys(CATALOGS).filter(m => enabled?.[m]);
   const selected = requested.filter(m => enabled?.[m] && CATALOGS[m]);
   const omitted = requested.filter(m => !selected.includes(m));
-  const parts = [], actions = [];
+  const parts = [], actions = [], headlines = [];
   let total = 0;
   for (const module of selected) for (const spec of CATALOGS[module]) {
     const records = active(context[spec.key]);
     total += records.length;
     if (spec.key === 'pipes') {
       const review = pipeReview(records, context);
-      if (records.length) { parts.push(review.text); actions.push(...review.actions); }
+      if (records.length) { parts.push(review.text); actions.push(...review.actions); headlines.push(review.headline); }
       else parts.push('### Pipes\nNo active pipe records.');
     } else parts.push(catalogReview(records, spec));
   }
   const intro = '**Collection-wide classification review:** ' + total + ' active records across ' + selected.length + ' enabled module(s). Based on freshly retrieved owner-scoped records; this is a catalog review, not a consumption or purchase recommendation.';
   if (omitted.length) parts.unshift('Not reviewed (module not enabled): ' + omitted.join(', ') + '.');
-  return { content: [intro, ...parts].join('\n\n'), actions };
+  return { content: [[intro, ...headlines].join(' '), ...parts].join('\n\n'), actions };
 }
