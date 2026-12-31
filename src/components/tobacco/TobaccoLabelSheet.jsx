@@ -41,16 +41,16 @@ export default function TobaccoLabelSheet({ blend, email }) {
   };
   return (
     <div className="space-y-5">
-      {!query.data.length && <p className="text-sm text-muted-foreground">{t('tobaccoLabels.noContainers')}</p>}
+      {!query.data.length && <p className="text-sm text-[#D0C7B6]">{t('tobaccoLabels.noContainers')}</p>}
       <TobaccoLabelSelection choices={choices} selectedKeys={selected} onChange={setSelected} />
       <TobaccoLabelOptions options={options} hasContainers={query.data.length > 0} onChange={setOptions} />
       <TobaccoLabelPreview label={labels[0]} />
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-[#FCA5A5]">{error}</p>}
       <div className="grid gap-2 sm:flex sm:flex-wrap">
         <Button type="button" disabled={!labels.length} onClick={() => emit(printTobaccoLabels, 'tobaccoLabels.printError')}>{t('tobaccoLabels.print')}</Button>
         <Button type="button" variant="outline" disabled={!labels.length} onClick={() => emit(downloadTobaccoLabels, 'tobaccoLabels.downloadError')}>{t('tobaccoLabels.download')}</Button>
       </div>
-      <p className="text-xs text-muted-foreground">{t('tobaccoLabels.printTip')}</p>
+      <p className="text-xs text-[#D0C7B6]">{t('tobaccoLabels.printTip')}</p>
     </div>
   );
 }

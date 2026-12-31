@@ -176,3 +176,15 @@ test('unending pagination fails rather than printing a truncated sheet', async (
     ? [] : [{ ...container, id: 'container-' + skip }] };
   await assert.rejects(readOwnedLabelContainers(fake, scope), /pagination limit/);
 });
+
+test('label dialog uses readable dark-surface colors and a viewport-bounded mobile layout', () => {
+  for (const f of ['TobaccoLabelOptions','TobaccoLabelPreview','TobaccoLabelSelection','TobaccoLabelSheet']) {
+    const source = readFileSync('src/components/tobacco/' + f + '.jsx', 'utf8');
+    assert.ok(!source.includes('text-muted-foreground'));
+    assert.ok(!source.includes('text-foreground'));
+    assert.ok(source.includes('text-[#D0C7B6]'));
+  }
+  const source = readFileSync('src/components/tobacco/TobaccoLabelButton.jsx', 'utf8');
+  assert.ok(source.includes('max-h-[calc(100dvh-2rem)]'));
+  assert.ok(source.includes('p-4 sm:p-7'));
+});

@@ -17,10 +17,10 @@ export default function TobaccoLabelButton({ blend, user }) {
           {t('tobaccoLabels.title')}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="p-4 sm:p-7 text-[#F5F1E7] max-h-[calc(100dvh-2rem)]">
         <DialogHeader className="pr-12">
           <DialogTitle>{t('tobaccoLabels.title')}</DialogTitle>
-          <DialogDescription>{t('tobaccoLabels.description')}</DialogDescription>
+          <DialogDescription className="text-[#D0C7B6]">{t('tobaccoLabels.description')}</DialogDescription>
         </DialogHeader>
         {open && <TobaccoLabelSheet key={user.email + ':' + blend.id} blend={blend} email={user.email} />}
       </DialogContent>
