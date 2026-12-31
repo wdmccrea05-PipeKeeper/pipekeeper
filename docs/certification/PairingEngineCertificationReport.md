@@ -1,6 +1,6 @@
 # Pairing Engine Certification Report
 
-**Generated:** 2026-12-31T13:13:01.640Z
+**Generated:** 2026-12-31T13:44:05.084Z
 
 ## Executive Summary
 
@@ -106,11 +106,11 @@ CERTIFIED FOR PRODUCTION
 | Operation | Avg Time (ms) | Max Time (ms) | Status |
 |-----------|--------------|--------------|--------|
 | scorePipeBlend (single) | 0.03 | 0.06 | ✅ Fast |
-| buildPairingsForPipes | 0.03 | 3.75 | ✅ Fast |
+| buildPairingsForPipes | 0.11 | 12.73 | ✅ Fast |
 
 ## Regression Summary
 
-**Previous Baseline:** 2026-12-31T02:03:31.056Z
+**Previous Baseline:** 2026-12-31T13:14:17.930Z
 
 _No regressions detected from previous certified build._
 
