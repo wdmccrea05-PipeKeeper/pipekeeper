@@ -6,7 +6,7 @@ const REFERENCE_URL = "https://ofmgvlcvxusnatnszjll.supabase.co";
 const REFERENCE_KEY = "sb_publishable_JJlRqm3-6Bp-ZjkQg07GKQ_s6OXZm_F";
 const KINDS = new Set(['pipe', 'blend', 'bottle', 'cigar', 'wine']);
 const FIELDS = {
-  pipe: ['line_or_series','model_or_series','shape_number','shape','bowl_style','shank_shape','bend','size_class','bowl_material','stem_material','finish','country_of_origin','length_mm','weight_grams','bowl_height_mm','bowl_width_mm','bowl_diameter_mm','bowl_depth_mm'],
+  pipe: ['line_or_series','model_or_series','shape_number','shape','bowl_style','shank_shape','bend','size_class','bowl_material','stem_material','finish','country_of_origin','length_mm','weight_grams','bowl_height_mm','bowl_width_mm','bowl_diameter_mm','bowl_depth_mm','production_count','release_year'],
   blend: ['blend_type','strength','cut','packaging_size','region','country','production_status'],
   bottle: ['type','age','abv','region','country','bottle_size','edition','batch'],
   cigar: ['line','vitola','wrapper','binder','filler','country_of_origin','factory','body','strength','production_status','release_type','length_inches','ring_gauge'],
@@ -363,7 +363,7 @@ export function schemaSafeModelFields(raw, itemType, detailSentences, sourceLabe
     else raw[field] = mapped;
   }
   const numericFields = {
-    pipe: ['length_mm','weight_grams','bowl_height_mm','bowl_width_mm','bowl_diameter_mm','bowl_depth_mm'],
+    pipe: ['length_mm','weight_grams','bowl_height_mm','bowl_width_mm','bowl_diameter_mm','bowl_depth_mm','production_count','release_year'],
     bottle: ['age','abv'],
     cigar: ['length_inches','ring_gauge'],
     wine: ['vintage','abv'],
@@ -373,7 +373,7 @@ export function schemaSafeModelFields(raw, itemType, detailSentences, sourceLabe
     if (raw[field] === undefined) continue;
     const value = raw[field];
     const min = (field === 'age' || field === 'abv') ? 0 : Number.MIN_VALUE;
-    if (typeof value === 'number' && Number.isFinite(value) && value >= min && (field !== 'abv' || value <= 100)) continue;
+    if (typeof value === 'number' && Number.isFinite(value) && value >= min && (field !== 'abv' || value <= 100) && (field !== 'production_count' || (Number.isInteger(value) && value <= 10000000)) && (field !== 'release_year' || (Number.isInteger(value) && value >= 1800 && value <= 2100))) continue;
     detailSentences.push(sourceLabel + ' ' + field.replaceAll('_', ' ') + ': ' + value + '.');
     delete raw[field]; // do not guess units or parse undocumented numeric values
   }
@@ -414,6 +414,8 @@ function safeNameResult(row, itemType, query) {
     ].filter(([key]) => typeof specs[key] === 'number' && specs[key] > 0)
       .map(([key, label, unit]) => label + ' ' + specs[key] + ' ' + unit);
     if (dimensions.length) detailSentences.push('Published model measurements: ' + dimensions.join(', ') + '.');
+    if (Number.isInteger(specs.production_count) && specs.production_count>0 && specs.production_count<=10000000) detailSentences.push('Documented edition size: '+specs.production_count+' pieces.');
+    if (Number.isInteger(specs.release_year) && specs.release_year>=1800 && specs.release_year<=2100) detailSentences.push('Documented release year: '+specs.release_year+'.');
     raw.evidence_used = [datedSource + ': ' + reference.sourceUrl];
   }
   if (itemType === 'bottle' && specs.edition) detailSentences.push('Published edition: ' + specs.edition + '.');

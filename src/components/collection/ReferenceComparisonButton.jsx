@@ -12,7 +12,7 @@ import {
 } from '@/lib/collection/referenceComparison';
 
 const FIELD_LABELS = {
-  shape_number: 'Shape number', line_or_series: 'Line / series', bowl_style: 'Bowl style',
+  production_count: 'Documented edition size', release_year: 'Release year', shape_number: 'Shape number', line_or_series: 'Line / series', bowl_style: 'Bowl style',
   shank_shape: 'Shank shape', size_class: 'Size class', bowl_material: 'Bowl material',
   stem_material: 'Stem material', country_of_origin: 'Country of origin',
   length_mm: 'Overall length', weight_grams: 'Weight', bowl_height_mm: 'Outer bowl height',

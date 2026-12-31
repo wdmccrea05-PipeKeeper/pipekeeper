@@ -11,6 +11,7 @@ export const REFERENCE_FIELDS = {
     field('shank_shape', 'catalog', ['shankShape', 'shank_shape']), field('bend'),
     field('size_class', 'catalog', ['sizeClass', 'size_class']), field('bowl_material'),
     field('stem_material'), field('finish'), field('country_of_origin'),
+    field('production_count', 'catalog', 'edition_size'), field('release_year', 'referenceOnly', []),
     field('length_mm', 'measurement', 'length_mm', 'mm'), field('weight_grams', 'measurement', 'weight_grams', 'g'),
     field('bowl_height_mm', 'measurement', 'bowl_height_mm', 'mm'),
     field('bowl_width_mm', 'measurement', 'bowl_width_mm', 'mm'),

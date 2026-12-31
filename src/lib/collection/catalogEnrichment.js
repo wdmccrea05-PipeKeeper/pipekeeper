@@ -12,7 +12,7 @@ export const CATALOG_KINDS = {
   wine: { entity: 'Wine', module: 'winekeeper', maker: 'producer' },
 };
 const WRITE_FIELDS = {
-  pipe: {shape:'shape', bowl_style:'bowlStyle', shank_shape:'shankShape', bend:'bend', size_class:'sizeClass', bowl_material:'bowl_material', stem_material:'stem_material', finish:'finish', country_of_origin:'country_of_origin'},
+  pipe: {shape:'shape', bowl_style:'bowlStyle', shank_shape:'shankShape', bend:'bend', size_class:'sizeClass', bowl_material:'bowl_material', stem_material:'stem_material', finish:'finish', country_of_origin:'country_of_origin', production_count:'edition_size'},
   blend: {blend_type:'blend_type', tobacco_components:'tobacco_components', cut:'cut', strength:'strength', production_status:'production_status'},
   bottle: {type:'type', region:'region', country:'country'},
   cigar: {wrapper:'wrapper', binder:'binder', filler:'filler', country_of_origin:'country_of_origin', factory:'factory', production_status:'production_status', release_type:'release_type'},
@@ -53,7 +53,7 @@ function allowedRows(kind, comparison) {
   return comparison.rows.filter(row => {
     if (!row.eligible || !WRITE_FIELDS[kind]?.[row.key]) return false;
     const value = row.proposed;
-    const valid = typeof value === 'string' && hasPublicName(value) && value.length <= 300
+    const valid = row.key==='production_count' && Number.isInteger(value) && value>0 && value<=10000000 || typeof value === 'string' && hasPublicName(value) && value.length <= 300
       || row.key === 'tobacco_components' && Array.isArray(value) && value.length > 0 && value.length <= 20 &&
         value.every(v=>hasPublicName(v)&&v.length<=100);
     if (!valid) return false;
