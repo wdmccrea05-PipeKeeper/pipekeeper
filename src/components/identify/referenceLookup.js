@@ -463,9 +463,13 @@ function safeNameResult(row, itemType, query) {
  * Null indicates a miss, malformed response or service outage: callers can fall
  * back to existing online enrichment. Multiple variants are preserved.
  */
-export async function lookupCommercialReferenceName(query, itemType, { fetchImpl = globalThis.fetch, timeoutMs = 2500, url = REFERENCE_URL, key = REFERENCE_KEY, maxResults = 10 } = {}) {
+export async function lookupCommercialReferenceName(query, itemType, { fetchImpl = globalThis.fetch, timeoutMs = 2500, url = REFERENCE_URL, key = REFERENCE_KEY, maxResults = 10, strict = false } = {}) {
   const pQuery = normalizeProductQuery(query);
-  if (!pQuery || !KINDS.has(itemType) || !url || !key || typeof fetchImpl !== 'function') return null;
+  if (!pQuery || !KINDS.has(itemType)) return strict ? [] : null;
+  if (!url || !key || typeof fetchImpl !== 'function') {
+    if (strict) throw new Error('Catalog unavailable');
+    return null;
+  }
   // Allow at least two matches even when a caller requests one: otherwise an
   // ambiguous query could incorrectly appear to identify a single edition.
   const limit = Math.max(2, Math.min(10, Number.isFinite(maxResults) ? Math.floor(maxResults) : 10));
@@ -477,13 +481,15 @@ export async function lookupCommercialReferenceName(query, itemType, { fetchImpl
       headers: { apikey: key, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_query: pQuery, p_kind: itemType, p_limit: limit }), signal: controller.signal,
     });
-    if (!response.ok) return null;
+    if (!response.ok) throw new Error('Catalog unavailable');
     const rows = await response.json();
-    if (!Array.isArray(rows) || !rows.length || rows.length > limit) return null;
+    if (!Array.isArray(rows) || rows.length > limit) throw new Error('Invalid catalog response');
+    if (!rows.length) return strict ? [] : null;
     const matches = rows.map(row => safeNameResult(row, itemType, pQuery));
-    if (matches.some(x => !x) || new Set(matches.map(x => x.reference.id)).size !== matches.length) return null;
+    if (matches.some(x => !x) || new Set(matches.map(x => x.reference.id)).size !== matches.length) throw new Error('Invalid catalog response');
     return matches;
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return null;
   } finally {
     clearTimeout(timer);
