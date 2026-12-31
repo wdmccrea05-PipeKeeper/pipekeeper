@@ -56,15 +56,17 @@ export function collectionClassificationScope(message) {
 
 function observations(pipe, logs, blends) {
   const linked = logs.filter(l => (l.pipe_id || l.pipeId || l.pipe?.id) === pipe.id);
-  const counts = new Map();
+  const counts = new Map(), identities = new Map(), cuts = new Map();
   for (const log of linked) {
     const blend = blends.get(log.blend_id || log.blendId || log.blend?.id);
     if (!blend) continue;
+    if (known(blend.name)) identities.set(label(blend.name),(identities.get(label(blend.name))||0)+1);
+    if (known(blend.cut)) cuts.set(label(blend.cut),(cuts.get(label(blend.cut))||0)+1);
     const family = known(blend.blend_type) ? blend.blend_type : blend.blend_family;
     if (known(family)) { const canonical = designationKey(family); const saved = [...counts.keys()].find(key=>designationKey(key)===canonical) || label(family); counts.set(saved, (counts.get(saved) || 0) + 1); }
   }
   const ranked = [...counts].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
-  return { total: linked.length, ranked };
+  return { total: linked.length, ranked, identities:[...identities], cuts:[...cuts] };
 }
 
 function pipeReview(pipes, context) {
@@ -81,15 +83,15 @@ function pipeReview(pipes, context) {
   const proposed = new Map();
   for (const pipe of pipes) {
     const current = focusOf(pipe);
-    const { total, ranked } = observations(pipe, logs, blends);
+    const { total, ranked, identities, cuts } = observations(pipe, logs, blends);
     const [top, count] = ranked[0] || [];
     const profile = pipeCatalogProfile(pipe);
     const physical = profile.description.replace(/[|\r\n]/g, ' ');
-    const history = ranked.map(([k,n]) => label(k) + ' (' + n + ')').join(', ') || 'no classified linked history';
+    const history = (ranked.map(([k,n]) => label(k) + ' (' + n + ')').join(', ') || 'no classified linked history') + (identities.length ? '; linked records: '+identities.map(([k,n])=>k+' ('+n+')').join(', ') : '') + (cuts.length ? '; recorded cuts: '+cuts.map(([k,n])=>k+' ('+n+')').join(', ') : '');
     const confident = count >= 5 && count / total >= .6 && count > (ranked[1]?.[1] || 0);
     // Preserve custom, multi-label and collectible-only designations. Historical
     // alignment alone never proves a physical advantage or better pairing score.
-    const currentIsFamily = current.length === 0 || (current.length === 1 && [...blends.values()].some(b => norm(b.blend_type || b.blend_family) === norm(current[0])));
+    const currentIsFamily = current.length === 0 || (current.length === 1 && [...blends.values()].some(b => designationKey(b.blend_type || b.blend_family) === designationKey(current[0])));
     const candidate = confident && !pipe.ai_excluded && currentIsFamily && !current.some(v => designationKey(v) === designationKey(top)) && !conflicts(current, top) ? top : null;
     let result = pipe.ai_excluded ? 'Collectible-only; no proposal' : 'Keep saved classification; insufficient evidence for change';
     if (confident && current.some(v => designationKey(v) === designationKey(top))) result = 'Recorded history aligns with saved classification';
@@ -110,7 +112,7 @@ function pipeReview(pipes, context) {
         // If there is a recorded history basis, let the collector explicitly
         // review the hypothetical documentation edit. Never preselect it.
         if (extra) {
-          const rationale = extra[1] + ' of ' + total + ' linked logs have label ' + alternative + '; this is an optional catalog comparison, not a suitability or performance claim.';
+          const rationale = extra[1] + ' of ' + total + ' linked logs have label ' + alternative + '; recorded profile: '+physical+'. This is an optional catalog comparison, not a suitability or performance claim.';
           const [action] = buildSpecializationActions({ pipe, review: { alternatives: [{ classification: alternative, confidence: 'low', basis: 'recorded history / hypothetical label', rationale }], evidence: { families: ranked.map(([family,count]) => ({family,count})) } } });
           if (action) {
             action.title = 'Review label change for ' + name(pipe);
@@ -128,7 +130,7 @@ function pipeReview(pipes, context) {
       const sourceCount = current.length ? currentGroups.get(designationKey(current[0]))?.length || 0 : 0;
       const destCount = currentGroups.get(designationKey(candidate))?.length || 0;
       result = 'Hypothetical ' + label(candidate) + ': ' + count + '/' + total + ' linked logs; ' + (current.length ? label(current[0]) + ' ' + sourceCount + '→' + (sourceCount-1) + '; ' : '') + label(candidate) + ' ' + destCount + '→' + (destCount+1);
-      const rationale = count + ' of ' + total + ' linked logs have recorded classification ' + candidate + '. This is a documentation alignment option, not a performance prediction.';
+      const rationale = count + ' of ' + total + ' linked logs have recorded classification ' + candidate + '; recorded profile: '+physical+'. This is a documentation alignment option, not a performance prediction.';
       const [action] = buildSpecializationActions({ pipe, review: { alternatives: [{ classification: candidate, confidence: 'high', basis: 'recorded history', rationale }], proposed: { focus: [candidate], confidence: 'high' }, evidence: { families: ranked.map(([family,count]) => ({family,count})) } } });
       if (action) {
         action.defaultSelected = false;

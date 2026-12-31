@@ -10,6 +10,7 @@
  * never disagree with the in-app pairing insights.
  */
 import { scorePipeBlend, normalizePipeForPairing } from "@/components/utils/pairingScoreCanonical";
+import { pipeCatalogProfile } from "@/lib/collection/pipeCatalogProfile";
 import { generatePairingRecommendations } from "@/lib/curator/pairingEngine";
 
 const SPECIALIZATION_LABELS = {
@@ -52,7 +53,7 @@ function buildMatchWhy(blend, result, pipeNormalized) {
   const raw = Array.isArray(result?.whyList) && result.whyList.length
     ? result.whyList
     : (result?.why ? [result.why] : []);
-  const geometryEstimated = !pipeNormalized?.chamberDiameterMm && pipeNormalized?.geometrySource !== "measured";
+  const geometryEstimated = !pipeNormalized?.chamberDiameterMm || !pipeNormalized?.chamberDepthMm;
   const reasons = raw.filter((line) => !(geometryEstimated && GEOMETRY_CAVEAT.test(String(line))));
 
   const identity = [
@@ -104,13 +105,11 @@ function describeSpecialization(normalized) {
 }
 
 function chamberLabel(pipe, normalized) {
-  const parts = [];
-  if (normalized?.chamberDiameterMm) {
-    parts.push(`${Math.round(normalized.chamberDiameterMm)}mm chamber`);
-  } else if (normalized?.chamberWidthCategory) {
-    parts.push(`${cap(normalized.chamberWidthCategory)} chamber`);
-  }
-  if (pipe?.chamber_volume) parts.push(`${pipe.chamber_volume} bowl`);
+  const profile = pipeCatalogProfile(pipe);
+  const parts = [profile.dimensions];
+  if (pipe?.chamber_volume) parts.push(pipe.chamber_volume + " (recorded chamber size)");
+  if (profile.aspectRatio != null) parts.push("Depth/diameter " + profile.aspectRatio);
+  if ((!profile.diameter || !profile.depth) && normalized?.chamberWidthCategory) parts.push("Modeled width: " + cap(normalized.chamberWidthCategory));
   return parts.join(" · ");
 }
 
@@ -236,6 +235,7 @@ export function buildPairingInsights({
       .sort((a, b) => b.score - a.score || a.blendName.localeCompare(b.blendName));
 
     const usage = pipeUsage.get(pipe.id);
+    const catalog = pipeCatalogProfile(pipe);
     return {
       pipeId: pipe.id,
       name: pipe.name || "Unnamed pipe",
@@ -243,8 +243,10 @@ export function buildPairingInsights({
       shape: pipe.shape || "",
       material: pipe.bowl_material || "",
       photo: pipe.photos?.[0] || null,
-      specialization: describeSpecialization(normalized),
-      focus: Array.isArray(pipe.focus) ? pipe.focus : [],
+      specialization: catalog.designations.length ? catalog.designations.map(d=>d.label).join(", ") : describeSpecialization(normalized),
+      focus: catalog.designations.map(d=>d.label),
+      physicalProfile: catalog.description,
+      measurementCoverage: catalog.completeness,
       chamber: chamberLabel(pipe, normalized),
       sessions: usage?.sessions || 0,
       lastUsedDays: usage?.lastUsedDays ?? null,
