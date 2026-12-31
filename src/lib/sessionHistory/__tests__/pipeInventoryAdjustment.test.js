@@ -72,3 +72,11 @@ describe('pipe collection inventory accounting',()=>{
   expect(parseInventoryReceipt(records.SmokingLog).status).toBe('manually_reconciled');
  });
 });
+import {calculateOpenOzFromBlend} from '@/components/utils/tobaccoQuantityHelpers';
+import {reconcileBlendQuantities} from '@/lib/collection/cellar';
+it('reports remaining opened package weight and does not flag a valid partial tin as a discrepancy',()=>{
+ const record={...blend,tin_total_quantity_oz:4.75};
+ expect(calculateOpenOzFromBlend(record)).toBe(.75);
+ expect(reconcileBlendQuantities(record).ok).toBe(true);
+ expect(reconcileBlendQuantities({...record,tin_total_quantity_oz:9}).ok).toBe(false);
+});

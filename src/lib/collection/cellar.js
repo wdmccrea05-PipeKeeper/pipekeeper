@@ -105,7 +105,10 @@ export function reconcileBlendQuantities(blend = {}) {
   const tinTotal = Number(blend.tin_total_quantity_oz || 0);
   if (tins > 0 && tinSize > 0 && tinTotal > 0) {
     const expected = Math.round(tins * tinSize * 100) / 100;
-    if (Math.abs(expected - tinTotal) > 0.01) {
+    const sealed = Number(blend.tin_tins_cellared || 0);
+    const open = Number(blend.tin_tins_open || 0);
+    const validPartial = open > 0 && sealed + open === tins && tinTotal >= sealed * tinSize - 0.01 && tinTotal <= expected + 0.01;
+    if (!validPartial && Math.abs(expected - tinTotal) > 0.01) {
       discrepancies.push({
         field: 'tin_total_quantity_oz',
         label: 'Tin quantity',
@@ -121,7 +124,10 @@ export function reconcileBlendQuantities(blend = {}) {
   const pouchTotal = Number(blend.pouch_total_quantity_oz || 0);
   if (pouches > 0 && pouchSize > 0 && pouchTotal > 0) {
     const expected = Math.round(pouches * pouchSize * 100) / 100;
-    if (Math.abs(expected - pouchTotal) > 0.01) {
+    const sealed = Number(blend.pouch_pouches_cellared || 0);
+    const open = Number(blend.pouch_pouches_open || 0);
+    const validPartial = open > 0 && sealed + open === pouches && pouchTotal >= sealed * pouchSize - 0.01 && pouchTotal <= expected + 0.01;
+    if (!validPartial && Math.abs(expected - pouchTotal) > 0.01) {
       discrepancies.push({
         field: 'pouch_total_quantity_oz',
         label: 'Pouch quantity',

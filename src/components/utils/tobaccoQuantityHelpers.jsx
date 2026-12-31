@@ -24,9 +24,19 @@ export function calculateTotalOzFromBlend(blend) {
 export function calculateOpenOzFromBlend(blend) {
   if (!blend) return 0;
   
-  const tinOpen = (Number(blend.tin_tins_open) || 0) * (Number(blend.tin_size_oz) || 0);
+  const openedPackageOz = (prefix, plural) => {
+    const valid = v => v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
+    const count = Number(blend[prefix + '_' + plural + '_open']) || 0;
+    const size = Number(blend[prefix + '_size_oz']) || 0;
+    const total = blend[prefix + '_total_quantity_oz'];
+    const sealed = blend[prefix + '_' + plural + '_cellared'];
+    const capacity = count * size;
+    // Remaining weight, not the nominal full-package capacity, is authoritative.
+    return valid(total) && valid(sealed) ? Math.min(capacity, Math.max(0, Number(total) - Number(sealed) * size)) : capacity;
+  };
+  const tinOpen = openedPackageOz('tin', 'tins');
   const bulkOpen = Number(blend.bulk_open) || 0;
-  const pouchOpen = (Number(blend.pouch_pouches_open) || 0) * (Number(blend.pouch_size_oz) || 0);
+  const pouchOpen = openedPackageOz('pouch', 'pouches');
   
   return tinOpen + bulkOpen + pouchOpen;
 }
