@@ -161,3 +161,14 @@ it('reports journal evidence by actual bowl without changing model scores or tre
  expect(journal.find(x=>x.scope==='Wide').observations).toContain('Residual aroma: none');
  expect(rows(r).map(r=>[r.id,r.score,r.bestPipe])).toEqual(rows(result({...input,smokingLogs:[]})).map(r=>[r.id,r.score,r.bestPipe]));
 });
+
+it('checks narrow additional classification and withholds approval when evidence conflicts',()=>{
+ const d={...data,smokingLogs:[]};
+ const r=result(d);
+ expect(r.balancingCandidates.some(c=>c.next.includes('Virginia')&&c.next.includes('English'))).toBe(true);
+ const documented=r.balancingCandidates.filter(c=>c.verificationEligible);
+ expect(documented.length).toBeGreaterThan(0);
+ expect(documented.every(c=>!c.approvalEligible&&c.gain>=0)).toBe(true);
+ const conflict=result({...d,pipes:[pipe('a',{bowl_width_mm:18}),pipe('b')]});
+ expect(conflict.balancingCandidates.every(c=>!c.verificationEligible&&!c.approvalEligible)).toBe(true);
+});

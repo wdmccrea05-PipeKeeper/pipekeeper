@@ -11,7 +11,7 @@ export function useBeginnerProgress(account,module){
   useEffect(()=>{
     const token={};alive.current=token;lock.current=false;setBusy(false);setResult({progress:store.local(),status:account?'loading':'guest'});
     if(account)store.load().then(next=>{if(alive.current===token)setResult(next);});
-    const refresh=()=>{if(!account||lock.current||alive.current!==token)return;lock.current=true;store.load().then(next=>{if(alive.current===token)setResult(next);}).finally(()=>{if(alive.current===token)lock.current=false;});};
+    const refresh=()=>{if(!account||lock.current||alive.current!==token)return;lock.current=true;setBusy(true);store.load().then(next=>{if(alive.current===token)setResult(next);}).finally(()=>{if(alive.current===token){lock.current=false;setBusy(false);}});};
     window.addEventListener("focus",refresh);window.addEventListener("online",refresh);
     return()=>{window.removeEventListener("focus",refresh);window.removeEventListener("online",refresh);if(alive.current===token)alive.current=null;};
   },[store]);

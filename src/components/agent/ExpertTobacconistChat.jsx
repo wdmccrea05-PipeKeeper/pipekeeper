@@ -1706,7 +1706,7 @@ export default function ExpertTobacconistChat({
   }, [initialEntityContext]);
 
   const starterPrompts = isSingleModuleMode ? STARTER_PROMPTS_SINGLE : STARTER_PROMPTS_MULTI;
-  const canSend = useMemo(() => !!input.trim() && !isSending, [input, isSending]);
+  const canSend = useMemo(() => !!input.trim() && !isSending && historyLoaded, [input, isSending, historyLoaded]);
 
   const continueAnalysis = (ctx) => {
     if (!ctx || !ctx.lastResults || ctx.lastResults.length === 0) return null;
@@ -2320,6 +2320,7 @@ export default function ExpertTobacconistChat({
   const loadConversation = useCallback(async (sessionId) => {
     if (!sessionId) return;
     setHistoryOpen(false);
+    setHistoryLoaded(false);
     setMessages([]);
     setEntityContext({});
     setAnalysisContext(null);
@@ -2346,7 +2347,7 @@ export default function ExpertTobacconistChat({
         role: 'assistant',
         content: 'That conversation could not be opened. Ask again here and I will pick it up.',
       }]);
-    }
+    } finally { setHistoryLoaded(true); }
   }, [activeModules]);
 
   const retryMessage = useCallback((text) => {
