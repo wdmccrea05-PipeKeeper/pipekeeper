@@ -29,14 +29,14 @@ export default function PipePairingChartReport({ rows = [], includePhotos = true
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       {rows.map((row) => (
-        <div key={row.pipeId} className="rounded-2xl p-4" style={{ background: CARD_BG, border: `1px solid ${CARD_BORDER_GOLD}` }}>
+        <div key={row.pipeId} className="rounded-2xl p-4 min-w-0" style={{ background: CARD_BG, border: `1px solid ${CARD_BORDER_GOLD}` }}>
           <div className="flex items-start gap-3">
             {includePhotos && row.photo ? (
               <img src={row.photo} alt="" className="w-16 h-16 rounded-xl object-cover flex-shrink-0" />
             ) : null}
 
             <div className="min-w-0 flex-1">
-              <h3 className="text-base font-semibold leading-snug" style={{ color: TEXT_PRIMARY }}>
+              <h3 className="text-base font-semibold leading-snug break-words" style={{ color: TEXT_PRIMARY }}>
                 {row.name}
               </h3>
               {(row.maker || row.shape || row.material) && (
@@ -52,7 +52,7 @@ export default function PipePairingChartReport({ rows = [], includePhotos = true
 
             <div className="text-right flex-shrink-0">
               <p className="text-lg font-bold leading-none" style={{ color: MODULE_GOLD }}>
-                {Number(row.topScore || 0).toFixed(1)}
+                {row.matches.length ? Number(row.topScore || 0).toFixed(1) : "—"}
               </p>
               <p className="text-[10px] uppercase tracking-wider mt-1" style={{ color: TEXT_CAPTION }}>
                 {t("collectionReports.bestMatch", "Best match")}
@@ -63,14 +63,14 @@ export default function PipePairingChartReport({ rows = [], includePhotos = true
           <div className="mt-3 space-y-2.5">
             {row.matches.length === 0 && (
               <p className="text-sm" style={{ color: TEXT_CAPTION }}>
-                {t("collectionReports.noBlends", "No blends in your collection yet.")}
+                {t("collectionReports.noBlends", "No eligible stocked blend records for this view.")}
               </p>
             )}
 
             {row.matches.map((match, index) => (
               <div key={match.blendId || `${row.pipeId}-${index}`}>
                 <div className="flex items-baseline justify-between gap-3">
-                  <p className="text-sm font-medium min-w-0" style={{ color: TEXT_PRIMARY }}>
+                  <p className="text-sm font-medium min-w-0 break-words" style={{ color: TEXT_PRIMARY }}>
                     <span style={{ color: MODULE_GOLD }}>{index + 1}.</span> {match.blendName}
                   </p>
                   <p className="text-xs font-semibold flex-shrink-0" style={{ color: TEXT_SECONDARY }}>
@@ -85,6 +85,7 @@ export default function PipePairingChartReport({ rows = [], includePhotos = true
                     {[match.manufacturer, match.blendType].filter(Boolean).join(" · ")}
                   </p>
                 )}
+                {match.variantId && <p className="text-[11px] mt-1 break-words" style={{color:TEXT_CAPTION}}>Recorded bowl: {match.variantName}</p>}
                 {includeExplanations && match.why && (
                   <p className="text-xs mt-1 leading-relaxed" style={{ color: TEXT_SECONDARY }}>
                     {match.why}

@@ -1,6 +1,6 @@
 # Pairing Engine Certification Report
 
-**Generated:** 2026-12-31T00:46:00.554Z
+**Generated:** 2026-12-31T02:00:49.947Z
 
 ## Executive Summary
 
@@ -53,7 +53,7 @@ CERTIFIED FOR PRODUCTION
 |-------|-------------------|----------------------|--------|
 | Autumn Evening | Aromatic | Aromatic Dedicated | ✅ |
 | Escudo | Virginia/VaPer | Virginia Dedicated | ✅ |
-| Early Morning Pipe | English | Large English | ✅ |
+| Early Morning Pipe | English | English Dedicated | ✅ |
 | Nightcap | Large English | English Dedicated | ✅ |
 | Orlik Golden Sliced | Virginia | Virginia Dedicated | ✅ |
 | Haunted Bookshop | General Purpose | Virginia Dedicated | ✅ |
@@ -105,8 +105,8 @@ CERTIFIED FOR PRODUCTION
 
 | Operation | Avg Time (ms) | Max Time (ms) | Status |
 |-----------|--------------|--------------|--------|
-| scorePipeBlend (single) | 0.03 | 0.06 | ✅ Fast |
-| buildPairingsForPipes | 0.03 | 3.79 | ✅ Fast |
+| scorePipeBlend (single) | 0.11 | 1.09 | ✅ Fast |
+| buildPairingsForPipes | 0.13 | 16.20 | ✅ Fast |
 
 ## Regression Summary
 

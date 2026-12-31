@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-30T13:14:02.845Z",
+  "capturedAt": "2026-12-31T02:01:47.020Z",
   "scorerVersion": "1.0.0-canonical",
   "taxonomyVersion": "1.0.0",
   "normalizationVersion": "1.0.0",
@@ -29,12 +29,12 @@
         }
       },
       "English Dedicated": {
-        "finalScore": 3.1,
-        "technicalScore": 5.1,
+        "finalScore": 3,
+        "technicalScore": 5,
         "confidence": 1,
         "components": {
           "dedication": 1,
-          "chamberGeometry": 8,
+          "chamberGeometry": 7.7,
           "tobaccoCut": 8,
           "blendComposition": 7,
           "aromaticCompatibility": 8,
@@ -43,12 +43,12 @@
         }
       },
       "Virginia Dedicated": {
-        "finalScore": 3.5,
-        "technicalScore": 5.6,
+        "finalScore": 3.3,
+        "technicalScore": 5.3,
         "confidence": 0.9,
         "components": {
           "dedication": 2,
-          "chamberGeometry": 8,
+          "chamberGeometry": 7.5,
           "tobaccoCut": 8,
           "blendComposition": 7,
           "aromaticCompatibility": 8,
@@ -87,12 +87,12 @@
         }
       },
       "English Dedicated": {
-        "finalScore": 3.1,
-        "technicalScore": 5.1,
+        "finalScore": 3,
+        "technicalScore": 5,
         "confidence": 1,
         "components": {
           "dedication": 1,
-          "chamberGeometry": 8,
+          "chamberGeometry": 7.8,
           "tobaccoCut": 8,
           "blendComposition": 7,
           "aromaticCompatibility": 8,
@@ -101,12 +101,12 @@
         }
       },
       "Virginia Dedicated": {
-        "finalScore": 3.5,
-        "technicalScore": 5.6,
+        "finalScore": 3.4,
+        "technicalScore": 5.4,
         "confidence": 0.9,
         "components": {
           "dedication": 2,
-          "chamberGeometry": 8,
+          "chamberGeometry": 7.8,
           "tobaccoCut": 8,
           "blendComposition": 7,
           "aromaticCompatibility": 8,
@@ -136,7 +136,7 @@
         "confidence": 1,
         "components": {
           "dedication": 3,
-          "chamberGeometry": 7.5,
+          "chamberGeometry": 7.6,
           "tobaccoCut": 8.5,
           "blendComposition": 7,
           "aromaticCompatibility": 6,
@@ -146,11 +146,11 @@
       },
       "English Dedicated": {
         "finalScore": 4.9,
-        "technicalScore": 6.5,
+        "technicalScore": 6.4,
         "confidence": 1,
         "components": {
           "dedication": 5,
-          "chamberGeometry": 7.5,
+          "chamberGeometry": 7,
           "tobaccoCut": 8.5,
           "blendComposition": 7,
           "aromaticCompatibility": 6,
@@ -159,12 +159,12 @@
         }
       },
       "Virginia Dedicated": {
-        "finalScore": 8.2,
-        "technicalScore": 7.7,
+        "finalScore": 8.3,
+        "technicalScore": 7.8,
         "confidence": 0.9,
         "components": {
           "dedication": 8,
-          "chamberGeometry": 7.5,
+          "chamberGeometry": 8,
           "tobaccoCut": 8.5,
           "blendComposition": 7,
           "aromaticCompatibility": 6,
@@ -178,7 +178,7 @@
         "confidence": 0.9,
         "components": {
           "dedication": 6,
-          "chamberGeometry": 7.5,
+          "chamberGeometry": 7.6,
           "tobaccoCut": 8.5,
           "blendComposition": 7,
           "aromaticCompatibility": 6,
@@ -194,7 +194,7 @@
         "confidence": 1,
         "components": {
           "dedication": 3,
-          "chamberGeometry": 7.5,
+          "chamberGeometry": 7.6,
           "tobaccoCut": 8.5,
           "blendComposition": 7,
           "aromaticCompatibility": 6,
@@ -204,11 +204,11 @@
       },
       "English Dedicated": {
         "finalScore": 4.9,
-        "technicalScore": 6.5,
+        "technicalScore": 6.4,
         "confidence": 1,
         "components": {
           "dedication": 5,
-          "chamberGeometry": 7.5,
+          "chamberGeometry": 7,
           "tobaccoCut": 8.5,
           "blendComposition": 7,
           "aromaticCompatibility": 6,
@@ -217,12 +217,12 @@
         }
       },
       "Virginia Dedicated": {
-        "finalScore": 8.2,
-        "technicalScore": 7.7,
+        "finalScore": 8.3,
+        "technicalScore": 7.8,
         "confidence": 0.9,
         "components": {
           "dedication": 8,
-          "chamberGeometry": 7.5,
+          "chamberGeometry": 8,
           "tobaccoCut": 8.5,
           "blendComposition": 7,
           "aromaticCompatibility": 6,
@@ -236,7 +236,7 @@
         "confidence": 0.9,
         "components": {
           "dedication": 6,
-          "chamberGeometry": 7.5,
+          "chamberGeometry": 7.6,
           "tobaccoCut": 8.5,
           "blendComposition": 7,
           "aromaticCompatibility": 6,
@@ -252,7 +252,7 @@
         "confidence": 1,
         "components": {
           "dedication": 3,
-          "chamberGeometry": 8,
+          "chamberGeometry": 8.1,
           "tobaccoCut": 8.5,
           "blendComposition": 7.5,
           "aromaticCompatibility": 6,
@@ -262,11 +262,11 @@
       },
       "English Dedicated": {
         "finalScore": 4.9,
-        "technicalScore": 6.8,
+        "technicalScore": 6.6,
         "confidence": 1,
         "components": {
           "dedication": 5,
-          "chamberGeometry": 8,
+          "chamberGeometry": 7.5,
           "tobaccoCut": 8.5,
           "blendComposition": 7.5,
           "aromaticCompatibility": 6,
@@ -275,12 +275,12 @@
         }
       },
       "Virginia Dedicated": {
-        "finalScore": 9.4,
-        "technicalScore": 8.4,
+        "finalScore": 9.5,
+        "technicalScore": 8.5,
         "confidence": 0.9,
         "components": {
           "dedication": 9,
-          "chamberGeometry": 8,
+          "chamberGeometry": 8.3,
           "tobaccoCut": 8.5,
           "blendComposition": 7.5,
           "aromaticCompatibility": 6,
@@ -294,7 +294,7 @@
         "confidence": 0.9,
         "components": {
           "dedication": 6,
-          "chamberGeometry": 8,
+          "chamberGeometry": 8.1,
           "tobaccoCut": 8.5,
           "blendComposition": 7.5,
           "aromaticCompatibility": 6,
@@ -324,7 +324,7 @@
         "confidence": 1,
         "components": {
           "dedication": 9,
-          "chamberGeometry": 8,
+          "chamberGeometry": 8.4,
           "tobaccoCut": 8,
           "blendComposition": 7,
           "aromaticCompatibility": 6,
@@ -333,12 +333,12 @@
         }
       },
       "Virginia Dedicated": {
-        "finalScore": 4.6,
-        "technicalScore": 5.6,
+        "finalScore": 4.4,
+        "technicalScore": 5.4,
         "confidence": 0.9,
         "components": {
           "dedication": 3,
-          "chamberGeometry": 8,
+          "chamberGeometry": 7.4,
           "tobaccoCut": 8,
           "blendComposition": 7,
           "aromaticCompatibility": 6,

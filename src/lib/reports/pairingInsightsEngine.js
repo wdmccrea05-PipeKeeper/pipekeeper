@@ -10,7 +10,7 @@
  * never disagree with the in-app pairing insights.
  */
 import { scorePipeBlend, normalizePipeForPairing } from "@/components/utils/pairingScoreCanonical";
-import { compareCatalogBlendRows, compareCatalogScores, isCatalogComparisonEligible } from "@/lib/collection/catalogPairingScope";
+import { compareCatalogBlendRows, compareCatalogScores, isCatalogComparisonEligible, isStockedCatalogBlend } from "@/lib/collection/catalogPairingScope";
 import { pipeCatalogProfile } from "@/lib/collection/pipeCatalogProfile";
 import { expandPipesToVariants } from "@/components/utils/pipeVariants";
 import { generatePairingRecommendations } from "@/lib/curator/pairingEngine";
@@ -241,7 +241,7 @@ export function buildPairingInsights({
         rawTechnicalScore: result?.rawTechnicalScore ?? null,
         personalFit: result?.personalFit ?? null,
         componentScores: Object.fromEntries(Object.entries(result?.components || {}).map(([key,value])=>[key,value.score])),
-        why: buildMatchWhy(blend, result, variant?.bowl_variant_id?normalizePipeForPairing(variant):normalized),
+        why: (variant?.bowl_variant_id?"Recorded bowl: "+variant.variant_name+". ":"")+buildMatchWhy(blend, result, variant?.bowl_variant_id?normalizePipeForPairing(variant):normalized),
         sessions: blendUsage.get(blend.id)?.sessions || 0,
       }))
       .sort(compareCatalogBlendRows);
@@ -670,7 +670,7 @@ export function buildCollectionReport({ data = {}, options = {} } = {}) {
 
   const { pipeRows, blendRows } = buildPairingInsights({
     pipes,
-    blends,
+    blends:blends.filter(isStockedCatalogBlend),
     smokingLogs,
     userProfile: data.userProfile || null,
     blendsPerPipe,

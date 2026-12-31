@@ -15,9 +15,9 @@ const pipes = [
 ];
 
 const blends = [
-  { id: 'b1', name: 'Vanilla Cream', blend_type: 'Aromatic', is_aromatic: true, aromatic_intensity: 'medium', cut: 'Ribbon', strength: 'Mild', tobacco_components: ['Black Cavendish', 'Virginia'] },
-  { id: 'b2', name: 'Nightcap', blend_type: 'English', is_aromatic: false, cut: 'Ribbon', strength: 'Full', tobacco_components: ['Latakia', 'Virginia', 'Perique'] },
-  { id: 'b3', name: 'Orlik Golden', blend_type: 'Virginia', is_aromatic: false, cut: 'Flake', strength: 'Medium', tobacco_components: ['Virginia'] },
+  { id: 'b1', bulk_total_quantity_oz: 2, name: 'Vanilla Cream', blend_type: 'Aromatic', is_aromatic: true, aromatic_intensity: 'medium', cut: 'Ribbon', strength: 'Mild', tobacco_components: ['Black Cavendish', 'Virginia'] },
+  { id: 'b2', bulk_total_quantity_oz: 2, name: 'Nightcap', blend_type: 'English', is_aromatic: false, cut: 'Ribbon', strength: 'Full', tobacco_components: ['Latakia', 'Virginia', 'Perique'] },
+  { id: 'b3', bulk_total_quantity_oz: 2, name: 'Orlik Golden', blend_type: 'Virginia', is_aromatic: false, cut: 'Flake', strength: 'Medium', tobacco_components: ['Virginia'] },
 ];
 
 const bottles = [{ id: 'w1', name: 'Lagavulin 16', distillery: 'Lagavulin', type: 'Single Malt', region: 'Islay', abv: 43, rating: 4.5 }];
@@ -51,6 +51,12 @@ describe('collection report engine', () => {
       expect(row.specialization).toBeTruthy();
       expect(typeof row.topScore).toBe('number');
     });
+  });
+
+  it('excludes non-stocked and collector-only blends from ranked rows without losing inventory records', () => {
+    const r=buildCollectionReport({data:{...data,blends:[...blends,{id:'empty',name:'Empty',bulk_total_quantity_oz:0},{id:'private',name:'Private',bulk_total_quantity_oz:2,scope:'collector_only'}]},options:{modules:{pipe:true}}});
+    expect(r.summary.blends).toBe(5);
+    expect(r.pairingChart.every(row=>row.matches.every(match=>!['empty','private'].includes(match.blendId)))).toBe(true);
   });
 
   it('produces top match groups for every selected module', () => {
