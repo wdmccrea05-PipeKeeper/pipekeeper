@@ -708,7 +708,7 @@ export default {
 
   beginner: {
     tab: "Beginner guides", reference: "Beginner guide and setup checklist", checklist: "Setup checklist",
-    completed: "completed", local: "Saved on this device only.", reset: "Restart checklist",
+    completed: "completed", synced: "Saved to your account.", syncing: "Checking account progress…", guest: "Sign in to save progress.", syncDeferred: "Account sync is unavailable. Local changes will be retried when you reopen the guide.", syncFailed: "Checklist changes could not be saved. Retry when you reconnect.", retrySync: "Retry sync", onboardingSyncWarning: "Account sync is unavailable. Local choices are preserved where device storage is available. You can continue and revisit the guides later.", continueOffline: "Continue without account sync", local: "Saved on this device only.", reset: "Restart checklist",
     referenceTitle: "Beginner reference", sources: "Reference sources", onboardingTitle: "New to collecting?",
     onboardingIntro: "Choose the optional beginner guides you want to explore. They stay available in Help, with a restartable checklist. You can skip them or explore more than one.",
     skip: "Skip beginner guides",

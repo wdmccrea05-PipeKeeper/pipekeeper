@@ -2,6 +2,22 @@
   "name": "User",
   "type": "object",
   "properties": {
+    "beginner_pipekeeper_progress": {
+      "type": "string",
+      "description": "Private account checklist progress for pipekeeper; versioned JSON containing only opt-in and completed guide task IDs. Not used for entitlement or authorization."
+    },
+    "beginner_cigarkeeper_progress": {
+      "type": "string",
+      "description": "Private account checklist progress for cigarkeeper; versioned JSON containing only opt-in and completed guide task IDs. Not used for entitlement or authorization."
+    },
+    "beginner_whiskeykeeper_progress": {
+      "type": "string",
+      "description": "Private account checklist progress for whiskeykeeper; versioned JSON containing only opt-in and completed guide task IDs. Not used for entitlement or authorization."
+    },
+    "beginner_winekeeper_progress": {
+      "type": "string",
+      "description": "Private account checklist progress for winekeeper; versioned JSON containing only opt-in and completed guide task IDs. Not used for entitlement or authorization."
+    },
     "pro_trial_started_at": {
       "type": "string",
       "format": "date-time",
