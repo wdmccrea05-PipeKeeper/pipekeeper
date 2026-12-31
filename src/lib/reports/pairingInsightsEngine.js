@@ -230,12 +230,13 @@ export function buildPairingInsights({
         score: round1(result?.score),
         confidence: result?.confidence ?? null,
         technicalScore: result?.technicalScore ?? null,
+        rawTechnicalScore: result?.rawTechnicalScore ?? null,
         personalFit: result?.personalFit ?? null,
         componentScores: Object.fromEntries(Object.entries(result?.components || {}).map(([key,value])=>[key,value.score])),
         why: buildMatchWhy(blend, result, normalized),
         sessions: blendUsage.get(blend.id)?.sessions || 0,
       }))
-      .sort((a, b) => b.score - a.score || a.blendName.localeCompare(b.blendName));
+      .sort((a, b) => b.score - a.score || (b.technicalScore??0)-(a.technicalScore??0) || (b.rawTechnicalScore??0)-(a.rawTechnicalScore??0) || (b.confidence??0)-(a.confidence??0) || a.blendName.localeCompare(b.blendName) || String(a.blendId).localeCompare(String(b.blendId)));
 
     const usage = pipeUsage.get(pipe.id);
     const catalog = pipeCatalogProfile(pipe);
