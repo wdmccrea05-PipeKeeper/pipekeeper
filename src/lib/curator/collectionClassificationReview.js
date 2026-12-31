@@ -1,0 +1,144 @@
+/** Collection-wide catalog review. No saved pairing scores or writes are used. */
+import { isActiveRecord } from '@/lib/collection/activeFilters';
+import { buildSpecializationActions } from './curatorActionPresenter.js';
+
+const CATALOGS = {
+  pipekeeper: [
+    { key: 'pipes', label: 'Pipes', fields: ['shape', 'bowl_material'] },
+    { key: 'blends', label: 'Tobacco blends', fields: ['blend_type', 'cut'], profile: ['manufacturer', 'blend_type', 'cut', 'strength'] },
+  ],
+  cigarkeeper: [{ key: 'cigars', label: 'Cigars', fields: ['vitola', 'wrapper', 'country_of_origin'], profile: ['brand', 'vitola', 'wrapper', 'strength'] }],
+  whiskeykeeper: [{ key: 'bottles', label: 'Whiskey', fields: ['type', 'region'], profile: ['distillery', 'type', 'region', 'age', 'abv'] }],
+  winekeeper: [{ key: 'wines', label: 'Wine', fields: ['style', 'region', 'varietal'], profile: ['producer', 'style', 'region', 'varietal', 'vintage'] }],
+};
+const known = v => v != null && !/^(?:|unknown|other|none|unclassified|n\/a|not recorded|unspecified)$/i.test(String(v).trim());
+const norm = v => String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+const active = rows => (rows || []).filter(r => r?.id && isActiveRecord(r) && !r.retired && !r.wishlist && !r.shopping_list && (!r.lifecycle_status || norm(r.lifecycle_status) === 'active'));
+const focusOf = p => Array.isArray(p.focus) ? p.focus.filter(known) : known(p.specialization) ? [p.specialization] : [];
+const name = r => String(r.name || 'Unnamed record').replace(/[\r\n|]/g, ' ');
+const label = v => String(v).replace(/_/g, ' ').replace(/[\r\n|]/g, ' ');
+const group = (rows, get) => {
+  const groups = new Map();
+  for (const r of rows) for (const v of new Set(get(r).filter(known).map(norm))) {
+    if (!groups.has(v)) groups.set(v, []);
+    groups.get(v).push(r);
+  }
+  return groups;
+};
+const summary = groups => [...groups].sort((a,b) => b[1].length-a[1].length || a[0].localeCompare(b[0]))
+  .map(([k, rows]) => label(k) + ': ' + rows.length).join('; ') || 'none recorded';
+
+export function collectionClassificationScope(message) {
+  const t = String(message || '').toLowerCase();
+  if (/\b(export|report|print|download)\b/.test(t) || /^(?:please\s+)?(?:set|update|change|assign|move|tag|merge|delete)\b/.test(t)) return null;
+  const topic = /\b(speciali[sz]\w*|dedicat\w*|classif\w*|categor\w*|reassign\w*|repurpos\w*|redundan\w*|overlap\w*|duplicat\w*|concentrat\w*|diversity|coverage)\b/.test(t);
+  if (!topic) return null;
+  const plural = /\b(collection|inventory|cellar|humidor|all|every|each|across|overall|pipes|blends|cigars|bottles|whiskeys|whiskies|wines)\b/.test(t);
+  if (!plural || /\b(this|that) (pipe|bottle|cigar|wine|blend)\b/.test(t) && !/\b(all|every|each|across|overall)\b/.test(t)) return null;
+  const modules = [];
+  if (/\b(pipekeeper|pipes?|tobacco|blends?)\b/.test(t)) modules.push('pipekeeper');
+  if (/\b(cigarkeeper|cigars?|humidor)\b/.test(t)) modules.push('cigarkeeper');
+  if (/\b(whiskeykeeper|whiskeys?|whiskies|whisky|bourbon|scotch)\b/.test(t)) modules.push('whiskeykeeper');
+  if (/\b(winekeeper|wines?)\b/.test(t)) modules.push('winekeeper');
+  if (!modules.length && /\b(speciali[sz]\w*|dedicat\w*|reassign\w*|repurpos\w*)\b/.test(t)) modules.push('pipekeeper');
+  return modules;
+}
+
+function observations(pipe, logs, blends) {
+  const linked = logs.filter(l => (l.pipe_id || l.pipeId || l.pipe?.id) === pipe.id);
+  const counts = new Map();
+  for (const log of linked) {
+    const blend = blends.get(log.blend_id || log.blendId || log.blend?.id);
+    if (!blend) continue;
+    const family = blend.blend_type || blend.blend_family;
+    if (known(family)) counts.set(label(family), (counts.get(label(family)) || 0) + 1);
+  }
+  const ranked = [...counts].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
+  return { total: linked.length, ranked };
+}
+
+function pipeReview(pipes, context) {
+  const currentGroups = group(pipes, focusOf);
+  const blends = new Map((context.blends || []).map(b => [b.id, b]));
+  const logs = context.smokingLogs || [];
+  const actions = [], rows = [];
+  const proposed = new Map();
+  for (const pipe of pipes) {
+    const current = focusOf(pipe);
+    const { total, ranked } = observations(pipe, logs, blends);
+    const [top, count] = ranked[0] || [];
+    const physical = ['shape','bowl_material','chamber_volume','bowl_diameter_mm','bowl_depth_mm'].filter(k => known(pipe[k])).map(k => label(k) + ': ' + label(pipe[k])).join(', ');
+    const history = ranked.map(([k,n]) => label(k) + ' (' + n + ')').join(', ') || 'no classified linked history';
+    const confident = count >= 5 && count / total >= .6 && count > (ranked[1]?.[1] || 0);
+    // Preserve custom, multi-label and collectible-only designations. Historical
+    // alignment alone never proves a physical advantage or better pairing score.
+    const currentIsFamily = current.length === 0 || (current.length === 1 && [...blends.values()].some(b => norm(b.blend_type || b.blend_family) === norm(current[0])));
+    const candidate = confident && !pipe.ai_excluded && currentIsFamily && !current.some(v => norm(v) === norm(top)) ? top : null;
+    let result = pipe.ai_excluded ? 'Collectible-only; no proposal' : 'Keep saved classification; insufficient evidence for change';
+    if (confident && current.some(v => norm(v) === norm(top))) result = 'Recorded history aligns with saved classification';
+    if (candidate) {
+      const sourceCount = current.length ? currentGroups.get(norm(current[0]))?.length || 0 : 0;
+      const destCount = currentGroups.get(norm(candidate))?.length || 0;
+      result = 'Hypothetical ' + label(candidate) + ': ' + count + '/' + total + ' linked logs; ' + (current.length ? label(current[0]) + ' ' + sourceCount + '→' + (sourceCount-1) + '; ' : '') + label(candidate) + ' ' + destCount + '→' + (destCount+1);
+      const rationale = count + ' of ' + total + ' linked logs have recorded classification ' + candidate + '. This is a documentation alignment option, not a performance prediction.';
+      const [action] = buildSpecializationActions({ pipe, review: { alternatives: [{ classification: candidate, confidence: 'high', basis: 'recorded history', rationale }], proposed: { focus: [candidate], confidence: 'high' }, evidence: { families: ranked.map(([family,count]) => ({family,count})) } } });
+      if (action) {
+        action.defaultSelected = false;
+        action.targets[0].expected = { focus: pipe.focus ?? null };
+        actions.push(action);
+        proposed.set(pipe.id, [candidate]);
+      }
+    }
+    rows.push('| ' + name(pipe) + ' | ' + (current.map(label).join(', ') || 'Not recorded') + ' | ' + (physical || 'Not recorded') + ' | ' + total + ' logs: ' + history + ' | ' + result + ' |');
+  }
+  const overlap = [...currentGroups].filter(([,v]) => v.length>1).map(([k,v]) => '- **' + label(k) + '** (' + v.length + '): ' + v.map(name).join(', '));
+  const hypothetical = group(pipes, p => proposed.get(p.id) || focusOf(p));
+  return { actions, text: [
+    '### Pipe specialization review',
+    pipes.length + ' active pipe records; ' + pipes.filter(p => !focusOf(p).length).length + ' without a saved designation. Multiple designations are counted independently.',
+    'Current distribution: ' + summary(currentGroups) + '.',
+    '### Shared designations (potential overlap, not confirmed redundancy)',
+    overlap.join('\n') || 'No repeated recorded specialization labels.',
+    'Shared labels can be intentional; recorded shape, material and chamber differences below help distinguish records. Missing measurements or logs prevent a functional redundancy conclusion.',
+    '### Hypothetical classification comparison',
+    proposed.size ? 'If all ' + proposed.size + ' evidence-supported documentation proposals were accepted: ' + summary(hypothetical) + '. Individual comparisons assume only that one change; no scores are recalculated.' : 'No evidence-supported default changes identified. Existing labels may be intentional; no saved pairing scores were used.',
+    '| Pipe | Current | Recorded characteristics | Historical evidence | Assessment |\n|---|---|---|---|---|\n' + rows.join('\n'),
+    'Proposals are optional and unselected. Confidence describes historical alignment, not suitability or future results. No records were changed.',
+  ].join('\n\n') };
+}
+function catalogReview(records, spec) {
+  const parts = ['### ' + spec.label + ' — ' + records.length + ' active records'];
+  for (const field of spec.fields) {
+    const groups = group(records, r => [r[field]]);
+    parts.push('**' + label(field) + ':** ' + summary(groups) + '; missing: ' + records.filter(r => !known(r[field])).length + '.');
+  }
+  if (spec.profile) {
+    const eligible = records.filter(r => spec.profile.every(f => known(r[f])));
+    const groups = group(eligible, r => [spec.profile.map(f => norm(r[f])).join(' / ')]);
+    const overlaps = [...groups].filter(([,v]) => v.length > 1);
+    parts.push('**Potential profile overlap:** ' + eligible.length + '/' + records.length + ' records had every comparison field (' + spec.profile.map(label).join(', ') + ').');
+    parts.push(overlaps.length ? overlaps.map(([k,v]) => '- ' + v.map(name).join(', ') + ': ' + label(k)).join('\n') : 'No matching complete profiles found. Incomplete records cannot be ruled out.');
+    parts.push('Matching profiles do not establish duplicate identity. Distinct editions, vintages, packaging, provenance or inventory units may justify overlap. No automatic reclassification or merge is proposed without independent evidence.');
+  }
+  return parts.join('\n\n');
+}
+
+export function buildCollectionClassificationReview(context, modules, enabled) {
+  const requested = modules.length ? modules : Object.keys(CATALOGS).filter(m => enabled?.[m]);
+  const selected = requested.filter(m => enabled?.[m] && CATALOGS[m]);
+  const omitted = requested.filter(m => !selected.includes(m));
+  const parts = [], actions = [];
+  let total = 0;
+  for (const module of selected) for (const spec of CATALOGS[module]) {
+    const records = active(context[spec.key]);
+    total += records.length;
+    if (spec.key === 'pipes') {
+      const review = pipeReview(records, context);
+      if (records.length) { parts.push(review.text); actions.push(...review.actions); }
+      else parts.push('### Pipes\nNo active pipe records.');
+    } else parts.push(catalogReview(records, spec));
+  }
+  const intro = '**Collection-wide classification review:** ' + total + ' active records across ' + selected.length + ' enabled module(s). Based on freshly retrieved owner-scoped records; this is a catalog review, not a consumption or purchase recommendation.';
+  if (omitted.length) parts.unshift('Not reviewed (module not enabled): ' + omitted.join(', ') + '.');
+  return { content: [intro, ...parts].join('\n\n'), actions };
+}

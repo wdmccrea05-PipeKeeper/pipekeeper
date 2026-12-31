@@ -37,6 +37,8 @@ import useCuratorRecordProposals from '@/components/curator/useCuratorRecordProp
 import { answerNamedWinePairing } from '@/lib/curator/pairingEngine.js';
 import { routeCuratorRequest } from '@/lib/curator/curatorRequestRouter.js';
 import { restoreAppGuidance } from '@/lib/curator/curatorAppGuidance.js';
+import { collectionClassificationScope, buildCollectionClassificationReview } from '@/lib/curator/collectionClassificationReview.js';
+import { detectPurchaseBoundaryRequest } from '@/lib/curator/curatorGrounding.js';
 import { loadStrategyRecords } from '@/lib/reports/strategyData.js';
 import { buildGroundingBlock, buildConversationalReport } from '@/lib/curator/curatorGrounding.js';
 import { describeCuratorFailure, invokeCuratorWithTimeout as invokeCuratorRequest } from '@/lib/curator/curatorInvocation.js';
@@ -1912,6 +1914,27 @@ export default function ExpertTobacconistChat({
         return;
       }
 
+      // Collection-wide review is not an unresolved single-record request.
+      const classificationScope = collectionClassificationScope(text);
+      if (classificationScope && !detectPurchaseBoundaryRequest(text)) {
+        try {
+          const profile = await base44.auth.me();
+          const scope = classificationScope.length ? classificationScope : Object.keys(activeModules || {}).filter(key => activeModules[key]);
+          const requested = scope.filter(key => activeModules?.[key]);
+          const data = await Promise.all(requested.map(key => loadStrategyRecords(base44.entities, profile, activeModules, key)));
+          if (cancelRef.current) return;
+          const review = buildCollectionClassificationReview(Object.assign({}, ...data), scope, activeModules);
+          const actions = review.actions;
+          setEntityContext(prev => ({ ...prev, subject: null, topicIntent: 'collection_classification' }));
+          setMessages(prev => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: review.content,
+            ...(actions.length ? { actions, actionState: 'idle', actionResult: null, ...initialActionState(actions) } : {}) }]);
+        } catch {
+          if (!cancelRef.current) setMessages(prev => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant',
+            content: 'I could not retrieve the full collection for this review. I will not infer collection-wide results from partial records. Please retry.', retryText: text }]);
+        }
+        return;
+      }
+
       // ── Routed requests: reversals, boundary refusals, reports, record changes ──
       const routed = routeCuratorRequest({
         text,
@@ -2364,12 +2387,12 @@ export default function ExpertTobacconistChat({
           <div className="space-y-6">
             {messages.map((m) => (
               <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-                <div className={`max-w-[92%] sm:max-w-[85%] ${m.role === 'user' ? 'order-last' : ''}`}>
+                <div className={`min-w-0 max-w-[92%] sm:max-w-[85%] ${m.role === 'user' ? 'order-last' : ''}`}>
                   <div className="text-[11px] uppercase tracking-[0.10em] mb-1.5" style={{ color: '#4A4840' }}>
                     {m.role === 'user' ? 'You' : 'Curator'}
                   </div>
                   <div
-                    className="rounded-[14px] px-4 py-3 text-[14px] sm:text-[15px] leading-7"
+                    className="min-w-0 break-words rounded-[14px] px-3 sm:px-4 py-3 text-[14px] sm:text-[15px] leading-7"
                     style={m.role === 'user'
                       ? { background: 'rgba(198,161,91,0.12)', color: '#F5F1E7', border: '1px solid rgba(198,161,91,0.18)' }
                       : { background: 'rgba(255,255,255,0.03)', color: '#E8E4DC', border: '1px solid rgba(255,255,255,0.06)' }

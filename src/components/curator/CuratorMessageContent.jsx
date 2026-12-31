@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
 import { ChevronDown } from 'lucide-react';
 
 /**
@@ -66,46 +67,18 @@ export function splitMessageBlocks(content = '') {
 
 function TextBlock({ lines }) {
   return (
-    <>
-      {lines.map((line, index) => {
-        if (/^#{1,3}\s/.test(line)) {
-          return (
-            <div
-              key={index}
-              className="font-semibold text-[15px] mt-2.5 mb-1 break-words"
-              style={{ color: '#F5F5F7' }}
-            >
-              {line.replace(/^#{1,3}\s/, '')}
-            </div>
-          );
-        }
-        if (/^\d+\.\s/.test(line)) {
-          return (
-            <div key={index} className="ml-1 my-1 break-words" style={{ color: '#E8E4DC' }}>
-              {line}
-            </div>
-          );
-        }
-        if (/^[-•]\s/.test(line)) {
-          return (
-            <div key={index} className="ml-2 my-0.5 break-words" style={{ color: '#C8C0B0' }}>
-              {line}
-            </div>
-          );
-        }
-        return (
-          <div key={index} className="my-0.5 break-words">
-            {line}
-          </div>
-        );
-      })}
-    </>
+    <div className="min-w-0 break-words [overflow-wrap:anywhere] space-y-1 [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-4 [&_ol]:pl-4 [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_h3]:mt-2 [&_strong]:font-semibold">
+      <ReactMarkdown skipHtml components={{ a: ({ children }) => <span>{children}</span>, img: () => null }}>{lines.join('\n')}</ReactMarkdown>
+    </div>
   );
+}
+function MarkdownCell({ value }) {
+  return <ReactMarkdown skipHtml components={{ p: ({ children }) => <span>{children}</span>, a: ({ children }) => <span>{children}</span>, img: () => null }}>{String(value || '')}</ReactMarkdown>;
 }
 
 function TableBlock({ headers = [], rows = [] }) {
   return (
-    <div className="my-2.5">
+    <div className="my-2.5 min-w-0 [overflow-wrap:anywhere]">
       {/* Phones: one stacked row per record, no horizontal scrolling */}
       <div className="sm:hidden space-y-1.5">
         {rows.map((row, rowIndex) => (
@@ -115,14 +88,14 @@ function TableBlock({ headers = [], rows = [] }) {
             style={{ border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.02)' }}
           >
             <div className="text-[13px] font-semibold break-words" style={{ color: '#F5F1E7' }}>
-              {row[0]}
+              <MarkdownCell value={row[0]} />
             </div>
             {row.slice(1).map((cell, cellIndex) => (
               <div key={cellIndex} className="text-[12.5px] leading-5 break-words" style={{ color: '#C8C0B0' }}>
                 {headers[cellIndex + 1] ? (
-                  <span style={{ color: '#8A8578' }}>{headers[cellIndex + 1]}: </span>
+                  <span style={{ color: '#8A8578' }}><MarkdownCell value={headers[cellIndex + 1]} />: </span>
                 ) : null}
-                {cell}
+                <MarkdownCell value={cell} />
               </div>
             ))}
           </div>
@@ -143,7 +116,7 @@ function TableBlock({ headers = [], rows = [] }) {
                   className="px-2.5 py-2 text-left font-semibold break-words"
                   style={{ color: '#C6A15B', borderBottom: '1px solid rgba(255,255,255,0.1)' }}
                 >
-                  {header}
+                  <MarkdownCell value={header} />
                 </th>
               ))}
             </tr>
@@ -153,7 +126,7 @@ function TableBlock({ headers = [], rows = [] }) {
               <tr key={rowIndex} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                 {row.map((cell, cellIndex) => (
                   <td key={cellIndex} className="px-2.5 py-2 break-words" style={{ color: '#E8E4DC' }}>
-                    {cell}
+                    <MarkdownCell value={cell} />
                   </td>
                 ))}
               </tr>
