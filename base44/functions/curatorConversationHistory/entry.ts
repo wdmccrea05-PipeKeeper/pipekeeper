@@ -29,7 +29,9 @@ Deno.serve(async (req) => {
     const query: Record<string, unknown> = { user_email: user.email };
     if (sessionId) query.session_id = sessionId;
 
-    const rows = await base44.asServiceRole.entities.CuratorMessage.filter(query);
+    const rows = await base44.asServiceRole.entities.CuratorMessage.filter(query, "-created_date", limit);
+    const indexRows = sessionId ? await base44.asServiceRole.entities.CuratorMessage.filter(query, "-message_index", 1) : [];
+    const nextIndex = Math.max(-1, ...ownedCuratorMessages(indexRows, user.email, sessionId).map((row: any) => Number.isFinite(row.message_index) ? row.message_index : -1)) + 1;
     const usable = ownedCuratorMessages(rows, user.email, sessionId).filter(
       (row) => row.content && (row.role === 'user' || row.role === 'assistant')
     );
@@ -43,6 +45,9 @@ Deno.serve(async (req) => {
       .slice(-limit);
 
     const messages = ordered.map((row: any) => ({
+      id: row.id,
+      message_index: row.message_index,
+      review_goal: row.review_goal,
       role: row.role,
       content: row.content,
       created_date: row.created_date || row.timestamp || null,
@@ -50,6 +55,7 @@ Deno.serve(async (req) => {
 
     return Response.json({
       messages,
+      next_message_index: nextIndex,
       thread_id: ordered.length > 0 ? String(ordered[ordered.length - 1]?.session_id || '') : '',
     });
   } catch (error) {

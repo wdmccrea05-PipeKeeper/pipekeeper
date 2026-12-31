@@ -35,6 +35,20 @@
     "token_count": {
       "type": "number",
       "description": "Approximate token count"
+    },
+    "message_key": {
+      "type": "string",
+      "description": "Unique client message id for replay-safe persistence"
+    },
+    "review_goal": {
+      "type": "string",
+      "enum": [
+        "balanced",
+        "evidence",
+        "coverage",
+        "differentiation"
+      ],
+      "description": "Reopen a fresh collection review, never an approval or mutation token"
     }
   },
   "required": [

@@ -1,3 +1,5 @@
+import { balancingReviewLink } from '../collection/balancingRoute.js';
+import { parseSpecializationGoal, SPECIALIZATION_GOALS } from '../collection/specializationGoals.js';
 import { FINDING_TYPES } from '../actions/collectionFindings.js';
 
 const FINDING_REVIEW_STEPS = {
@@ -108,7 +110,16 @@ export function appGuidance(text, enabledModules = {}, context = {}) {
 export function restoreAppGuidance(messages, enabledModules = {}) {
   return messages.map((message, index) => {
     const previous = messages[index - 1];
-    if (message.role !== 'assistant' || previous?.role !== 'user') return message;
+    if (message.role !== 'assistant') return message;
+    // Restore only known read/review navigation, never old mutation proposals.
+    const coverage = /(?:### Blend Coverage & Specialization Review|### Blend-first coverage and redundant rankings)/.test(message.content || '');
+    if (enabledModules.pipekeeper && coverage) {
+      const stored = SPECIALIZATION_GOALS.find(g => g.id === message.review_goal)?.id;
+      const embedded = SPECIALIZATION_GOALS.find(g => (message.content || '').includes('Review goal: '+g.label) || (message.content || '').includes(g.label + '. ' + g.description))?.id;
+      const goal = stored || embedded || parseSpecializationGoal(previous?.content) || 'balanced';
+      return {...message, recordLinks:[balancingReviewLink(goal)], report:{reportId:'blend-coverage',title:'Blend Coverage & Specialization Review',route:'/ReportingCenter?report=blend-coverage&module=pipekeeper&goal='+goal}};
+    }
+    if (previous?.role !== 'user') return message;
     const guidance = appGuidance(previous.content, enabledModules);
     return guidance?.content === message.content ? { ...message, recordLinks: guidance.recordLinks } : message;
   });

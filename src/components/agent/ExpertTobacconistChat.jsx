@@ -1669,6 +1669,7 @@ export default function ExpertTobacconistChat({
   const inputRef = useRef(null);
   const sessionIdRef = useRef(null);
   const persistedRef = useRef(new Set());
+  const nextMessageIndexRef = useRef(0);
   const lastActionRunRef = useRef(null);
   const storageCacheRef = useRef(null);
   const { applyActions, undoMessage, runUndo } = useCuratorRecordProposals({
@@ -1753,12 +1754,14 @@ export default function ExpertTobacconistChat({
           storageCacheRef.current = [];
         }
         const restored = response?.data?.messages || [];
+        nextMessageIndexRef.current = response?.data?.next_message_index ?? Math.max(-1, ...restored.map(m => Number.isFinite(m.message_index) ? m.message_index : -1)) + 1;
         if (!cancelled && restored.length > 0) {
           setMessages((prev) => (prev.length > 0 ? prev : restoreAppGuidance(restored, activeModules).map((m, index) => ({
             id: `restored-${index}`,
             role: m.role,
             content: m.content,
             recordLinks: m.recordLinks,
+            report: m.report,
             restored: true,
           }))));
         }
@@ -1784,7 +1787,9 @@ export default function ExpertTobacconistChat({
           session_id: sessionIdRef.current,
           role: m.role,
           content: m.content,
-          message_index: messages.findIndex((entry) => entry.id === m.id),
+          message_index: nextMessageIndexRef.current++,
+          message_key: globalThis.crypto?.randomUUID?.() || (m.id + "-" + Math.random().toString(36).slice(2)),
+          review_goal: m.reviewGoal,
         });
         if (request && typeof request.catch === 'function') request.catch(() => {});
       } catch {
@@ -1942,7 +1947,7 @@ export default function ExpertTobacconistChat({
           const strategyRoles=result.tables.find(t=>t.id==='strategy-role-review')?.rows||[];
           const clean=v=>String(v??'—').replace(/[|\r\n]/g,' ');
           const content=result.empty||['### Blend Coverage & Specialization Review',result.insights.map(i=>i.text).join(' '),'**Every blend record:** highest modeled association, including ties, with historical frequency kept separate. The full report includes the nearest top-five score gap and physical evidence.','| Blend | Coverage | Highest modeled pipe record | Score | Alternate catalog view |\n|---|---|---|---|---|\n'+rows.map(r=>'| '+[r.name,r.category,r.bestPipe,r.score==null?'Not evaluated':r.score.toFixed(1),r.secondary].map(clean).join(' | ')+' |').join('\n'),'### Strategy-informed category review',strategyRoles.length?strategyRoles.map(r=>'- **'+clean(r.name)+'**: '+clean(r.status)+'; '+clean(r.candidate)+'; '+clean(r.coverage)+' compatible category records; '+clean(r.review)).join('\n'):'No verified category-role alternatives established.','### Ranking concentration',concentration.length?concentration.slice(0,6).map(r=>'- '+clean(r.name)+': '+r.topThree+' top-three lists; '+r.topFive+' top-five lists').join('\n'):'No evaluated ranking positions.','### Duplicate ranking groups and hypothetical classifications',groups.length?groups.map(g=>'- **'+clean(g.name)+'**: '+clean(g.status)+'. '+clean(g.scenarioReview)+'. '+clean(g.physicalEvidence)).join('\n'):'No identical top-five groups.',scenarios.length?scenarios.map(s=>'- **'+clean(s.name)+'**: '+clean(s.from)+' → '+clean(s.to)+'; additional represented records: '+clean(s.gained)+'. '+s.evidence).join('\n'):'No no-loss, evidence-supported catalog changes established. Review the full report for the group evidence.',evidenceRows.length?'### Records to verify\n'+evidenceRows.slice(0,3).map(r=>'- **'+clean(r.name)+'**: '+clean(r.recordedValues)+'; '+clean(r.issues)+'; unavailable: '+clean(r.missing)).join('\n')+'\nSee the full register for all flagged entries.':'',goalOptions.length?'### Goal comparisons\n'+goalOptions.map(o=>'- **'+clean(o.goal)+'** ('+clean(o.selected)+'): '+clean(o.name)+' → '+clean(o.to)+'; '+clean(o.tradeoff)).join('\n'):'',result.disclosures.join(' ')].filter(Boolean).join('\n\n');
-          setMessages(prev=>[...prev,{id:`assistant-${Date.now()}`,role:'assistant',content:content+(!result.empty?'\n\n**Next step:** Open Balancing & Specialization to regenerate the entire comparison, review journal cautions, choose changes and approve them. This report does not save any designations.':''),report:{reportId:'blend-coverage',title:result.title,route:'/ReportingCenter?report=blend-coverage&module=pipekeeper&goal='+reviewProfile.specialization_goal},...(!result.empty?{recordLinks:[balancingReviewLink(reviewProfile.specialization_goal)]}:{})}]);
+          setMessages(prev=>[...prev,{id:`assistant-${Date.now()}`,role:'assistant',reviewGoal:reviewProfile.specialization_goal,content:content+(!result.empty?'\n\n**Next step:** Open Balancing & Specialization to regenerate the entire comparison, review journal cautions, choose changes and approve them. This report does not save any designations.':''),report:{reportId:'blend-coverage',title:result.title,route:'/ReportingCenter?report=blend-coverage&module=pipekeeper&goal='+reviewProfile.specialization_goal},...(!result.empty?{recordLinks:[balancingReviewLink(reviewProfile.specialization_goal)]}:{})}]);
         } catch {
           if(!cancelRef.current)setMessages(prev=>[...prev,{id:`assistant-${Date.now()}`,role:'assistant',content:'I could not retrieve or evaluate the complete collection. Please retry.',retryText:text}]);
         }
@@ -1980,7 +1985,7 @@ export default function ExpertTobacconistChat({
           }
           setEntityContext(prev => ({ ...prev, subject: null, topicIntent: 'collection_classification' }));
           setMessages(prev => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: review.content,
-            ...(balancingLink?{recordLinks:[balancingLink]}:{}),
+            ...(balancingLink?{recordLinks:[balancingLink],reviewGoal:catalogData.userProfile.specialization_goal}:{} ),
             ...(actions.length ? { actions, actionState: 'idle', actionResult: null, ...initialActionState(actions) } : {}) }]);
         } catch {
           if (!cancelRef.current) setMessages(prev => [...prev, { id: `assistant-${Date.now()}`, role: 'assistant',
@@ -2310,6 +2315,7 @@ export default function ExpertTobacconistChat({
     setAnalysisContext(null);
     lastActionRunRef.current = null;
     persistedRef.current = new Set();
+    nextMessageIndexRef.current = 0;
     const nextThread = `curator-${Date.now()}`;
     sessionIdRef.current = nextThread;
     if (typeof window !== 'undefined') window.localStorage.setItem('ck_curator_thread', nextThread);
@@ -2339,11 +2345,13 @@ export default function ExpertTobacconistChat({
         limit: 40,
       });
       const restored = response?.data?.messages || [];
+      nextMessageIndexRef.current = response?.data?.next_message_index ?? Math.max(-1, ...restored.map(m => Number.isFinite(m.message_index) ? m.message_index : -1)) + 1;
       setMessages(restoreAppGuidance(restored, activeModules).map((m, index) => ({
         id: `restored-${index}`,
         role: m.role,
         content: m.content,
         recordLinks: m.recordLinks,
+            report: m.report,
         restored: true,
       })));
     } catch {

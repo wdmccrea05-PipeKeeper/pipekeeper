@@ -22,7 +22,8 @@ Deno.serve(async (req) => {
       role,
       content,
       message_index,
-      metadata,
+      message_key,
+      review_goal,
     } = body;
 
     if (!session_id || !role || !content) {
@@ -31,17 +32,18 @@ Deno.serve(async (req) => {
       }, { status: 400 });
     }
 
-    // Idempotency check: avoid duplicate writes for same message_index
-    if (typeof message_index === 'number') {
+    // New clients have a unique message key; older clients retain index compatibility.
+    const validKey = typeof message_key === 'string' && /^[a-zA-Z0-9_-]{8,100}$/.test(message_key);
+    const validGoal = role === 'assistant' && ['balanced','evidence','coverage','differentiation'].includes(review_goal);
+    if (validKey || typeof message_index === 'number') {
       const existing = await base44.entities.CuratorMessage.filter({
         user_email: user.email,
         session_id,
-        message_index,
-        role,
+        ...(validKey ? { message_key } : { message_index, role }),
       });
 
       const duplicate = ownedCuratorMessages(existing, user.email, session_id)
-        .find((row) => row.message_index === message_index && row.role === role);
+        .find((row) => validKey ? row.message_key === message_key : row.message_index === message_index && row.role === role);
       if (duplicate) {
         return Response.json({ 
           success: true, 
@@ -61,7 +63,8 @@ Deno.serve(async (req) => {
       message_index: typeof message_index === 'number' ? message_index : null,
       timestamp: new Date().toISOString(),
       token_count: content.length / 4, // rough estimate
-      metadata: metadata || null,
+      ...(validKey ? { message_key } : {}),
+      ...(validGoal ? { review_goal } : {}),
     });
 
     // Update session message count
