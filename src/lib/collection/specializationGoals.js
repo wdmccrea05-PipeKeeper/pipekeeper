@@ -1,8 +1,8 @@
 export const SPECIALIZATION_GOALS = [
   {id:'balanced',label:'Balanced',description:'Keep the specializations that make sense, fill gaps, and reduce unnecessary overlap.',example:'If two pipes have similar labels, change one only when the records support a distinct role.'},
-  {id:'evidence',label:'Best Match',description:'Choose the specialization best supported by the recorded pipe and blend details, even if other pipes have the same label.',example:'If two pipes differ in chamber dimensions, prefer the classification with stronger recorded evidence.'},
-  {id:'coverage',label:'Most Blend Coverage',description:'Try to include more of your owned blends in the top-five catalog lists without dropping blends already represented.',example:'If only 19 of 26 blends appear in any top-five list, look for a supported change that includes another.'},
-  {id:'differentiation',label:'Reduce Overlap',description:'Look for meaningful differences between pipes that have very similar specializations or rankings.',example:'If four pipes have the same top three records, compare alternate classifications supported by their actual differences.'},
+  {id:'evidence',label:'Best Match',description:'Choose the specialization best supported by the recorded pipe and blend details, even if other pipes have the same label.',example:'If bowl measurements and material support an existing label, keep it rather than changing it just to be different.'},
+  {id:'coverage',label:'Most Blend Coverage',description:'Try to include more of your owned blends in the top-five lists without dropping blends already represented.',example:'If only 19 of 26 blends appear in any top-five list, look for a supported change that includes another.'},
+  {id:'differentiation',label:'Reduce Overlap',description:'Look for meaningful differences between pipes that have very similar specializations or rankings.',example:'If four pipes list the same three blends, look for a different label where their measurements or other records justify it.'},
 ];
 export function resolveSpecializationGoal(value) {
   return SPECIALIZATION_GOALS.some(g=>g.id===value)?value:'balanced';
