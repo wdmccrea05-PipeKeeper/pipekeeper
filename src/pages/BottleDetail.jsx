@@ -406,7 +406,7 @@ function BottleDetailInner() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { user, isLoading: userLoading } = useCurrentUser();
+  const { user, authAccount, isLoading: userLoading } = useCurrentUser();
   // Subscribe to currency context so component re-renders when currency changes
   const { formatFromBase } = useCurrency();
 
@@ -752,7 +752,7 @@ function BottleDetailInner() {
               <span className="hidden sm:inline">{t('common.share')}</span>
             </Button>
             <EnrichButton itemType="bottle" record={bottle} onEnriched={setBottle} />
-            <ReferenceComparisonButton itemType="bottle" record={bottle} email={user?.email} userId={user?.id} onEdit={() => navigate(`/BottleForm?id=${encodeURIComponent(bottle.id)}`)} />
+            <ReferenceComparisonButton itemType="bottle" record={bottle} email={authAccount?.email} userId={authAccount?.id} onEdit={() => navigate(`/BottleForm?id=${encodeURIComponent(bottle.id)}`)} />
             <Button
               onClick={() =>
                 navigate(`/BottleForm?id=${encodeURIComponent(bottle.id)}`)

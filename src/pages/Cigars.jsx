@@ -117,7 +117,7 @@ function TabButton({ label, active, badge, onClick }) {
 function CigarsInner() {
   const { t } = useTranslation();
   const location = useLocation();
-  const { user } = useCurrentUser();
+  const { user, authAccount } = useCurrentUser();
   const queryClient = useQueryClient();
   // Subscribe to currency context so value displays re-render when currency changes
   useCurrency();
@@ -190,16 +190,16 @@ function CigarsInner() {
   }, [actionParam, tabParam]);
 
   const { data: cigars = [], isLoading, isError: cigarsError, refetch: refetchCigars } = useQuery({
-    queryKey: [...QUERY_KEYS.cigars(user?.email), 'owned-storage', user?.id],
-    queryFn: () => readOwnedStorageRecords(base44.entities.Cigar, user),
-    enabled: !!user?.email && !!user?.id,
+    queryKey: [...QUERY_KEYS.cigars(user?.email), 'owned-storage', authAccount?.id],
+    queryFn: () => readOwnedStorageRecords(base44.entities.Cigar, authAccount),
+    enabled: !!user?.email && !!authAccount?.id,
     staleTime: STALE_TIME.COLLECTION,
     refetchOnMount: 'always',
   });
 
   const { data: humidors = [], isError: humidorsError } = useQuery({
-    queryKey: [...QUERY_KEYS.humidors(user?.email), 'owned-storage', user?.id],
-    queryFn: () => readOwnedStorageRecords(base44.entities.HumidorLocation, user, { ownerMode: 'email', sort: 'name' }),
+    queryKey: [...QUERY_KEYS.humidors(user?.email), 'owned-storage', authAccount?.id],
+    queryFn: () => readOwnedStorageRecords(base44.entities.HumidorLocation, authAccount, { ownerMode: 'email', sort: 'name' }),
     enabled: !!user?.email,
     staleTime: STALE_TIME.COLLECTION,
     refetchOnMount: 'always',
@@ -342,7 +342,7 @@ function CigarsInner() {
   };
 
   const updateCigarInCache = (cigarId, patch) => {
-    queryClient.setQueryData([...QUERY_KEYS.cigars(user?.email), 'owned-storage', user?.id], (prev = []) =>
+    queryClient.setQueryData([...QUERY_KEYS.cigars(user?.email), 'owned-storage', authAccount?.id], (prev = []) =>
       Array.isArray(prev)
         ? prev.map((c) => (c.id === cigarId ? { ...c, ...patch } : c))
         : prev
@@ -363,8 +363,8 @@ function CigarsInner() {
     if (!assignTargetCigar?.id) return;
     const humidorId = assignHumidorId === 'unassigned' ? null : assignHumidorId;
     try {
-      const current = await requireOwnedStorageRecord(base44.entities.Cigar, user, assignTargetCigar.id);
-      const destination = humidorId ? await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, humidorId, 'email') : null;
+      const current = await requireOwnedStorageRecord(base44.entities.Cigar, authAccount, assignTargetCigar.id);
+      const destination = humidorId ? await requireOwnedStorageRecord(base44.entities.HumidorLocation, authAccount, humidorId, 'email') : null;
       const patch = buildHumidorAssignmentPatch(current, humidorId);
       await base44.entities.Cigar.update(current.id, patch);
       updateCigarInCache(current.id, patch);
@@ -425,9 +425,9 @@ function CigarsInner() {
         await Promise.all(selectedCigarIds.map((id) => base44.entities.Cigar.delete(id)));
       } else {
         const destination = action === 'assign_humidor' && humidorId
-          ? await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, humidorId, 'email') : null;
+          ? await requireOwnedStorageRecord(base44.entities.HumidorLocation, authAccount, humidorId, 'email') : null;
         const targets = action === 'assign_humidor'
-          ? await readOwnedStorageRecords(base44.entities.Cigar, user, { where: { id: { $in: selectedCigarIds } } })
+          ? await readOwnedStorageRecords(base44.entities.Cigar, authAccount, { where: { id: { $in: selectedCigarIds } } })
           : selectedCigars;
         if (action === 'assign_humidor' && targets.length !== selectedCigarIds.length) throw new Error('Missing selected storage records');
         const patches = targets.map((cigar) => {

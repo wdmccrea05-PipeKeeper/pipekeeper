@@ -499,7 +499,7 @@ export default function PipeDetail() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user } = useCurrentUser();
+  const { user, authAccount } = useCurrentUser();
   const isPaidUser = hasModuleProAccess(user, 'pipekeeper');
   const { formatLength, formatWeight } = useMeasurement();
   const { formatFromBase } = useCurrency();
@@ -834,7 +834,7 @@ export default function PipeDetail() {
           </Button>
 
           <EnrichButton itemType="pipe" record={pipe} onEnriched={setPipe} />
-          <ReferenceComparisonButton itemType="pipe" record={pipe} email={user?.email} userId={user?.id} onEdit={() => navigate(`/Pipes?edit=${encodeURIComponent(pipe.id)}`)} />
+          <ReferenceComparisonButton itemType="pipe" record={pipe} email={authAccount?.email} userId={authAccount?.id} onEdit={() => navigate(`/Pipes?edit=${encodeURIComponent(pipe.id)}`)} />
 
           <Button
             onClick={() => navigate(`/Pipes?edit=${encodeURIComponent(pipe.id)}`)}

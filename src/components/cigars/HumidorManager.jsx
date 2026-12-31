@@ -690,7 +690,7 @@ function HumidorCard({ humidor, assignedCount, onEdit, onDelete, onOpenDetail, u
 
 export default function HumidorManager({ cigars = [], onRefresh, focusHumidorId = '', onChanged }) {
   const { t } = useTranslation();
-  const { user } = useCurrentUser();
+  const { user, authAccount } = useCurrentUser();
   const queryClient = useQueryClient();
 
   const [showForm, setShowForm] = useState(false);
@@ -698,8 +698,8 @@ export default function HumidorManager({ cigars = [], onRefresh, focusHumidorId 
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
   const { data: humidors = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['humidors', user?.email, 'owned-storage', user?.id],
-    queryFn: () => readOwnedStorageRecords(base44.entities.HumidorLocation, user, { ownerMode: 'email', sort: 'name' }),
+    queryKey: ['humidors', user?.email, 'owned-storage', authAccount?.id],
+    queryFn: () => readOwnedStorageRecords(base44.entities.HumidorLocation, authAccount, { ownerMode: 'email', sort: 'name' }),
     enabled: !!user?.email,
     refetchOnMount: 'always',
   });
@@ -728,7 +728,7 @@ export default function HumidorManager({ cigars = [], onRefresh, focusHumidorId 
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }) => {
-      await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, id, 'email');
+      await requireOwnedStorageRecord(base44.entities.HumidorLocation, authAccount, id, 'email');
       return base44.entities.HumidorLocation.update(id, cleanHumidorPayload(data));
     },
     onSuccess: () => { toast.success(t('humidor.updated')); invalidate(); setEditTarget(null); },
@@ -736,7 +736,7 @@ export default function HumidorManager({ cigars = [], onRefresh, focusHumidorId 
   });
 
   const deleteMutation = useMutation({
-    mutationFn: id => deleteEmptyOwnedHumidor(base44.entities, user, id),
+    mutationFn: id => deleteEmptyOwnedHumidor(base44.entities, authAccount, id),
     onSuccess: (result) => {
       if (!result.deleted) toast.error(t('storageZones.deleteBlocked', { count: result.assigned }));
       else toast.success(t('humidor.deleted'));
@@ -865,7 +865,7 @@ export default function HumidorManager({ cigars = [], onRefresh, focusHumidorId 
 
       <HumidorDetailDialog
         humidor={detailHumidor}
-        user={user}
+        user={authAccount}
         open={Boolean(detailHumidor)}
         onOpenChange={(next) => {
           if (!next) setDetailHumidor(null);

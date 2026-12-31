@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {describe, expect, it, vi} from 'vitest';
 import {
   approvedCorrectionRows, compareReference, canReviewOwnedRecord, initialReferenceQuery,
@@ -119,4 +120,12 @@ describe('verified reference comparison', () => {
     expect(await verifyReferenceReviewFresh(api, request)).toBe(false);
     expect(update).not.toHaveBeenCalled();
   });
+});
+
+it('all detail comparison entry points use authenticated account rather than merged profile ID', () => {
+  for (const page of ['Pipe','Tobacco','Bottle','Cigar','Wine']) {
+    const source = readFileSync('src/pages/' + page + 'Detail.jsx', 'utf8');
+    expect(source).toContain('email={authAccount?.email} userId={authAccount?.id}');
+    expect(source).not.toContain('email={user?.email} userId={user?.id}');
+  }
 });

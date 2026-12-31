@@ -362,7 +362,7 @@ function EnrichmentDetails({ wine, onEnriched }) {
 export default function WineDetail() {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { user } = useCurrentUser();
+  const { user, authAccount } = useCurrentUser();
   const { formatFromBase } = useCurrency();
   const { formatDate } = useLocaleFormatting();
   const queryClient = useQueryClient();
@@ -585,7 +585,7 @@ export default function WineDetail() {
             queryClient.setQueryData(QUERY_KEYS.wine(wineId), (prev) => prev ? { ...prev, ...updated } : prev);
             invalidate();
           }} />
-          <ReferenceComparisonButton itemType="wine" record={wine} email={user?.email} userId={user?.id} onEdit={() => setEditing(true)} />
+          <ReferenceComparisonButton itemType="wine" record={wine} email={authAccount?.email} userId={authAccount?.id} onEdit={() => setEditing(true)} />
           <Button size="sm" variant="outline" onClick={handleFindSimilar}>
             <Search className="w-4 h-4 mr-1" />
             {t('common.similar')}

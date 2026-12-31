@@ -480,7 +480,7 @@ export default function TobaccoDetail() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { user } = useCurrentUser();
+  const { user, authAccount } = useCurrentUser();
   const queryClient = useQueryClient();
 
   const blendId = params.get('id') || params.get('blendId');
@@ -780,7 +780,7 @@ export default function TobaccoDetail() {
           </Button>
 
           <EnrichButton itemType="blend" record={blend} onEnriched={setBlend} />
-          <ReferenceComparisonButton itemType="blend" record={blend} email={user?.email} userId={user?.id} onEdit={() => navigate(`/Tobacco?edit=${encodeURIComponent(blend.id)}`)} />
+          <ReferenceComparisonButton itemType="blend" record={blend} email={authAccount?.email} userId={authAccount?.id} onEdit={() => navigate(`/Tobacco?edit=${encodeURIComponent(blend.id)}`)} />
 
           <Button
             onClick={() => navigate(`/Tobacco?edit=${encodeURIComponent(blend.id)}`)}

@@ -169,12 +169,18 @@ test('active UI integration uses scoped data, clears old positions, gates errors
   assert.match(list, /buildHumidorAssignmentPatch\(cigar, humidorId\)/);
   assert.match(detail, /buildHumidorAssignmentPatch\(current, val\)/);
   assert.match(form, /buildHumidorFormPatch\(form, cigar \|\| \{\}\)/);
-  assert.match(manager, /deleteEmptyOwnedHumidor\(base44.entities, user, id\)/);
+  assert.match(manager, /deleteEmptyOwnedHumidor\(base44.entities, authAccount, id\)/);
   assert.match(dialog, /<StorageZoneGrid model=\{model\} detailPath="\/CigarDetail"/);
   assert.match(dialog, /inventory.isError/);
-  assert.match(wineList, /<WineStorageZonesButton user=\{user\}/);
+  assert.match(wineList, /<WineStorageZonesButton user=\{authAccount\}/);
   assert.match(wineMap, /readOwnedStorageRecords\(base44.entities.Wine, user\)/);
   assert.match(wineMap, /query.isError/);
+  for (const source of [list, detail, form, manager, wineList]) {
+    assert.match(source, /const \{ user, authAccount \} = useCurrentUser/);
+    assert.doesNotMatch(source, /(?:readOwnedStorageRecords|requireOwnedStorageRecord)\(base44\.entities\.\w+, user[,) ]/);
+  }
+  assert.match(detail, /<CigarStoragePanel[^>]+user=\{authAccount\}/);
+  assert.match(manager, /<HumidorDetailDialog[\s\S]*?user=\{authAccount\}/);
 });
 
 test('all 10 locales define nonempty strings and required placeholders', async () => {

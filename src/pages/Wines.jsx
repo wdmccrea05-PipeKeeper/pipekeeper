@@ -189,7 +189,7 @@ function WineCard({ wine, onEdit, onDelete, onLogTasting, onEnriched, onAddToWan
 
 export default function Wines() {
   const navigate = useNavigate();
-  const { user } = useCurrentUser();
+  const { user, authAccount } = useCurrentUser();
   const { formatFromBase } = useCurrency();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -218,9 +218,9 @@ export default function Wines() {
   };
 
   const { data: wines = [], isLoading, isError: winesError, refetch: refetchWines } = useQuery({
-    queryKey: [...QUERY_KEYS.wines(userEmail), 'owned-storage', user?.id],
-    queryFn: () => readOwnedStorageRecords(base44.entities.Wine, user),
-    enabled: !!userEmail && !!user?.id,
+    queryKey: [...QUERY_KEYS.wines(userEmail), 'owned-storage', authAccount?.id],
+    queryFn: () => readOwnedStorageRecords(base44.entities.Wine, authAccount),
+    enabled: !!userEmail && !!authAccount?.id,
     staleTime: STALE_TIME.COLLECTION,
     refetchOnMount: 'always',
   });
@@ -298,7 +298,7 @@ export default function Wines() {
           <span className="text-sm font-normal ml-2" style={{ color: 'rgba(224,216,200,0.5)' }}>({wines.length})</span>
         </h1>
         <div className="flex flex-wrap items-center gap-2">
-          <WineStorageZonesButton user={user} />
+          <WineStorageZonesButton user={authAccount} />
           <Button onClick={() => setShowAddModal(true)} style={{ background: '#8B3A3A', color: '#F5F1E7' }} size="sm">
             <Plus className="w-4 h-4 mr-1" />
             {t('wine.addBottle')}

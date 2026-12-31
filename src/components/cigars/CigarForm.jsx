@@ -238,7 +238,7 @@ function CheckToggle({ label, checked, onChange }) {
 
 export default function CigarForm({ cigar, onSubmit, onCancel }) {
   const { t } = useTranslation();
-  const { user } = useCurrentUser();
+  const { user, authAccount } = useCurrentUser();
 
   const [form, setForm] = useState(() => {
     // Normalize cigar data: replace null values with empty strings to prevent
@@ -314,8 +314,8 @@ export default function CigarForm({ cigar, onSubmit, onCancel }) {
   };
 
   const { data: humidors = [], isError: humidorsError } = useQuery({
-    queryKey: ['humidors', user?.email, 'owned-storage', user?.id],
-    queryFn: () => readOwnedStorageRecords(base44.entities.HumidorLocation, user, { ownerMode: 'email', sort: 'name' }),
+    queryKey: ['humidors', user?.email, 'owned-storage', authAccount?.id],
+    queryFn: () => readOwnedStorageRecords(base44.entities.HumidorLocation, authAccount, { ownerMode: 'email', sort: 'name' }),
     enabled: !!user?.email,
     refetchOnMount: 'always',
   });
@@ -354,13 +354,13 @@ export default function CigarForm({ cigar, onSubmit, onCancel }) {
       // fields if the user did not edit them.
       for (const key of ['humidor_id', ...HUMIDOR_POSITION_FIELDS]) delete payload[key];
       if (!isCreate) {
-        const current = await requireOwnedStorageRecord(base44.entities.Cigar, user, cigar.id);
+        const current = await requireOwnedStorageRecord(base44.entities.Cigar, authAccount, cigar.id);
         if (Object.keys(storagePatch).length && Object.keys(buildHumidorFormPatch(cigar, current)).length) {
           toast.error(t('storageZones.positionNeedsHumidor'));
           return;
         }
       }
-      if (storagePatch.humidor_id) await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, storagePatch.humidor_id, 'email');
+      if (storagePatch.humidor_id) await requireOwnedStorageRecord(base44.entities.HumidorLocation, authAccount, storagePatch.humidor_id, 'email');
       if (isCreate) {
         for (const [key, value] of Object.entries(storagePatch)) { if (value !== null) payload[key] = value; }
       } else Object.assign(payload, storagePatch);
