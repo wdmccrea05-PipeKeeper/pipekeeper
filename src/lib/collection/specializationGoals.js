@@ -20,13 +20,14 @@ export function specializationGoalLabel(value) {
   return SPECIALIZATION_GOALS.find(g=>g.id===resolveSpecializationGoal(value)).label;
 }
 export function rankSpecializationScenarios(candidates,goal='balanced') {
-  const gain=c=>(c.gain||0)+(c.strategyGain||0);
+  const gain=c=>c.gain||0;
   const maxGain=Math.max(1,...candidates.map(gain));
+  const maxStrategyGain=Math.max(1,...candidates.map(c=>c.strategyGain||0));
   const diff=c=>(c.differentiation||0)+(c.topThreeReduction||0);
   const maxDiff=Math.max(1,...candidates.map(diff));
   const values=c=>[c.evidenceFit||0,gain(c)/maxGain,diff(c)/maxDiff];
   const weights={balanced:[1,1,1],evidence:[1,0,0],coverage:[0,1,0],differentiation:[0,0,1]}[resolveSpecializationGoal(goal)];
   const score=c=>values(c).reduce((sum,v,i)=>sum+v*weights[i],0);
-  const balance=c=>values(c).reduce((sum,v)=>sum+v,0);
-  return [...candidates].sort((a,b)=>score(b)-score(a)||balance(b)-balance(a)||Number(b.approvalEligible)-Number(a.approvalEligible)||String(a.name).localeCompare(String(b.name))||String(a.id).localeCompare(String(b.id))||String(a.to).localeCompare(String(b.to)));
+  const balance=c=>values(c).reduce((sum,v)=>sum+v,0)+(c.strategyGain||0)/maxStrategyGain;
+  return [...candidates].sort((a,b)=>(resolveSpecializationGoal(goal)==="balanced"?balance(b)-balance(a):score(b)-score(a))||balance(b)-balance(a)||Number(b.approvalEligible)-Number(a.approvalEligible)||String(a.name).localeCompare(String(b.name))||String(a.id).localeCompare(String(b.id))||String(a.to).localeCompare(String(b.to)));
 }

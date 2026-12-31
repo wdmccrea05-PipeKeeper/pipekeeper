@@ -179,6 +179,7 @@ export function analyzeBlendCoverage(ctx) {
       }
     }
   }
+  scenarios.splice(0,scenarios.length,...rankSpecializationScenarios(scenarios,goal));
   const balancingRows=[...inScopePipes].map(id=>{
     const pipe=rawPipes.get(id)||{}, d=pipeDiagnostics.get(id), chosen=scenarios.find(s=>s.id===id);
     const current=catalogDesignations(pipe).map(v=>v.label||v.key).join("; ")||"Unassigned";
