@@ -41,9 +41,18 @@ describe('collection-wide Curator classification', () => {
     expect(actions).toHaveLength(2);
     expect(actions[0].defaultSelected).toBe(false);
     expect(actions[0].targets[0]).toMatchObject({recordId:'a',expected:{focus:['English']},patch:{focus:['Virginia']}});
+    expect(actions[1].targets[0].patch.focus).toEqual(['Flake specialist', 'Virginia']);
     expect(JSON.stringify(context)).toBe(before);
   });
-  it('does not propose changes for ambiguous, missing, or scant history', () => {
+  it('preserves other labels when comparing a single overlapping label', () => {
+    const context = {pipes:[{id:'a',name:'A',focus:['English','custom']},{id:'b',name:'B',focus:['English','Aromatic']}],blends:[{id:'v',blend_type:'Virginia'}],smokingLogs:[{pipe_id:'a',blend_id:'v'}]};
+    const result = buildCollectionClassificationReview(context,['pipekeeper'],{pipekeeper:true});
+    expect(result.actions[0].targets[0].patch.focus).toEqual(['custom','Virginia']);
+    expect(result.actions[0].targets[0].expected.focus).toEqual(['English','custom']);
+    expect(result.actions[0].defaultSelected).toBe(false);
+    expect(result.content).toContain('English 2→1');
+  });
+  it('does not preselect changes for ambiguous, missing, or scant history', () => {
     const result = buildCollectionClassificationReview({pipes:[{id:'a',name:'A'}],blends:[{id:'b',blend_type:'Virginia'}],smokingLogs:[{pipe_id:'a',blend_id:'b'}]},['pipekeeper'],{pipekeeper:true});
     expect(result.actions).toHaveLength(1);
     expect(result.actions[0].defaultSelected).toBe(false);
