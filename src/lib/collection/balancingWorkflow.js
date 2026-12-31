@@ -88,7 +88,7 @@ export function createBalancingEvaluator(data,profile){
     const items=baseline.items.map(i=>i.module==='pipe'&&changed.has(i.id)?{...i,raw:changed.get(i.id).pipe,specialization:currentSpecializations(changed.get(i.id).pipe)}:i);
     const rows=baseline.rows.map(r=>changed.get(r.pipeId)?.row||r), pipes=baseline.pipes.map(p=>changed.get(p.id)?.pipe||p);
     const after=measureMetrics(items,rows,pipes,baseline.blends), checked=compareSelection(baseline,after,suggestions);
-    return explain?{...checked,explanation:explainBalancingComparison(baseline,after,suggestions,checked)}:checked;
+    return explain?{...checked,explanation:explainBalancingComparison(baseline,after,suggestions,checked,data)}:checked;
   }};
 }
 export function validateBalancingSelection(data,profile,suggestions) {return createBalancingEvaluator(data,profile).evaluate(suggestions);}
@@ -154,7 +154,7 @@ const keys=labels=>new Set(labels.map(designationKey));
 const common=(a,b)=>a.filter(v=>b.includes(v));
 const diff=(a,b)=>a.filter(v=>!b.includes(v));
 const matches=(row,n)=>row?.matches.slice(0,n).map(m=>m.blendId)||[];
-const plural=(n,s)=>n+' '+s+(n===1?'':'s');
+const plural=(n,s)=>n+' '+(n===1?s:s.endsWith('entry')?s.slice(0,-1)+'ies':s+'s');
 function physicalSentence(p){
   const profile=pipeCatalogProfile(p);
   const identity=[p?.bowl_material,p?.shape].filter(v=>v&&!/^(unknown|other|none)$/i.test(v)).join(' ');
@@ -173,7 +173,7 @@ export function describeCollectionImpact(before,after,total,checked=true){
     checked?'The comparison preserves previously represented top-five, compatible, strong, and category-linked blend records.':'This option has not passed all of the collection safeguards and is not ready to save.'
   ];
 }
-export function explainBalancingComparison(before,after,suggestions,checked){
+export function explainBalancingComparison(before,after,suggestions,checked,data={}){
   const names=new Map(before.blends.map(b=>[b.id,b.name||b.id]));
   const show=ids=>listText(ids.map(id=>names.get(id)||id));
   const oldRows=new Map(before.rows.map(r=>[r.pipeId,r])),newRows=new Map(after.rows.map(r=>[r.pipeId,r]));
@@ -208,7 +208,11 @@ export function explainBalancingComparison(before,after,suggestions,checked){
       if(!retains.length&&!labelsOverlap.length&&sharedOld.length<4&&same(sharedOld.slice().sort(),sharedNew.slice().sort())&&same(before3.slice().sort(),after3.slice().sort()))continue;
       if(s.cutOnly&&!labelsOverlap.length&&!retains.length)continue;
       let reason=selected.has(peer.id)?'This pipe has its own selected change; its proposed labels are '+listText(nextLabels)+'.':'This pipe keeps its saved labels ('+listText(oldLabels)+') because this comparison does not require a change to its record.';
-      if(retains.length)reason+=' It still carries '+listText(retains)+', which '+s.name+' would remove; the collection check separately verifies whether existing category coverage is preserved.';
+      if(retains.length){
+        const retainedKeys=keys(retains), matchingIds=new Set(before.blends.filter(b=>[b.blend_type,b.blend_family].some(v=>retainedKeys.has(designationKey(v)))).map(b=>b.id));
+        const history=new Set((data.smokingLogs||[]).filter(l=>l.pipe_id===peer.id&&matchingIds.has(l.blend_id)).map(l=>l.id||[l.pipe_id,l.blend_id,l.date].join(':'))).size;
+        reason+=' It still carries '+listText(retains)+', which '+s.name+' would remove.'+(history?' Its own history contains '+plural(history,'linked record')+' in the retained category.':' No linked history for that retained category was found.')+' Existing collection coverage is checked separately.';
+      }
       if(labelsOverlap.length)reason+=' It also carries '+listText(labelsOverlap)+'.';
       if(!s.cutOnly)reason+=' The two pipes share '+sharedOld.length+' of their current top-five entries and would share '+sharedNew.length+' afterward.'+(sharedOld.length===sharedNew.length&&same(sharedOld.slice().sort(),sharedNew.slice().sort())?' The shared list stays the same.':' Shared entries afterward: '+show(sharedNew)+'.');
       peers.push({id:peer.id,name:peer.name,reason});
