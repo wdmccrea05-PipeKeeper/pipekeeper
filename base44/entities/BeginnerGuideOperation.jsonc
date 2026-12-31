@@ -1,0 +1,19 @@
+{
+  "name":"BeginnerGuideOperation",
+  "type":"object",
+  "description":"Private append-only checklist operations. Independent task changes from different devices do not overwrite a shared snapshot.",
+  "properties":{
+    "module":{"type":"string","enum":["pipekeeper","cigarkeeper","whiskeykeeper","winekeeper"]},
+    "operation_id":{"type":"string"},
+    "kind":{"type":"string","enum":["select","task","restart","legacy-select","legacy-task"]},
+    "task_id":{"type":"string"},
+    "value":{"type":"boolean"}
+  },
+  "required":["module","operation_id","kind"],
+  "rls":{
+    "read":{"created_by_id":"{{user.id}}"},
+    "create":{"created_by_id":"{{user.id}}"},
+    "update":{"user_condition":{"collaborator_role":"editor"}},
+    "delete":{"$or":[{"created_by_id":"{{user.id}}"},{"user_condition":{"role":"admin"}}]}
+  }
+}
