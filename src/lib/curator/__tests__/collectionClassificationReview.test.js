@@ -52,6 +52,15 @@ describe('collection-wide Curator classification', () => {
     expect(result.actions[0].defaultSelected).toBe(false);
     expect(result.content).toContain('English 2→1');
   });
+  it('never proposes a conflicting aromatic label or removes an explicit non-aromatic designation', () => {
+    const pipes = [{id:'a',name:'A',focus:['Non-Aromatic','English']},{id:'b',name:'B',focus:['Non-Aromatic','English']}];
+    const blends = [{id:'ar',blend_type:'Aromatic'},{id:'v',blend_type:'Virginia'}];
+    const smokingLogs = [{pipe_id:'a',blend_id:'ar'},{pipe_id:'a',blend_id:'v'}];
+    const result = buildCollectionClassificationReview({pipes,blends,smokingLogs},['pipekeeper'],{pipekeeper:true});
+    expect(result.actions).toHaveLength(1);
+    expect(result.actions[0].targets[0].patch.focus).toEqual(['Non-Aromatic','Virginia']);
+    expect(result.content).not.toContain('resulting labels: Non-Aromatic, Aromatic');
+  });
   it('does not preselect changes for ambiguous, missing, or scant history', () => {
     const result = buildCollectionClassificationReview({pipes:[{id:'a',name:'A'}],blends:[{id:'b',blend_type:'Virginia'}],smokingLogs:[{pipe_id:'a',blend_id:'b'}]},['pipekeeper'],{pipekeeper:true});
     expect(result.actions).toHaveLength(1);

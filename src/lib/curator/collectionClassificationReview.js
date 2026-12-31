@@ -14,6 +14,13 @@ const CATALOGS = {
 const known = v => v != null && !/^(?:|unknown|other|none|unclassified|n\/a|not recorded|unspecified)$/i.test(String(v).trim());
 const norm = v => String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 const active = rows => (rows || []).filter(r => r?.id && isActiveRecord(r) && !r.retired && !r.wishlist && !r.shopping_list && (!r.lifecycle_status || norm(r.lifecycle_status) === 'active'));
+// A documented non-aromatic exclusion must not be contradicted by a
+// hypothetical aromatic label (or vice versa). Never infer a constraint
+// from historical records alone.
+const aromaticLabel = v => /\baromatics?\b/i.test(String(v)) && !/\bnon[- ]aromatic\b/i.test(String(v));
+const nonAromaticLabel = v => /\bnon[- ]aromatic\b/i.test(String(v));
+const conflicts = (current, candidate) => (current.some(nonAromaticLabel) && aromaticLabel(candidate)) ||
+  (current.some(aromaticLabel) && nonAromaticLabel(candidate));
 const focusOf = p => Array.isArray(p.focus) ? p.focus.filter(known) : known(p.specialization) ? [p.specialization] : [];
 const name = r => String(r.name || 'Unnamed record').replace(/[\r\n|]/g, ' ');
 const label = v => String(v).replace(/_/g, ' ').replace(/[\r\n|]/g, ' ');
@@ -80,13 +87,13 @@ function pipeReview(pipes, context) {
     // Preserve custom, multi-label and collectible-only designations. Historical
     // alignment alone never proves a physical advantage or better pairing score.
     const currentIsFamily = current.length === 0 || (current.length === 1 && [...blends.values()].some(b => norm(b.blend_type || b.blend_family) === norm(current[0])));
-    const candidate = confident && !pipe.ai_excluded && currentIsFamily && !current.some(v => norm(v) === norm(top)) ? top : null;
+    const candidate = confident && !pipe.ai_excluded && currentIsFamily && !current.some(v => norm(v) === norm(top)) && !conflicts(current, top) ? top : null;
     let result = pipe.ai_excluded ? 'Collectible-only; no proposal' : 'Keep saved classification; insufficient evidence for change';
     if (confident && current.some(v => norm(v) === norm(top))) result = 'Recorded history aligns with saved classification';
     if (!candidate && !pipe.ai_excluded) {
-      const shared = current.filter(v => (currentGroups.get(norm(v))?.length || 0) > 1);
-      const extra = ranked.find(([family]) => !current.some(v => norm(v) === norm(family)));
-      const alternative = extra ? extra[0] : unrepresented[0];
+      const shared = current.filter(v => !nonAromaticLabel(v) && (currentGroups.get(norm(v))?.length || 0) > 1);
+      const extra = ranked.find(([family]) => !current.some(v => norm(v) === norm(family)) && !conflicts(current, family));
+      const alternative = extra ? extra[0] : unrepresented.find(v => !conflicts(current, v));
       if (alternative && (!current.length || shared.length || extra)) {
         const destination = currentGroups.get(norm(alternative))?.length || 0;
         // A multi-label record is not an exclusive family. Preview replacing
