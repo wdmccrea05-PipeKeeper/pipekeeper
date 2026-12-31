@@ -1,5 +1,6 @@
 import { describe,expect,it,vi } from "vitest";
-import { buildCollectionStrategy, STRATEGY_THRESHOLDS } from "@/lib/reports/collectionStrategy";
+import { buildCollectionStrategy, STRATEGY_THRESHOLDS, strategyDesignationReview } from "@/lib/reports/collectionStrategy";
+import { analyzeBlendCoverage } from "@/lib/reports/blendCoverage";
 import { buildReportContext,runReport } from "@/lib/reports/reportCatalog";
 import { DEFAULT_FILTERS } from "@/lib/reports/reportModel";
 import { buildReportCsv,createReportPdf } from "@/lib/reports/reportExport";
@@ -137,8 +138,8 @@ describe("shared strategy-informed designation evidence",()=>{
   });
   it("does not offer category alternatives for a truncated matrix or a contradictory chamber record",()=>{
     const ctx=buildReportContext({data:fixture,pairing:{pairingChart:[matrixRow("p1",{b1:[9,.9],b2:[9,.9],b3:[9,.9]})]}});
-    expect(rows(runReport("strategy",ctx))).toEqual([]);
-    expect(rows(runReport("blend-coverage",ctx))).toEqual([]);
+    expect(strategyDesignationReview(buildCollectionStrategy(ctx).pipe)).toEqual([]);
+    expect(rows(analyzeBlendCoverage(ctx))).toEqual([]);
     const conflict={...fixture,pipes:[rawPipe("p1",["Virginia"],{bowl_width_mm:17}),rawPipe("p2",["Virginia"])]};
     const r=runReport("strategy",buildReportContext({data:conflict}));
     expect(rows(r).length).toBeGreaterThan(0);

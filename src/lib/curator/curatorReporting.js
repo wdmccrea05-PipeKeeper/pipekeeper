@@ -109,7 +109,8 @@ export function explainReport({ result, question = "" } = {}) {
     const type=/speciali[sz]ation/.test(q)?"Specialization gap":/coverage/.test(q)?"Coverage gap":/redundan/.test(q)?"Potential redundancy":/diversity|balance|underrepresented/.test(q)?"Diversity concentration":null;
     const relevant=type?decisions.filter(d=>d.category===type):decisions;
     const actions=relevant.slice(0,4).map(d=>d.finding+" — "+d.evidence+". "+d.action);
-    return {answer:[result.insights.map(i=>i.text).join(" "),type&&!relevant.length?"No "+type.toLowerCase()+" was established in this scope; verify evidence and eligibility in the report.":"",actions.length?"Priorities: "+actions.join(" | "):"", "Open the report for the complete register, scope and supporting evidence."].filter(Boolean).join("\n\n"),reportId:result.id,route,groundedOn:result.tables.map(t=>t.title)};
+    const roles=/speciali[sz]ation|balanc|goal/.test(q)?(result.tables.find(t=>t.id==="strategy-role-review")?.rows||[]).slice(0,4).map(r=>r.name+" — "+r.candidate+"; "+r.coverage+" compatible; "+r.review):[];
+    return {answer:[result.insights.map(i=>i.text).join(" "),type&&!relevant.length?"No "+type.toLowerCase()+" was established in this scope; verify evidence and eligibility in the report.":"",actions.length?"Priorities: "+actions.join(" | "):"",roles.length?"Strategy-informed category review: "+roles.join(" | "):"", "Open the report for the complete register, scope and supporting evidence."].filter(Boolean).join("\n\n"),reportId:result.id,route,groundedOn:result.tables.map(t=>t.title)};
   }
   const relevant = pickRelevant(result, question);
   const lines = [];

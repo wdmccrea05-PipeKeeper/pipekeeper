@@ -134,7 +134,7 @@ export function strategyDesignationReview(pipe,{goal="balanced",userProfile={},c
     });
     const ranked=rankSpecializationScenarios(candidates,objective), best=ranked[0];
     return {name:l.dimension+": "+l.category,dimension:l.dimension,category:l.category,status:l.status,goal:specializationGoalLabel(objective),covered:l.covered,blends:l.blends,designatedCoverage:l.designatedCoverage,designated:l.designatedNames,
-      candidate:best?.name||"No verified candidate",candidateId:best?.id,coverage:best?best.n+"/"+l.blends:"—",gain:best?.gain??0,strong:best?.strong??0,mean:best?Math.round(best.mean*100)/100:null,confidence:best?Math.round(best.meanConfidence*100):null,
+      candidate:best?.name||"No verified candidate",candidateId:best?.id,current:best?currentSpecializations(best.pipe.raw).join("; ")||"Unassigned":"—",coverage:best?best.n+"/"+l.blends:"—",gain:best?.gain??0,strong:best?.strong??0,mean:best?Math.round(best.mean*100)/100:null,confidence:best?Math.round(best.meanConfidence*100):null,
       physical:best?[best.profile.description,...pipePreferenceEvidence(best.pipe.raw,userProfile||{})].join("; "):"Verify missing or conflicting catalog evidence",
       alternatives:ranked.slice(1,4).map(c=>c.name+" ("+c.n+"/"+l.blends+" compatible; mean "+c.mean.toFixed(2)+"/10)").join("; ")||"None established",
       review:best?(l.dimension==="Cut"?"Optional cut annotation; preserve family and named-blend designations. No score change modeled.":"Review family designation against saved collector intent; no change modeled here."):"Evidence verification required; do not infer a gap in functional compatibility",
@@ -143,7 +143,7 @@ export function strategyDesignationReview(pipe,{goal="balanced",userProfile={},c
 }
 export function strategyDesignationTable(pipe,options={}){
   return table("strategy-role-review","Strategy-informed specialization review",[
-    ["name","Category to review"],["status","Existing strategy finding"],["goal","Review goal"],["candidate","Catalog candidate"],["coverage","Compatible category records"],["gain","Additional designated records"],["strong","Strong records"],["mean","Mean score /10"],["confidence","Mean confidence %"],["specificity","Category share of compatible records %"],["physical","Recorded physical and preference evidence"],["alternatives","Other candidates"],["review","Suggested record review"]
+    ["name","Category to review"],["status","Existing strategy finding"],["goal","Review goal"],["candidate","Catalog candidate"],["current","Existing labels"],["coverage","Compatible category records"],["gain","Additional designated records"],["strong","Strong records"],["mean","Mean score /10"],["confidence","Mean confidence %"],["specificity","Category share of compatible records %"],["physical","Recorded physical and preference evidence"],["alternatives","Other candidates"],["review","Suggested record review"]
   ],strategyDesignationReview(pipe,options),"Uses the same category compatibility matrix as Collection Strategy. Best Match emphasizes evidence; Coverage emphasizes records without a compatible designated pipe; Differentiation emphasizes category specificity; Balanced combines them. These independent catalog annotations are read-only, not hypothetical score improvements or approval cards.");
 }
 
