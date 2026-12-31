@@ -1,3 +1,4 @@
+import { summarizeSessionHistory } from "@/lib/sessionHistory/sessionDetails";
 import { parseDisplayDate } from '@/shared/utils/calculations/parseDisplayDate';
 import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -39,6 +40,8 @@ function normalizeSessions({ smokingLogs = [], tastingLogs = [], cigarSessions =
     itemLabel: [log.pipe_name, log.blend_name].filter(Boolean).join(" • ") || log.pipe_name || "Pipe session",
     rating: log.session_rating ?? null,
     duration: log.duration_minutes ?? null,
+    comparisonKey: log.pipe_id && log.blend_id ? JSON.stringify([log.pipe_id, log.bowl_variant_id || null, log.blend_id]) : null,
+    journalDetails: [log.recorded_quantity_grams != null ? `Recorded quantity: ${log.recorded_quantity_grams} g` : null, log.condition_observation ? `Condition: ${log.condition_observation}` : null, log.residual_aroma_observation ? `Residual aroma: ${log.residual_aroma_observation}` : null, log.session_location ? `Location: ${log.session_location}` : null].filter(Boolean),
     notes: log.notes || "",
   }));
 
@@ -60,7 +63,8 @@ function normalizeSessions({ smokingLogs = [], tastingLogs = [], cigarSessions =
       [session.external_cigar_brand, session.external_cigar_name].filter(Boolean).join(" ") ||
       "Cigar session",
     rating: session.overall_enjoyment ?? null,
-    duration: session.duration_minutes ?? null,
+    duration: session.duration_actual_minutes ?? session.duration_minutes ?? null,
+    comparisonKey: session.cigar_id || null,
     notes: session.notes || "",
   }));
 

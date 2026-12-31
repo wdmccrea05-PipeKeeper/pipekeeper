@@ -31,3 +31,14 @@ export function pipeSessionDetails(form, now = Date.now()) {
 export function sessionDetailsDraft(log = {}) {
   return Object.fromEntries(['duration_minutes','session_rating','recorded_quantity_grams','condition_observation','residual_aroma_observation','session_location'].map(k => [k, log[k] ?? '']));
 }
+
+// Compare only records for the same catalog item(s), never infer a target.
+export function summarizeSessionHistory(selected, rows) {
+  if (!selected || !selected.comparisonKey) return { count: 0, median: null };
+  const dates = rows.filter(row => row.id !== selected.id && row.moduleType === selected.moduleType && row.comparisonKey === selected.comparisonKey && row.date < selected.date && row.duration != null && Number.isFinite(Number(row.duration)) && Number(row.duration) > 0)
+    .map(row => Number(row.duration)).sort((a,b)=>a-b);
+  const count = dates.length;
+  if (!count) return { count, median: null };
+  const middle = Math.floor(count/2);
+  return { count, median: count % 2 ? dates[middle] : (dates[middle-1]+dates[middle])/2 };
+}
