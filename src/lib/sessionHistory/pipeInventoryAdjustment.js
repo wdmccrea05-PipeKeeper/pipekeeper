@@ -86,6 +86,7 @@ export async function applyPipeSessionInventory({log,user,enabled,estimateOz,api
   const readback=await api[receipt.entity].get(receipt.target_id);
   if(!inventoryFieldsMatch(readback,receipt.after))throw new Error('Inventory change could not be verified');
   receipt.status='applied';
+  receipt.stock_updated_date=readback.updated_date||null;
   await saveReceipt(receipt);
   return receipt;
  }catch(err){
@@ -93,5 +94,43 @@ export async function applyPipeSessionInventory({log,user,enabled,estimateOz,api
   // Never automatically retry a potentially committed stock write.
   try{ const fresh=await api.SmokingLog.get(log.id);if(fresh?.created_by===user.email)await saveReceipt(receipt);}catch{}
   return receipt;
+ }
+}
+export function inventoryNeedsResolution(log) {
+ const receipt=parseInventoryReceipt(log);
+ return !!receipt && !['reversed','not_requested','manually_reconciled'].includes(receipt.status);
+}
+export function inventoryRelevantEdit(log,patch){
+ const fields=['pipe_id','blend_id','bowl_variant_id','container_id','recorded_quantity_grams'];
+ return fields.some(k=>Object.prototype.hasOwnProperty.call(patch,k)&&String(patch[k]??'')!==String(log[k]??'')) ||
+  (patch.bowls_used!=null && Number(patch.bowls_used)!==Number(log.bowls_used??log.bowls_smoked??1));
+}
+export async function resolveSessionInventory({logId,user,api,update,manual=false}){
+ const log=await api.SmokingLog.get(logId);
+ if(log?.created_by!==user?.email)throw new Error('Session not owned by this account');
+ const receipt=parseInventoryReceipt(log);
+ if(!receipt||!inventoryNeedsResolution(log))throw new Error('No unresolved inventory adjustment');
+ const persist=async (status,extra={})=>{
+  const next={...receipt,...extra,status};
+  await update('SmokingLog',logId,{inventory_adjustment_json:JSON.stringify(next)},user.email);
+  if(parseInventoryReceipt(await api.SmokingLog.get(logId))?.status!==status)throw new Error('Inventory receipt could not be verified');
+  return next;
+ };
+ if(manual)return persist('manually_reconciled',{resolved_at:new Date().toISOString()});
+ if(receipt.status!=='applied')throw new Error('This adjustment requires manual review.');
+ const stock=await api[receipt.entity].get(receipt.target_id);
+ const owner=receipt.entity==='TobaccoContainer'?stock?.user_email:stock?.created_by;
+ if(owner!==user.email || !receipt.before || !receipt.after || !inventoryFieldsMatch(stock,receipt.after) ||
+   (receipt.stock_updated_date && stock.updated_date!==receipt.stock_updated_date)) throw new Error('Inventory has changed since this entry. Review the balance manually.');
+ await persist('reversal_pending');
+ try{
+  const latest=await api[receipt.entity].get(receipt.target_id);
+  if(!inventoryFieldsMatch(latest,receipt.after)||(stock.updated_date&&latest.updated_date!==stock.updated_date))throw new Error('Inventory changed during review.');
+  await update(receipt.entity,receipt.target_id,receipt.before,user.email);
+  if(!inventoryFieldsMatch(await api[receipt.entity].get(receipt.target_id),receipt.before))throw new Error('Restoration could not be verified.');
+  return await persist('reversed',{resolved_at:new Date().toISOString()});
+ }catch(err){
+  try{await persist('review_required',{reason:err.message});}catch{}
+  throw err;
  }
 }

@@ -35,7 +35,7 @@ import { useEntitlements } from "@/components/hooks/useEntitlements";
 import { toast } from "sonner";
 import PipeSessionDetails from "@/components/session/PipeSessionDetails";
 import { timerDraftKey, clearTimerDraft } from "@/lib/sessionHistory/timerDraft";
-import { applyPipeSessionInventory, parseInventoryReceipt } from "@/lib/sessionHistory/pipeInventoryAdjustment";
+import { applyPipeSessionInventory, parseInventoryReceipt, inventoryNeedsResolution, inventoryRelevantEdit, resolveSessionInventory } from "@/lib/sessionHistory/pipeInventoryAdjustment";
 import { pipeSessionDetails } from "@/lib/sessionHistory/sessionDetails";
 import { prepareLogData, getBowlsUsed, getTotalBowlsFromLogs, getBreakInBowlsFromLogs, parseLocalCalendarDate, toLocalDateYmd } from "@/components/utils/schemaCompatibility";
 import { useTranslation } from "@/components/i18n/safeTranslation";
@@ -190,7 +190,12 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
 
 
   const updateLogMutation = useMutation({
-    mutationFn: ({ id, data }) => safeUpdate('SmokingLog', id, data, user?.email),
+    mutationFn: async ({id,data}) => {
+      const fresh=await base44.entities.SmokingLog.get(id);
+      if(inventoryNeedsResolution(fresh)&&inventoryRelevantEdit(fresh,data))throw new Error('Resolve the recorded inventory adjustment before changing the pipe, blend, bowl or quantity.');
+      return safeUpdate('SmokingLog',id,data,user?.email);
+    },
+    onError: err=>toast.error(err.message),
     onSuccess: async (_, variables) => {
       // Update break-in schedule when log is edited
       const oldLog = logs.find(l => l.id === variables.id);
@@ -271,14 +276,22 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
       if (newData?.pipe_id) queryClient.invalidateQueries({ queryKey: ['pipe', newData.pipe_id] });
       
       queryClient.invalidateQueries({ queryKey: ['smoking-logs'] });
+      queryClient.invalidateQueries({queryKey:['session-history-calendar',user?.email]});
       setEditingLog(null);
     },
   });
 
   const deleteLogMutation = useMutation({
-    mutationFn: (id) => base44.entities.SmokingLog.delete(id),
+    mutationFn: async id=>{
+      const fresh=await base44.entities.SmokingLog.get(id);
+      if(fresh?.created_by!==user?.email)throw new Error('Session not owned by this account.');
+      if(inventoryNeedsResolution(fresh))throw new Error('Resolve the recorded inventory adjustment before deleting this entry.');
+      return base44.entities.SmokingLog.delete(id);
+    },
+    onError: err=>toast.error(err.message),
     onSuccess: async (_, logId) => {
       queryClient.invalidateQueries({ queryKey: ['smoking-logs'] });
+      queryClient.invalidateQueries({queryKey:['session-history-calendar',user?.email]});
       setEditingLog(null);
       
       // Update break-in schedules for affected pipe
@@ -376,6 +389,7 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
       }
       
       queryClient.invalidateQueries({ queryKey: ['smoking-logs'] });
+      queryClient.invalidateQueries({queryKey:['session-history-calendar',user?.email]});
       invalidateBlendQueries(queryClient, user?.email);
       setShowAddLog(false);
       setFormData({
@@ -507,7 +521,7 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
                       <span className="text-[#E0D8C8]">{getBowlsUsed(log)} {getBowlsUsed(log) > 1 ? t("units.bowlPlural") : t("units.bowl")}</span>
                     </div>
                     {(log.duration_minutes != null || log.session_rating != null) && <p className="text-xs text-[#E0D8C8] mt-1">{[log.duration_minutes != null ? `${log.duration_minutes} min` : null,log.session_rating != null ? `${log.session_rating}/5` : null].filter(Boolean).join(" · ")}</p>}
-                    {parseInventoryReceipt(log) && <p className="text-xs text-[#e0d8c8] mt-1">Inventory: {parseInventoryReceipt(log).status==='applied' ? `${parseInventoryReceipt(log).quantity_grams} g recorded adjustment (${parseInventoryReceipt(log).source})` : 'Review required; do not repeat the adjustment.'}</p>}
+                    {parseInventoryReceipt(log) && <p className="text-xs text-[#e0d8c8] mt-1">Inventory: {parseInventoryReceipt(log).status==='applied' ? `${parseInventoryReceipt(log).quantity_grams} g recorded adjustment (${parseInventoryReceipt(log).source})` : inventoryNeedsResolution(log) ? 'Review required; do not repeat the adjustment.' : 'Adjustment reviewed or reversed.'}</p>}
                     {log.notes && (
                       <p className="text-xs text-[#E0D8C8]/70 mt-1">{log.notes}</p>
                     )}
@@ -719,7 +733,18 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
               pipes={pipes}
               blends={blends}
               onSave={async (data) => {
-                await updateLogMutation.mutateAsync({ id: editingLog.id, data });
+                try{await updateLogMutation.mutateAsync({ id: editingLog.id, data });}catch{}
+              }}
+              onResolveInventory={async manual=>{
+                try{
+                  const receipt=await resolveSessionInventory({logId:editingLog.id,user,api:base44.entities,update:safeUpdate,manual});
+                  setEditingLog(log=>({...log,inventory_adjustment_json:JSON.stringify(receipt)}));
+                  queryClient.invalidateQueries({queryKey:['smoking-logs']});
+                  queryClient.invalidateQueries({queryKey:['containers',user?.email]});
+                  queryClient.invalidateQueries({queryKey:['session-history-calendar',user?.email]});
+                  invalidateBlendQueries(queryClient,user?.email);
+                  toast.success(manual?'Inventory marked as reviewed.':'Previous inventory adjustment restored.');
+                }catch(err){toast.error(err.message);}
               }}
               onDelete={async () => {
                 setConfirmDeleteLog(editingLog.id);
@@ -745,7 +770,7 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
               className="bg-rose-600 hover:bg-rose-700"
               onClick={async () => {
                 if (confirmDeleteLog) {
-                  await deleteLogMutation.mutateAsync(confirmDeleteLog);
+                  try{await deleteLogMutation.mutateAsync(confirmDeleteLog);}catch{}
                   setConfirmDeleteLog(null);
                 }
               }}

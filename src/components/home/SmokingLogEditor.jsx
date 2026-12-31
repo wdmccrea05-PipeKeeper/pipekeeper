@@ -1,3 +1,4 @@
+import {parseInventoryReceipt,inventoryNeedsResolution,inventoryRelevantEdit} from '@/lib/sessionHistory/pipeInventoryAdjustment';
 import PipeSessionDetails from '@/components/session/PipeSessionDetails';
 import { pipeSessionDetails, sessionDetailsDraft } from '@/lib/sessionHistory/sessionDetails';
 import React, { useMemo, useState } from 'react';
@@ -13,13 +14,21 @@ import { Loader2, Save, Trash } from "lucide-react";
 import { prepareLogData, getBowlsUsed, toLocalDateYmd } from "@/components/utils/schemaCompatibility";
 import { useTranslation } from "@/components/i18n/safeTranslation";
 
-export default function SmokingLogEditor({ log, pipes, blends, onSave, onDelete, onCancel, isLoading }) {
+export default function SmokingLogEditor({ log, pipes, blends, onSave, onDelete, onCancel, isLoading, onResolveInventory }) {
   const { t } = useTranslation();
 
+  const [resolving,setResolving]=useState(false);
+  const receipt=parseInventoryReceipt(log);
+  const unresolved=inventoryNeedsResolution(log);
+  const resolve=async manual=>{
+    if(!window.confirm(manual?'Confirm that you have checked and, if necessary, corrected the inventory balance. This does not change stock.':'Restore the previous recorded inventory amount? This is only possible if the stock has not changed since the adjustment.'))return;
+    setResolving(true);try{await onResolveInventory?.(manual);}finally{setResolving(false);}
+  };
   const [formData, setFormData] = useState({
      pipe_id: log?.pipe_id || '',
      bowl_variant_id: log?.bowl_variant_id || '',
      blend_id: log?.blend_id || '',
+     container_id: log?.container_id || null,
      bowls_smoked: getBowlsUsed(log) || 1,
      is_break_in: log?.is_break_in || false,
      date: log?.date ? toLocalDateYmd(log.date) : toLocalDateYmd(),
@@ -65,11 +74,22 @@ export default function SmokingLogEditor({ log, pipes, blends, onSave, onDelete,
       date: toLocalDateYmd(formData.date),
       bowls_used: parseInt(formData.bowls_smoked) || 1
     });
-    onSave(logData);
+    if (unresolved && inventoryRelevantEdit(log,logData))return;
+    onSave({...logData,container_id:formData.container_id||null,bowl_variant_id:activeBowlId||null});
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {unresolved ? <section className="rounded-xl border border-[#78664b] bg-[#302b25] p-3 text-[#f5f1e7] space-y-2">
+        <h4 className="font-semibold">Inventory adjustment</h4>
+        <p className="text-sm">{receipt.status==='applied' ? `This entry adjusted the recorded inventory by ${receipt.quantity_grams} g (${receipt.source}).` : 'The previous inventory adjustment needs review.'} Notes and duration can still be edited. Resolve the adjustment before changing the linked items or quantity, or deleting this entry.</p>
+        {receipt.reason && <p className="text-sm">{receipt.reason}</p>}
+        <div className="flex flex-wrap gap-2">
+          {receipt.status==='applied' && <Button type="button" variant="outline" disabled={resolving||isLoading} onClick={()=>resolve(false)}>Undo recorded adjustment</Button>}
+          <Button type="button" variant="outline" disabled={resolving||isLoading} onClick={()=>resolve(true)}>Mark inventory reviewed</Button>
+        </div>
+      </section> : !receipt ? <p className="text-xs text-[#e0d8c8]">No inventory adjustment receipt is available. Editing or deleting this older entry will not change stock.</p> : <p className="text-xs text-[#e0d8c8]">Inventory was resolved. Further edits affect the journal only; update stock separately if needed.</p>}
+
       <div className="space-y-2">
         <Label className="text-[#E0D8C8]">{t("smokingLog.pipe")}</Label>
         <Select value={formData.pipe_id} onValueChange={(v) => setFormData({ ...formData, pipe_id: v, bowl_variant_id: '' })}>
@@ -110,7 +130,7 @@ export default function SmokingLogEditor({ log, pipes, blends, onSave, onDelete,
 
       <div className="space-y-2">
          <Label className="text-[#E0D8C8]">{t("smokingLog.tobaccoBlend")}</Label>
-         <Select value={formData.blend_id} onValueChange={(v) => setFormData({ ...formData, blend_id: v })}>
+         <Select value={formData.blend_id} onValueChange={(v) => setFormData({ ...formData, blend_id: v, container_id: null })}>
            <SelectTrigger>
            <SelectValue placeholder={t("smokingLog.selectBlend")} />
            </SelectTrigger>
@@ -169,7 +189,7 @@ export default function SmokingLogEditor({ log, pipes, blends, onSave, onDelete,
             variant="outline" 
             className="text-rose-600 hover:bg-rose-50"
             onClick={onDelete}
-            disabled={isLoading}
+            disabled={isLoading || resolving || unresolved}
           >
             <Trash className="w-4 h-4 mr-2" />
             {t("common.delete")}
@@ -181,7 +201,7 @@ export default function SmokingLogEditor({ log, pipes, blends, onSave, onDelete,
         </Button>
         <Button 
           type="submit" 
-          disabled={!formData.pipe_id || !formData.blend_id || isLoading}
+          disabled={!formData.pipe_id || !formData.blend_id || isLoading || resolving || (unresolved && inventoryRelevantEdit(log,{...formData,bowls_used:formData.bowls_smoked}))}
           className="bg-orange-600 hover:bg-orange-700"
         >
           {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
