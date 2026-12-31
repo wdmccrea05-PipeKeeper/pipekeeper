@@ -31,6 +31,7 @@ import {
   total,
 } from "./reportModel";
 import { sessionsByMonth, usageByItem } from "./reportUsage";
+import { analyzeBlendCoverage } from "./blendCoverage";
 import { analyzeSpecializations } from "./specializationAnalysis";
 
 const CONDITION_ORDER = ["Mint", "Excellent", "Very Good", "Good", "Fair", "Poor", "Estate - Unrestored", "Unknown"];
@@ -287,6 +288,8 @@ const specialization = {
   modules: ["pipe"],
   compute: analyzeSpecializations,
 };
+
+const blendCoverage = {id:"blend-coverage",order:5.1,group:"Collection practice",title:"Blend Coverage & Specialization Review",description:"A blend-first register of every modeled relationship, underrepresented blend records, duplicate ranking sets and evidence-backed catalog scenarios.",modules:["pipe"],compute:analyzeBlendCoverage};
 
 const pairing = {
   id: "pairing",
@@ -817,6 +820,7 @@ export const CORE_REPORTS = Object.freeze([
   characteristics,
   specialization,
   pairing,
+  blendCoverage,
   preferences,
   discovery,
   overlooked,

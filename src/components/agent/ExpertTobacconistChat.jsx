@@ -39,6 +39,8 @@ import { routeCuratorRequest } from '@/lib/curator/curatorRequestRouter.js';
 import { restoreAppGuidance } from '@/lib/curator/curatorAppGuidance.js';
 import { getCanonicalUserProfile } from '@/utils/getCanonicalUserProfile';
 import { catalogPreferences } from '@/lib/collection/pipeCatalogPreferences';
+import { isBlendCoverageRequest } from '@/lib/reports/blendCoverage';
+import { buildReportContext, runReport } from '@/lib/reports/reportCatalog';
 import { collectionClassificationScope, buildCollectionClassificationReview } from '@/lib/curator/collectionClassificationReview.js';
 import { detectPurchaseBoundaryRequest } from '@/lib/curator/curatorGrounding.js';
 import { loadStrategyRecords } from '@/lib/reports/strategyData.js';
@@ -1916,7 +1918,41 @@ export default function ExpertTobacconistChat({
         return;
       }
 
-      // Collection-wide review is not an unresolved single-record request.
+      // Blend-first coverage, rather than repeating independent pipe top fives.
+      if (isBlendCoverageRequest(text) && !detectPurchaseBoundaryRequest(text)) {
+        if (!activeModules?.pipekeeper) {
+          setMessages(prev=>[...prev,{id:`assistant-${Date.now()}`,role:'assistant',content:'PipeKeeper is not enabled for this account.'}]);
+          return;
+        }
+        try {
+          const account=await base44.auth.me();
+          const data=await loadStrategyRecords(base44.entities,account,activeModules,'pipekeeper');
+          const prefs=await getCanonicalUserProfile({userId:account.id,userEmail:account.email});
+          const result=runReport('blend-coverage',buildReportContext({data,userProfile:catalogPreferences(account,prefs?.profile)}));
+          if(cancelRef.current)return;
+          const rows=result.tables.find(t=>t.id==='every-blend')?.rows||[];
+          const scenarios=result.tables.find(t=>t.id==='coverage-scenarios')?.rows||[];
+          const clean=v=>String(v??'—').replace(/[|\r\n]/g,' ');
+          const content=result.empty||['### Blend Coverage & Specialization Review',result.insights.map(i=>i.text).join(' '),'**Every blend record:** highest modeled association, including ties, with historical frequency kept separate.','| Blend | Coverage | Highest modeled pipe record | Score | Alternate catalog view |\n|---|---|---|---|---|\n'+rows.map(r=>'| '+[r.name,r.category,r.bestPipe,r.score==null?'Not evaluated':r.score.toFixed(1),r.secondary].map(clean).join(' | ')+' |').join('\n'),'### Duplicate ranking groups and hypothetical classifications',scenarios.length?scenarios.map(s=>'- **'+clean(s.name)+'**: '+clean(s.from)+' → '+clean(s.to)+'; additional represented records: '+clean(s.gained)+'. '+s.evidence).join('\n'):'No no-loss, history-supported catalog changes established. Review the full report for the group evidence.',result.disclosures.join(' ')].join('\n\n');
+          const actions=scenarios.flatMap(s=>{
+            const pipe=data.pipes.find(p=>p.id===s.id);
+            const [action]=buildSpecializationActions({pipe,review:{alternatives:[{classification:s.to,confidence:'low',basis:'independent catalog scenario',rationale:s.evidence}]}});
+            if(!action)return [];
+            action.title='Review catalog classification for '+s.name;
+            action.defaultSelected=false;
+            action.targets[0].expected={focus:s.expected};
+            action.targets[0].patch={focus:s.next};
+            action.alternatives=action.alternatives.map(a=>({...a,patch:{focus:s.next}}));
+            return [action];
+          });
+          setMessages(prev=>[...prev,{id:`assistant-${Date.now()}`,role:'assistant',content,report:{reportId:'blend-coverage',title:result.title,route:'/ReportingCenter?report=blend-coverage&module=pipekeeper'},...(actions.length?{actions,actionState:'idle',actionResult:null,...initialActionState(actions)}:{})}]);
+        } catch {
+          if(!cancelRef.current)setMessages(prev=>[...prev,{id:`assistant-${Date.now()}`,role:'assistant',content:'I could not retrieve or evaluate the complete collection. Please retry.',retryText:text}]);
+        }
+        return;
+      }
+
+
       const classificationScope = collectionClassificationScope(text);
       if (classificationScope && !detectPurchaseBoundaryRequest(text)) {
         try {

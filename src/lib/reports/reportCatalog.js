@@ -126,7 +126,7 @@ export function scopeReportContext(context, definition) {
   for (const name of ["humidorReadings","humidorMaintenance"]) sources[name]=(sources[name]||[]).filter(entry=>storageIds.has(entry.humidor_id));
   const usage = context.usage.filter(entry=>ids[entry.module]?.has(entry.itemId));
   let pairing = context.pairing;
-  if (["specialization","pairing","strategy","discovery"].includes(definition.id) && context.data) {
+  if (["specialization","pairing","strategy","discovery","blend-coverage"].includes(definition.id) && context.data) {
     const rawPipes=selectActivePipes(context.data.pipes).filter(pipe=>ids.pipe.has(pipe.id) && (definition.id === "pairing" || (pipe.ai_excluded !== true && (!pipe.lifecycle_status || pipe.lifecycle_status === "active"))));
     const inventory = new Map(items.filter(item=>item.module==="tobacco").map(item=>[item.id,item.quantity]));
     const rawBlends=selectActiveBlends(context.data.blends).filter(blend=>ids.tobacco.has(blend.id) && inventory.get(blend.id)>0 && (!blend.lifecycle_status || blend.lifecycle_status === "active"));

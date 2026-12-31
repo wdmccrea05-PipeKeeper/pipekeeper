@@ -9,11 +9,13 @@
  * report result. When a figure is missing, Curator says so instead of guessing.
  */
 
+import { BLEND_COVERAGE_INTENT } from "@/lib/reports/blendCoverage";
 import { getReport, REPORTS, runReport } from "@/lib/reports/reportCatalog";
 import { MODULE_LABELS } from "@/lib/reports/reportModel";
 
 export const STRATEGY_INTENT = /(?:biggest|main|largest|most important) gap(?:s)? (?:in|with) (?:my|the) collection|collection (?:strategy|optimi[sz]ation|gaps?|diversity|redundancy|balance)|coverage gaps?|speciali[sz]ation gaps?|diversity gaps?|redundan(?:cy|t)|underrepresented|strategy report|optimi[sz]ation report/i;
 const INTENTS = [
+  { reportId: "blend-coverage", pattern: BLEND_COVERAGE_INTENT },
   { reportId: "strategy", pattern: STRATEGY_INTENT },
   { reportId: "overlooked", pattern: /overlook|forgotten|neglect|not (used|logged|opened)/i },
   { reportId: "documentation", pattern: /document|completeness|missing (field|information)|gaps?/i },

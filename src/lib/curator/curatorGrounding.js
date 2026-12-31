@@ -9,6 +9,7 @@
  * Pure functions only — no fetching, no rendering.
  */
 
+import { isBlendCoverageRequest } from '@/lib/reports/blendCoverage';
 import { isWithinBoundaries } from '@/lib/collection/boundaries.js';
 import { STRATEGY_INTENT, explainReport } from '@/lib/curator/curatorReporting.js';
 import { DEFAULT_FILTERS } from '@/lib/reports/reportModel';
@@ -200,6 +201,7 @@ const REPORT_INTENTS = [
 /** Detect a request to produce a report conversationally. */
 export function detectReportRequest(text) {
   const value = String(text || '');
+  if(isBlendCoverageRequest(value))return {report:"coverage",reportId:"blend-coverage",title:getReport("blend-coverage").title,route:"/ReportingCenter?report=blend-coverage&module=pipekeeper",module:"pipekeeper",question:value};
   const isStrategy=STRATEGY_INTENT.test(value) && /\b(report|show|analy[sz]e|review|explain|what|where|which|do i|identify|assess)\b/i.test(value) && !/\b(change|set|update|edit|assign|remove|merge)\b/i.test(value);
   if(isStrategy){
     const module=/\b(pipekeeper|pipes?|tobacco|blends?)\b/i.test(value)?"pipekeeper":/\b(whiskeykeeper|whiskey|whisky|bourbon)\b/i.test(value)?"whiskeykeeper":/\b(cigarkeeper|cigars?)\b/i.test(value)?"cigarkeeper":/\b(winekeeper|wines?)\b/i.test(value)?"winekeeper":null;
