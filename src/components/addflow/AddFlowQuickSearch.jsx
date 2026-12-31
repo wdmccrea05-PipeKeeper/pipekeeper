@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { ArrowLeft, ChevronRight, Globe, Loader2, PenLine, Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { useTranslation } from '@/components/i18n';
 import { searchForRecord } from '@/lib/search/unifiedSearchService';
 
 const PLACEHOLDERS = {
@@ -65,6 +66,7 @@ function descriptionFor(item) {
 const MIN_CHARS = 2;
 
 export default function AddFlowQuickSearch({ itemType, typeLabel, onBack, onSelect, onManual }) {
+  const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
@@ -238,14 +240,14 @@ export default function AddFlowQuickSearch({ itemType, typeLabel, onBack, onSele
           <div className="flex flex-col gap-2">
             {hasReferenceResults && (
               <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-                <p className="text-xs" style={{ color: '#E0D8C8' }}>Verified catalog matches. Select the model or edition you own.</p>
+                <p className="text-xs" style={{ color: '#E0D8C8' }}>{t('catalogName.matchHint')}</p>
                 <button
                   type="button"
                   onClick={() => performSearch(lastSearchedQueryRef.current, { wider: true })}
                   className="text-xs font-semibold underline underline-offset-2"
                   style={{ color: '#D4A574' }}
                 >
-                  Search more sources
+                  {t('catalogName.moreSources')}
                 </button>
               </div>
             )}

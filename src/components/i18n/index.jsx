@@ -13,6 +13,7 @@ import pl from './locales/pl.jsx';
 import ja from './locales/ja.jsx';
 import zhHans from './locales/zh-Hans.jsx';
 import { homeTranslations } from './homeContent.jsx';
+import { catalogNameTranslations } from './locales/catalogName.jsx';
 import { insightsTranslations } from './insightsContent.jsx';
 import { storyWineTranslations } from './storyWineTranslations.jsx';
 import enCollectionIntelligence from './locales/en.collectionIntelligence.jsx';
@@ -214,7 +215,8 @@ function logMissingI18nKey(lang, key, source = 'locale') {
 export const translations = Object.fromEntries(Object.entries(rawLocales).map(([lang, pack]) => {
   const withDocs = deepMerge(pack, docsLocales[lang] || {});
   const withHome = deepMerge(withDocs, homeTranslations[lang] || {});
-  const withInsights = deepMerge(withHome, insightsTranslations[lang] || {});
+  const withCatalogName = deepMerge(withHome, catalogNameTranslations[lang] || {});
+  const withInsights = deepMerge(withCatalogName, insightsTranslations[lang] || {});
   const withStoryWine = deepMerge(withInsights, storyWineTranslations[lang] || {});
   const withDocsCurrent = deepMerge(withStoryWine, docsCurrentTranslations[lang] || {});
   const withIntel = deepMerge(withDocsCurrent, {

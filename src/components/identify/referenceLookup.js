@@ -98,6 +98,287 @@ function nameIdentity(value) {
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+// Allowed values mirror the persisted entity schemas. Preserve manufacturer
+// terminology in evidence rather than substituting a guessed classification.
+const RECORD_ENUMS = {
+  "pipe": {
+    "shape": [
+      "Billiard",
+      "Bent Billiard",
+      "Apple",
+      "Bent Apple",
+      "Dublin",
+      "Bent Dublin",
+      "Bulldog",
+      "Rhodesian",
+      "Canadian",
+      "Liverpool",
+      "Lovat",
+      "Lumberman",
+      "Prince",
+      "Author",
+      "Brandy",
+      "Pot",
+      "Tomato",
+      "Egg",
+      "Acorn",
+      "Pear",
+      "Cutty",
+      "Devil Anse",
+      "Hawkbill",
+      "Diplomat",
+      "Poker",
+      "Cherrywood",
+      "Duke",
+      "Don",
+      "Tankard",
+      "Churchwarden",
+      "Nosewarmer",
+      "Vest Pocket",
+      "MacArthur",
+      "Calabash",
+      "Reverse Calabash",
+      "Cavalier",
+      "Freehand",
+      "Blowfish",
+      "Volcano",
+      "Horn",
+      "Nautilus",
+      "Tomahawk",
+      "Bullmoose",
+      "Bullcap",
+      "Oom Paul (Hungarian)",
+      "Tyrolean",
+      "Unknown",
+      "Other"
+    ],
+    "bowl_style": [
+      "Cylindrical (Straight Wall)",
+      "Conical (Tapered)",
+      "Rounded / Ball",
+      "Oval / Egg",
+      "Squat / Pot",
+      "Chimney (Tall)",
+      "Paneled",
+      "Faceted / Multi-Panel",
+      "Horn-Shaped",
+      "Freeform",
+      "Unknown"
+    ],
+    "shank_shape": [
+      "Round",
+      "Diamond",
+      "Square",
+      "Oval",
+      "Paneled / Faceted",
+      "Military / Army Mount",
+      "Freeform",
+      "Unknown"
+    ],
+    "bend": [
+      "Straight",
+      "1/4 Bent",
+      "1/2 Bent",
+      "3/4 Bent",
+      "Full Bent",
+      "S-Bend",
+      "Unknown"
+    ],
+    "size_class": [
+      "Vest Pocket",
+      "Small",
+      "Standard",
+      "Large",
+      "Magnum / XL",
+      "Churchwarden",
+      "MacArthur",
+      "Unknown"
+    ],
+    "bowl_material": [
+      "Briar",
+      "Cherry Wood",
+      "Clay",
+      "Corn Cob",
+      "Meerschaum",
+      "Morta",
+      "Olive Wood",
+      "Other"
+    ],
+    "stem_material": [
+      "Acrylic",
+      "Amber",
+      "Bone",
+      "Cumberland",
+      "Ebonite",
+      "Horn",
+      "Lucite",
+      "Other",
+      "Vulcanite"
+    ],
+    "finish": [
+      "Carved",
+      "Natural",
+      "Other",
+      "Partially Rusticated",
+      "Rusticated",
+      "Sandblast",
+      "Smooth"
+    ]
+  },
+  "blend": {
+    "blend_type": [
+      "American",
+      "Aromatic",
+      "Balkan",
+      "Burley",
+      "Burley-based",
+      "Cavendish",
+      "Codger Blend",
+      "Dark Fired Kentucky",
+      "English",
+      "English Aromatic",
+      "English Balkan",
+      "Full English/Oriental",
+      "Kentucky",
+      "Lakeland",
+      "Latakia Blend",
+      "Navy Flake",
+      "Oriental/Turkish",
+      "Other",
+      "Perique",
+      "Shag",
+      "Virginia",
+      "Virginia/Burley",
+      "Virginia/Oriental",
+      "Virginia/Perique"
+    ],
+    "cut": [
+      "Broken Flake",
+      "Coin",
+      "Crumble Cake",
+      "Cube Cut",
+      "Flake",
+      "Other",
+      "Plug",
+      "Ready Rubbed",
+      "Ribbon",
+      "Rope",
+      "Shag",
+      "Twist"
+    ],
+    "strength": [
+      "Full",
+      "Medium",
+      "Medium-Full",
+      "Mild",
+      "Mild-Medium"
+    ],
+    "production_status": [
+      "Current Production",
+      "Discontinued",
+      "Limited Edition",
+      "Vintage"
+    ]
+  },
+  "bottle": {
+    "type": [
+      "Single Malt",
+      "Blended Malt",
+      "Single Grain",
+      "Blended Grain",
+      "Blended Whiskey",
+      "Bourbon",
+      "Rye",
+      "Tennessee Whiskey",
+      "Irish Whiskey",
+      "Scotch Whisky",
+      "Other"
+    ],
+    "bottle_size": [
+      "50ml",
+      "100ml",
+      "200ml",
+      "375ml",
+      "500ml",
+      "700ml",
+      "750ml",
+      "1L",
+      "1.75L",
+      "Other"
+    ]
+  },
+  "cigar": {
+    "body": [
+      "mild",
+      "mild_medium",
+      "medium",
+      "medium_full",
+      "full"
+    ],
+    "strength": [
+      "mild",
+      "mild_medium",
+      "medium",
+      "medium_full",
+      "full"
+    ],
+    "production_status": [
+      "regular_production",
+      "limited",
+      "discontinued",
+      "seasonal",
+      "unknown"
+    ],
+    "release_type": [
+      "regular",
+      "limited_edition",
+      "annual_release",
+      "special_release",
+      "collaboration"
+    ]
+  },
+  "wine": {
+    "style": [
+      "red",
+      "white",
+      "rosé",
+      "sparkling",
+      "dessert",
+      "fortified",
+      "orange",
+      "other"
+    ]
+  }
+};
+function schemaSafeModelFields(raw, itemType, detailSentences) {
+  for (const [field, allowed] of Object.entries(RECORD_ENUMS[itemType])) {
+    if (raw[field] === undefined) continue;
+    const published = raw[field];
+    let mapped = typeof published === 'string' ? allowed.find(value => nameIdentity(value) === nameIdentity(published)) : undefined;
+    if (itemType === 'pipe' && field === 'bend' && nameIdentity(published) === 'half bent') mapped = '1/2 Bent';
+    if (mapped !== published) {
+      detailSentences.push('Published ' + field.replaceAll('_', ' ') + ': ' + published + '.');
+    }
+    if (mapped === undefined) delete raw[field];
+    else raw[field] = mapped;
+  }
+  const numericFields = {
+    pipe: ['length_mm','weight_grams','bowl_height_mm','bowl_width_mm','bowl_diameter_mm','bowl_depth_mm'],
+    bottle: ['age','abv'],
+    cigar: ['length_inches','ring_gauge'],
+    wine: ['vintage','abv'],
+    blend: [],
+  }[itemType];
+  for (const field of numericFields) {
+    if (raw[field] === undefined) continue;
+    const value = raw[field];
+    const min = (field === 'age' || field === 'abv') ? 0 : Number.MIN_VALUE;
+    if (typeof value === 'number' && Number.isFinite(value) && value >= min && (field !== 'abv' || value <= 100)) continue;
+    detailSentences.push('Published ' + field.replaceAll('_', ' ') + ': ' + value + '.');
+    delete raw[field]; // do not guess units or parse undocumented numeric values
+  }
+}
+
 function safeNameResult(row, itemType, query) {
   if (!row || typeof row.id !== 'string' || typeof row.verified_at !== 'string') return null;
   const candidate = safeReferenceCandidate(row, itemType, '');
@@ -136,10 +417,13 @@ function safeNameResult(row, itemType, query) {
     raw.evidence_used = [datedSource + ': ' + reference.sourceUrl];
   }
   if (itemType === 'bottle' && specs.edition) detailSentences.push('Published edition: ' + specs.edition + '.');
-  if (itemType === 'blend' && Array.isArray(row.specifications?.components)) {
-    const components = row.specifications.components;
-    if (components.length <= 20 && components.every(value => typeof value === 'string' && value.trim() && value.length <= 100))
-      detailSentences.push('Published components: ' + components.join(', ') + '.');
+  if (itemType === 'blend') {
+    const components = row.specifications?.components ?? row.specifications?.tobacco_components;
+    if (Array.isArray(components) && components.length > 0 && components.length <= 20 &&
+        components.every(value => typeof value === 'string' && value.trim() && value.length <= 100)) {
+      raw.tobacco_components = [...new Set(components.map(value => value.trim()))];
+      detailSentences.push('Published components: ' + raw.tobacco_components.join(', ') + '.');
+    }
   }
   if (itemType === 'cigar') {
     if (specs.factory) detailSentences.push('Published factory: ' + specs.factory + '.');
@@ -149,6 +433,7 @@ function safeNameResult(row, itemType, query) {
     ].filter(Boolean);
     if (dimensions.length) detailSentences.push('Published dimensions: ' + dimensions.join(', ') + '.');
   }
+  schemaSafeModelFields(raw, itemType, detailSentences);
   detailSentences.push('Verified catalog reference: ' + datedSource + '. ' + reference.sourceUrl);
   detailSentences.push('Review the model and variant against your own item.');
   raw.description = detailSentences.join(' ');

@@ -35,6 +35,12 @@ function documentedModelFields(itemType, result) {
   if (!result?._reference?.id) return {};
   const positive = value => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
   const oneOf = (value, allowed) => allowed.includes(value) ? value : undefined;
+  if (itemType === 'blend') return {
+    tobacco_components: Array.isArray(result.tobacco_components) &&
+      result.tobacco_components.length > 0 && result.tobacco_components.length <= 20 &&
+      result.tobacco_components.every(value => typeof value === 'string' && value.trim() && value.length <= 100)
+        ? [...new Set(result.tobacco_components.map(value => value.trim()))] : undefined,
+  };
   if (itemType === 'pipe') return {
     ...Object.fromEntries(['length_mm', 'weight_grams', 'bowl_height_mm', 'bowl_width_mm', 'bowl_diameter_mm', 'bowl_depth_mm'].map(key => [key, positive(result[key])])),
     bowlStyle: oneOf(result.bowl_style, ['Cylindrical (Straight Wall)', 'Conical (Tapered)', 'Rounded / Ball', 'Oval / Egg', 'Squat / Pot', 'Chimney (Tall)', 'Paneled', 'Faceted / Multi-Panel', 'Horn-Shaped', 'Freeform']),
@@ -56,6 +62,7 @@ function documentedModelFields(itemType, result) {
 export function buildRecord(itemType, result) {
   const clean = (v) => (v !== null && v !== undefined && v !== '') ? v : undefined;
   if (itemType === 'blend') return {
+    ...documentedModelFields(itemType, result),
     name: result.name,
     manufacturer: clean(result.manufacturer),
     blend_type: clean(result.blend_type),

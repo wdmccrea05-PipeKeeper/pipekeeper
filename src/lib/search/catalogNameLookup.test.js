@@ -64,6 +64,35 @@ describe('typed Quick Add catalog lookup', () => {
     expect(JSON.parse(request.body)).toEqual({ p_query: 'Example Model 320', p_kind: kind, p_limit: 10 });
   });
 
+  it('keeps exact factory terminology in evidence and only maps schema-supported classifications', async () => {
+    fetch.mockResolvedValueOnce(jsonResponse([{
+      ...verified, maker: 'Savinelli', name: 'Siena 320 KS',
+      specifications: {
+        stem_material: 'Methacrylate', bend: 'Half Bent', size_class: 'King Size',
+        bowl_material: 'Briar', shape: 'Author', finish: 'Smooth', bowl_diameter_mm: 23.6,
+      },
+    }]));
+    const response = await searchForRecord('Savinelli Siena 320 KS', 'pipe');
+    const raw = response.results[0].metadata;
+    expect(raw).toMatchObject({ bend: '1/2 Bent', bowl_material: 'Briar', shape: 'Author', finish: 'Smooth', bowl_diameter_mm: 23.6 });
+    expect(raw).not.toHaveProperty('stem_material');
+    expect(raw).not.toHaveProperty('size_class');
+    expect(raw.description).toContain('Methacrylate');
+    expect(raw.description).toContain('King Size');
+    expect(trackedInvokeLLM).not.toHaveBeenCalled();
+  });
+
+  it('preserves documented blend component arrays as exact catalog facts', async () => {
+    fetch.mockResolvedValueOnce(jsonResponse([{
+      ...verified, kind: 'blend', specifications: { components: ['Virginia', 'Perique'], blend_type: 'Unknown manufacturer category' },
+    }]));
+    const result = await searchForRecord('Example Model 320', 'blend');
+    expect(result.results[0].metadata.tobacco_components).toEqual(['Virginia', 'Perique']);
+    expect(result.results[0].metadata.description).toContain('Published components: Virginia, Perique.');
+    expect(result.results[0].metadata.description).toContain('Unknown manufacturer category');
+    expect(result.results[0].metadata).not.toHaveProperty('blend_type');
+  });
+
   it('preserves ambiguous variants and downgrades confidence, even at a limit of one', async () => {
     fetch.mockResolvedValueOnce(jsonResponse([
       { ...verified, id: 'ks', variant_label: 'KS', specifications: { bowl_depth_mm: 37 } },

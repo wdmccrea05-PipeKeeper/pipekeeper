@@ -26,6 +26,12 @@ describe('verified reference confirmation data', () => {
     expect(pipe.condition).toBeUndefined();
   });
 
+  it('retains verified tobacco components and rejects malformed arrays', () => {
+    expect(buildRecord('blend', { _reference: reference, name: 'Blend', tobacco_components: ['Virginia', 'Perique'] }).tobacco_components).toEqual(['Virginia', 'Perique']);
+    expect(buildRecord('blend', { _reference: reference, name: 'Blend', tobacco_components: ['Virginia', { name: 'Perique' }] }).tobacco_components).toBeUndefined();
+    expect(buildRecord('blend', { name: 'Blend', tobacco_components: ['Virginia'] })).not.toHaveProperty('tobacco_components');
+  });
+
   it('retains documented cigar dimensions and bottle editions', () => {
     expect(buildRecord('cigar', { _reference: reference, name: 'Model', description, length_inches: 5, ring_gauge: 50, factory: 'Factory' })).toMatchObject({
       length_inches: 5, ring_gauge: 50, factory: 'Factory', personal_notes: description,
