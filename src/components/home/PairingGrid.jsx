@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { fetchAllEntities } from "@/lib/base44/fetchAllEntities";
-import { isCatalogComparisonEligible, isStockedCatalogBlend, compareCatalogBlendRows } from "@/lib/collection/catalogPairingScope";
+import { isCatalogComparisonEligible, compareCatalogBlendRows } from "@/lib/collection/catalogPairingScope";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,7 @@ export default function PairingGrid({ user, pipes, blends, profile }) {
   });
 
   const allPipes = useMemo(()=>(pipes || fetchedPipes).filter(isCatalogComparisonEligible),[pipes,fetchedPipes]);
-  const allBlends = useMemo(()=>(blends || fetchedBlends).filter(isStockedCatalogBlend),[blends,fetchedBlends]);
+  const allBlends = useMemo(()=>(blends || fetchedBlends).filter(isCatalogComparisonEligible),[blends,fetchedBlends]);
 
   // ✅ Pairings in your app are stored in PairingMatrix (not AIArtifact)
   const { data: activePairings, isLoading: pairingsLoading } = useQuery({

@@ -97,6 +97,8 @@ export function fingerprintPipe(p) {
 export function fingerprintBlend(b) {
   return {
     id: b?.id ?? null,
+    name: normText(b?.name),
+    manufacturer: normText(b?.manufacturer),
     u: pickUpdated(b),
     ai_excluded: normBool(b?.ai_excluded),
     collector_only: normBool(b?.collector_only),
@@ -150,7 +152,7 @@ export function fingerprintProfile(profile) {
  * Bumping SCORER_VERSION forces every cached PairingMatrix to be regenerated —
  * do that whenever the scoring model itself changes, not just its inputs.
  */
-export const SCORER_VERSION = "4-measured-geometry";
+export const SCORER_VERSION = "5-live-consistency";
 
 export function buildArtifactFingerprint({ pipes = [], blends = [], profile = null }) {
   const payload = {

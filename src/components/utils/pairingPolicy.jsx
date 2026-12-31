@@ -47,7 +47,6 @@
 
 import { base44 } from "@/api/base44Client";
 import { scorePipeBlend } from "@/components/utils/pairingScoreCanonical";
-import { findPairing, getBlendScore } from "@/components/utils/pairingsLookup";
 
 export const PAIRING_MATRIX_QUERY_KEY = "activePairings";
 
@@ -113,20 +112,6 @@ export function resolvePairingScore({
   preferCache = false,
 }) {
   const live = scorePipeBlend(pipe, blend, userProfile);
-
-  if (preferCache && matrix) {
-    const pairing = findPairing(matrix, pipe?.id ?? pipe?.pipe_id, bowlVariantId, pipe?.name);
-    const cached = getBlendScore(pairing, blend?.id ?? blend?.tobacco_id);
-    // A missing entry means "not in cached top-N" — never zero. Fall through.
-    if (cached != null) {
-      return {
-        ...live,
-        score: cached,
-        why: live.why,
-        source: "matrix",
-      };
-    }
-  }
 
   return { ...live, source: "live" };
 }

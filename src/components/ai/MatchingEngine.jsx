@@ -13,7 +13,7 @@ import { regeneratePairingsConsistent } from "@/components/utils/pairingRegenera
 import { scorePipeBlend } from "@/components/utils/pairingScoreCanonical";
 import { pairingMatrixQueryOptions } from "@/components/utils/pairingPolicy";
 import { useTranslation } from "@/components/i18n/safeTranslation";
-import { filterAiEligibleItems } from "@/components/platform/aiEligibility";
+import { isCatalogComparisonEligible } from "@/lib/collection/catalogPairingScope";
 
 export default function MatchingEngine({ pipe, blends = [], isPaidUser }) {
   const { t } = useTranslation();
@@ -56,36 +56,9 @@ export default function MatchingEngine({ pipe, blends = [], isPaidUser }) {
     hasBowls && bowlOptions.length > 0 ? bowlOptions[0].id : null
   );
 
-  const pairingEntry = useMemo(() => {
-    const list = activePairings?.pairings || activePairings?.data?.pairings || [];
-    const pid = String(pipe?.id ?? "");
-
-    const normalizedBowlId =
-      (!activeBowlVariantId || activeBowlVariantId === "main" || activeBowlVariantId === "null")
-        ? null
-        : activeBowlVariantId;
-
-    // Try exact match
-    let found =
-      list.find((p) => String(p.pipe_id) === pid && ((p.bowl_variant_id || null) === normalizedBowlId)) || null;
-
-    // Fallback for main pipe (some older records store bowl_variant_id weirdly)
-    if (!found && !normalizedBowlId) {
-      found = list.find((p) => String(p.pipe_id) === pid && (!p.bowl_variant_id || p.bowl_variant_id === "main" || p.bowl_variant_id === "null")) || null;
-    }
-
-    // Final fallback: match by name if needed
-    if (!found) {
-      const targetName = pipe?.name;
-      found = list.find((p) => p.pipe_name === targetName) || null;
-    }
-
-    return found;
-  }, [activePairings, pipe?.id, pipe?.name, activeBowlVariantId]);
-
   // Filter blends to AI-eligible only
   // NOTE: filterAiEligibleItems already excludes ai_excluded=true and scope="collector_only"
-  const eligibleBlends = useMemo(() => filterAiEligibleItems(blends), [blends]);
+  const eligibleBlends = useMemo(() => blends.filter(isCatalogComparisonEligible), [blends]);
 
   // COMPLETE resolved pipe/bowl record for the canonical scorer.
   const scoredVariant = useMemo(() => {
@@ -98,15 +71,6 @@ export default function MatchingEngine({ pipe, blends = [], isPaidUser }) {
   }, [pipe, activeBowlVariantId]);
 
   const top3 = useMemo(() => {
-    const recs = pairingEntry?.recommendations || pairingEntry?.blend_matches || [];
-    const cached = [...recs]
-      .filter((r) => (r.score ?? 0) > 0)
-      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-      .slice(0, 3);
-    if (cached.length > 0) return cached;
-
-    // No cached entry for this variant — compute live rather than showing
-    // nothing, which users read as "no compatible tobaccos".
     if (!scoredVariant) return [];
     return eligibleBlends
       .map((b) => {
@@ -116,7 +80,7 @@ export default function MatchingEngine({ pipe, blends = [], isPaidUser }) {
       .filter((r) => r.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 3);
-  }, [pairingEntry, scoredVariant, eligibleBlends, userProfile]);
+  }, [scoredVariant, eligibleBlends, userProfile]);
 
   const [selectedBlendId, setSelectedBlendId] = useState("");
   const selectedBlend = useMemo(() => eligibleBlends.find((b) => String(b.id) === String(selectedBlendId)) || null, [eligibleBlends, selectedBlendId]);
@@ -124,21 +88,9 @@ export default function MatchingEngine({ pipe, blends = [], isPaidUser }) {
   const selectedBlendScore = useMemo(() => {
     if (!selectedBlend) return null;
 
-    const recs = pairingEntry?.recommendations || pairingEntry?.blend_matches || [];
-    const sid = String(selectedBlend.id);
-
-    const hit = recs.find((r) =>
-      String(r.tobacco_id ?? "") === sid ||
-      String(r.blend_id ?? "") === sid ||
-      String(r.id ?? "") === sid
-    );
-    if (hit?.score != null) return hit.score;
-
-    // Absence from the cached matrix means "not in the cached top-N", never
-    // "incompatible". Fall back to the canonical live score (policy rule R1).
     if (!scoredVariant) return null;
     return scorePipeBlend(scoredVariant, selectedBlend, userProfile).score;
-  }, [pairingEntry, selectedBlend, scoredVariant, userProfile]);
+  }, [selectedBlend, scoredVariant, userProfile]);
 
   if (!isPaidUser) {
     return (
