@@ -18,12 +18,12 @@ import {useEnabledModules} from '@/components/hooks/useEnabledModules';
 export default function HelpCenter() {
   const { t } = useTranslation();
   const { user, subscription } = useCurrentUser();
-  const location=useLocation(), requested=new URLSearchParams(location.search).get('beginner');
+  const location=useLocation(), requested=new URLSearchParams(location.search).get('beginner'), articleId=new URLSearchParams(location.search).get('article');
   const {enabled,isLoading:modulesLoading}=useEnabledModules();
   const guides=beginnerModules(enabled);
   const [activeTab, setActiveTab] = useState(()=>requested?'beginners':'tutorials');
   const [guide,setGuide]=useState(requested);
-  useEffect(()=>{if(requested){setActiveTab('beginners');setGuide(requested);}},[requested]);
+  useEffect(()=>{if(requested){setActiveTab('beginners');setGuide(requested);}else if(articleId)setActiveTab('tutorials');},[requested,articleId]);
   const activeGuide=guides.includes(guide)?guide:guides[0];
 
   return (
@@ -109,7 +109,7 @@ export default function HelpCenter() {
           <TabsContent value="beginners" className="space-y-4 min-w-0">
             <h2 className="text-xl font-bold text-[#F5F1E7]">{t("beginner.tab","Beginner guides")}</h2>
             <p className="text-sm text-[#D7C9B2]">Learn collection terminology and explore the tools in your enabled modules. These guides are optional and can be revisited at any time.</p>
-            {modulesLoading?<p className="text-[#D7C9B2]">Loading your modules…</p>:guides.length?<><div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{guides.map(m=><button type="button" key={m} aria-pressed={activeGuide===m} onClick={()=>setGuide(m)} className={'text-left rounded-xl border p-3 min-h-11 text-[#F5F1E7] '+(m===activeGuide?'border-[#d4a574] bg-[#b48c4b]/20':'border-[#b48c4b]/30')}>{t('beginner.'+m+'.title',BEGINNER_GUIDES[m].title)}</button>)}</div><BeginnerGuide key={activeGuide+':'+(user?.id||user?.email||'guest')} module={activeGuide} account={user}/></>:<p className="text-[#D7C9B2]">Enable a collection module in <Link className="underline" to="/Profile">Profile</Link> to open its guided checklist.</p>}
+            {modulesLoading?<p className="text-[#D7C9B2]">Loading your modules…</p>:guides.length?<><div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{guides.map(m=><button type="button" key={m} aria-pressed={activeGuide===m} onClick={()=>setGuide(m)} className={'text-left rounded-xl border p-3 min-h-11 text-[#F5F1E7] '+(m===activeGuide?'border-[#d4a574] bg-[#b48c4b]/20':'border-[#b48c4b]/30')}>{t('beginner.'+m+'.title',BEGINNER_GUIDES[m].title)}</button>)}</div>{guide&&!guides.includes(guide)&&<p className="text-amber-200 text-sm">That module is not enabled. Choose an available module below or manage modules in Profile.</p>}<BeginnerGuide key={activeGuide+':'+(user?.id||user?.email||'guest')} module={activeGuide} account={user}/></>:<p className="text-[#D7C9B2]">Enable a collection module in <Link className="underline" to="/Profile">Profile</Link> to open its guided checklist.</p>}
           </TabsContent>
           {/* Tutorials Tab */}
           <TabsContent value="tutorials" className="space-y-6">
@@ -120,8 +120,8 @@ export default function HelpCenter() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                {user && subscription ? (
-                  <TutorialSelector user={user} subscription={subscription} />
+                {user ? (
+                  <TutorialSelector user={user} subscription={subscription} initialArticleId={articleId}/>
                 ) : (
                   <p className="text-[#D7C9B2]/70">
                     {t('help.loginForTutorials', 'Sign in to access personalized tutorials')}

@@ -1,3 +1,4 @@
+import ProductHelpUpdates from '@/components/help/ProductHelpUpdates';
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/components/utils/createPageUrl";
@@ -73,6 +74,7 @@ export default function FAQFull() {
           </div>
         </div>
 
+        <ProductHelpUpdates mode="faq"/>
         <Section title={t("helpCenter.topicGeneral")}>
           <Q id="verification-help" q={t("verificationHelp.pageTitle")}>
             <div className="space-y-3">

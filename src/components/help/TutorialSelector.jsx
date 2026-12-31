@@ -110,12 +110,13 @@ function ArticleDetail({ article, onBack }) {
   );
 }
 
-export default function TutorialSelector({ user, subscription }) {
+export default function TutorialSelector({ user, subscription, initialArticleId }) {
   const { t } = useTranslation();
-  const [selectedArticle, setSelectedArticle] = useState(null);
+  const [selectedArticle, setSelectedArticle] = useState(()=>getArticleById(initialArticleId));
 
   const activeModules = useMemo(() => detectActiveModules(user, subscription), [user, subscription]);
 
+  useEffect(()=>{if(initialArticleId)setSelectedArticle(getArticleById(initialArticleId));},[initialArticleId]);
   // Listen for navigation events from search/AI
   useEffect(() => {
     const handler = (e) => {

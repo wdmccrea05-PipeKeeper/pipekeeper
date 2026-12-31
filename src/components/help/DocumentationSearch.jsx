@@ -1,3 +1,4 @@
+import {useNavigate} from 'react-router-dom';
 import React, { useState, useMemo } from 'react';
 import { Search, X, BookOpen, ChevronRight } from 'lucide-react';
 import { useTranslation } from '@/components/i18n/safeTranslation';
@@ -8,6 +9,8 @@ const MODULE_LABEL = {
   pipekeeper: 'PipeKeeper',
   whiskeykeeper: 'WhiskeyKeeper',
   curator: 'Curator',
+  cigarkeeper:'CigarKeeper',
+  winekeeper:'WineKeeper',
 };
 
 const MODULE_COLOR = {
@@ -19,6 +22,10 @@ const MODULE_COLOR = {
 
 // Top question shortcuts shown when the input is empty / focused
 const TOP_QUESTIONS = [
+  {label:'For new pipe smokers',query:'new pipe smoker'},
+  {label:'For new cigar smokers',query:'new cigar smoker'},
+  {label:'Whiskey basics',query:'whiskey basics'},
+  {label:'Wine basics',query:'wine basics'},
   { label: 'How do I use the Curator?', query: 'how do i use the curator' },
   { label: 'How do I log a tasting?', query: 'log tasting' },
   { label: 'How do I add a pipe?', query: 'add pipe' },
@@ -28,6 +35,7 @@ const TOP_QUESTIONS = [
 
 export default function DocumentationSearch({ fullPage = false }) {
   const { t } = useTranslation();
+  const navigate=useNavigate();
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
 
@@ -49,9 +57,7 @@ export default function DocumentationSearch({ fullPage = false }) {
   const showDropdown = focused && (query.length >= 2 || !query);
 
   const handleSelect = (article) => {
-    window.dispatchEvent(new CustomEvent('help:navigate', {
-      detail: { type: 'article', module: article.module, id: article.id }
-    }));
+    navigate('/HelpCenter?article='+encodeURIComponent(article.id));
     setQuery('');
     setFocused(false);
   };

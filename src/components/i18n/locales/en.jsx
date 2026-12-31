@@ -889,18 +889,19 @@ export default {
     // Sessions
     logSessionQ: "How do I log a smoking session?",
     logSessionSteps: [
-      "Tap 'Log Session' from PipeKeeper or use Quick Launch from the Hub.",
+      "Tap 'Log Session' from PipeKeeper or use Record Session from the Hub.",
+      "Optional: tap Start timer at the top. Pause, resume, reset, minimize or tap Done to return the elapsed duration. You can enter minutes manually or leave it blank.",
       "Select the pipe you used (or choose an external pipe).",
       "Select the tobacco blend you smoked (or choose an external blend).",
       "For system pipes (e.g. Falcon), select which interchangeable bowl was used.",
       "Set the date and number of bowls.",
-      "Add optional notes about the session.",
-      "Tap Save to record the session."
+      "Add optional rating, quantity, condition, residual aroma and notes; review opened-stock adjustment if enabled.",
+      "Tap Log Session to save only after checking the record."
     ],
     viewLogsQ: "How do I view my smoking history?",
     viewLogsSteps: [
-      "Go to PipeKeeper → Insights tab.",
-      "Scroll down to the Smoking Log section.",
+      "Open Session History from PipeKeeper.",
+      "Choose the Pipe module and the desired date.",
       "All logged sessions are listed with pipe, blend, date, and notes.",
       "Use the filters to narrow by pipe, blend, or date range."
     ],
@@ -908,8 +909,8 @@ export default {
     streaksSteps: [
       "Every session you log is added to your history.",
       "The Insights page shows your total session count and most-used combinations.",
-      "Session data also powers AI pairing recommendations and the Curator's Plan Session action.",
-      "The more sessions you log, the more accurate your personalized recommendations become."
+      "History documents past observations separately from catalog scores.",
+      "Missing duration or notes are unknown; no new sessions are required to review your collection."
     ],
 
     // Measurements
@@ -952,10 +953,10 @@ export default {
     generatePairingsQ: "How do I generate AI pipe-tobacco pairings?",
     generatePairingsSteps: [
       "Go to PipeKeeper → Insights → Pairings.",
-      "If pairings show 'out of date', tap 'Regenerate Pairings'.",
-      "The AI analyses your pipes, blends, session history, and preferences.",
-      "Pairings are displayed as cards with a pipe, recommended blend, and explanation.",
-      "Tap any card to open the pipe or blend detail page."
+      "Basic displays top-three modeled catalog comparisons; Advanced gives additional detail.",
+      "Review recorded geometry, specialization, blend properties, preferences and evidence confidence.",
+      "Open Balancing & Specialization, choose a goal and generate suggestions.",
+      "Review the before/after comparison, history cautions and affected records; confirm only the changes you want."
     ],
     identifyPipeQ: "How do I identify a pipe using AI?",
     identifyPipeSteps: [

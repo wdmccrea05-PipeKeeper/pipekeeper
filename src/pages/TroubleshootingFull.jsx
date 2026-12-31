@@ -1,3 +1,4 @@
+import ProductHelpUpdates from '@/components/help/ProductHelpUpdates';
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/components/utils/createPageUrl";
@@ -89,6 +90,7 @@ export default function TroubleshootingFull() {
           </div>
         </div>
 
+        <ProductHelpUpdates mode="troubleshooting"/>
         <Section icon={RefreshCw} title={t("helpCenter.troubleshootCaching", "Caching & Page Refresh")} accentClass="text-sky-300">
           <TroubleshootingItem
             id="changes-not-appearing"

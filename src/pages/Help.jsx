@@ -1,3 +1,4 @@
+import ProductHelpUpdates from '@/components/help/ProductHelpUpdates';
 import React from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/components/utils/createPageUrl";
@@ -75,6 +76,7 @@ export default function Help() {
           </p>
         </div>
 
+        <ProductHelpUpdates mode="howto"/>
         {/* Help Categories */}
         <div className="grid md:grid-cols-3 gap-6 mb-12">
           {helpCategories.map((category, idx) => {

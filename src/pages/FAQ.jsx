@@ -1,3 +1,4 @@
+import ProductHelpUpdates from '@/components/help/ProductHelpUpdates';
 import React from "react";
 import FAQFull from "./FAQFull";
 import { isAppleBuild } from "@/components/utils/appVariant";
@@ -17,7 +18,8 @@ function AppleFAQ() {
         </p>
       </div>
 
-      <Card className="border-[#8b3a3a]/40 bg-gradient-to-br from-[#34383a] to-[#292c2e]">
+      <ProductHelpUpdates mode="faq"/>
+        <Card className="border-[#8b3a3a]/40 bg-gradient-to-br from-[#34383a] to-[#292c2e]">
         <CardHeader>
           <CardTitle className="text-[#e8d5b7]">{t("faqExtended.whatIsApp")}</CardTitle>
         </CardHeader>

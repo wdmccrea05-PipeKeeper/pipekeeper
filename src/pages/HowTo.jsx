@@ -1,3 +1,4 @@
+import ProductHelpUpdates from '@/components/help/ProductHelpUpdates';
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/components/utils/createPageUrl";
@@ -79,6 +80,7 @@ export default function HowTo() {
           </div>
         </div>
 
+        <ProductHelpUpdates mode="howto"/>
         <Section title={t("howTo.managingPipes")}>
            <Q id="add-pipe-basic" q={t("howTo.addPipeQ")}>
             <ol className="list-decimal list-inside space-y-2">
