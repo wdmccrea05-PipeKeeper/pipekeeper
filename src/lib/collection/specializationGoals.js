@@ -21,8 +21,9 @@ export function specializationGoalLabel(value) {
 }
 export function rankSpecializationScenarios(candidates,goal='balanced') {
   const maxGain=Math.max(1,...candidates.map(c=>c.gain||0));
-  const maxDiff=Math.max(1,...candidates.map(c=>c.differentiation||0));
-  const values=c=>[c.evidenceFit||0,(c.gain||0)/maxGain,(c.differentiation||0)/maxDiff];
+  const diff=c=>(c.differentiation||0)+(c.topThreeReduction||0);
+  const maxDiff=Math.max(1,...candidates.map(diff));
+  const values=c=>[c.evidenceFit||0,(c.gain||0)/maxGain,diff(c)/maxDiff];
   const weights={balanced:[1,1,1],evidence:[1,0,0],coverage:[0,1,0],differentiation:[0,0,1]}[resolveSpecializationGoal(goal)];
   const score=c=>values(c).reduce((sum,v,i)=>sum+v*weights[i],0);
   const balance=c=>values(c).reduce((sum,v)=>sum+v,0);
