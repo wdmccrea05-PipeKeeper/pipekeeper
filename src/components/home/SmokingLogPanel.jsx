@@ -34,6 +34,7 @@ import UpgradePrompt from "@/components/subscription/UpgradePrompt";
 import { useEntitlements } from "@/components/hooks/useEntitlements";
 import { toast } from "sonner";
 import PipeSessionDetails from "@/components/session/PipeSessionDetails";
+import { timerDraftKey, clearTimerDraft } from "@/lib/sessionHistory/timerDraft";
 import { pipeSessionDetails } from "@/lib/sessionHistory/sessionDetails";
 import { prepareLogData, getBowlsUsed, getTotalBowlsFromLogs, getBreakInBowlsFromLogs, parseLocalCalendarDate, toLocalDateYmd } from "@/components/utils/schemaCompatibility";
 import { useTranslation } from "@/components/i18n/safeTranslation";
@@ -45,6 +46,7 @@ const BOWL_GEOMETRY_FACTOR = 0.85; // account for tapered bowl shape
 
 export default function SmokingLogPanel({ pipes, blends, user }) {
   const { t } = useTranslation();
+  const draftKey = timerDraftKey(user,"pipe");
 
   const { isLoading: userLoading } = useCurrentUser();
   const hasPipekeeperPro = hasModuleProAccess(user, 'pipekeeper');
@@ -317,6 +319,7 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
       toast.error("Failed to save session: " + (err?.message || "Unknown error"));
     },
     onSuccess: async (createdLog, variables) => {
+      clearTimerDraft(draftKey,formData._timer?.id);
       // Decrement container if chosen
       if (autoReduceInventory && variables.container_id) {
         try {
@@ -713,7 +716,7 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
               />
             </div>
 
-            <PipeSessionDetails form={formData} onChange={patch=>setFormData(f=>({...f,...patch}))} disabled={createLogMutation.isPending}/>
+            <PipeSessionDetails draftKey={draftKey} form={formData} onChange={patch=>setFormData(f=>({...f,...patch}))} disabled={createLogMutation.isPending}/>
             <div className="space-y-3">
               <div className="flex items-center gap-3">
                 <Switch

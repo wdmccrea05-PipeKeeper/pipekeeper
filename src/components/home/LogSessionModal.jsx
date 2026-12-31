@@ -26,6 +26,7 @@ import { hasModuleProAccess } from "@/components/utils/moduleEntitlements";
 import ExternalItemSearch from "@/components/session/ExternalItemSearch";
 import ExternalItemManualEntry from "@/components/session/ExternalItemManualEntry";
 import PipeSessionDetails from "@/components/session/PipeSessionDetails";
+import { timerDraftKey, clearTimerDraft } from "@/lib/sessionHistory/timerDraft";
 import { pipeSessionDetails } from "@/lib/sessionHistory/sessionDetails";
 import SessionContextTags from "@/components/session/SessionContextTags";
 import PostSessionPrompt from "@/components/session/PostSessionPrompt";
@@ -85,6 +86,7 @@ export default function LogSessionModal({
   const { t } = useTranslation();
   const { user: currentUser } = useCurrentUser();
   const user = passedUser || currentUser;
+  const draftKey = timerDraftKey(user,"pipe");
   const hasPipekeeperPro = hasModuleProAccess(user, 'pipekeeper');
   const entitlements = useEntitlements();
   const queryClient = useQueryClient();
@@ -343,6 +345,7 @@ export default function LogSessionModal({
         user,
         session: savePayload,
       });
+      clearTimerDraft(draftKey,formData._timer?.id);
 
       if (import.meta?.env?.DEV) {
         console.log("[LogSessionModal] save success:", result);
@@ -849,7 +852,7 @@ export default function LogSessionModal({
               />
             </div>
 
-            <PipeSessionDetails form={formData} onChange={patch=>setFormData(f=>({...f,...patch}))} disabled={saving}/>
+            <PipeSessionDetails draftKey={draftKey} form={formData} onChange={patch=>setFormData(f=>({...f,...patch}))} disabled={saving}/>
             <SessionContextTags value={contextTag} onChange={setContextTag} />
 
             <div className="space-y-3">

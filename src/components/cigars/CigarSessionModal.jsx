@@ -1,4 +1,5 @@
 import SessionDurationField from "@/components/session/SessionDurationField";
+import { timerDraftKey, clearTimerDraft } from "@/lib/sessionHistory/timerDraft";
 import { durationMinutes } from "@/lib/sessionHistory/sessionDetails";
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
@@ -265,6 +266,7 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
   const { user } = useCurrentUser();
   const queryClient = useQueryClient();
   const isEditMode = !!editSession;
+  const draftKey = isEditMode ? null : timerDraftKey(user,"cigar");
   const [cigarMode, setCigarMode] = useState('collection');
   const [selectedCigar, setSelectedCigar] = useState(defaultCigar || null);
   const [form, setForm] = useState({ ...DEFAULT_SESSION });
@@ -370,6 +372,7 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
         // Create new session
         payload.created_by = user?.email;
         await base44.entities.CigarSession.create(payload);
+        clearTimerDraft(draftKey,form._timer?.id);
 
         // Optionally decrement inventory for new collection cigar sessions
         if (!isExternal && selectedCigar && shouldDecrement) {
@@ -448,7 +451,7 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
               <StyledInput type="date" value={form.date} onChange={set('date')} />
             </div>
             <div>
-              <SessionDurationField form={form} onChange={patch=>setForm(f=>({...f,...patch}))} disabled={saving}/>
+              <SessionDurationField draftKey={draftKey} form={form} onChange={patch=>setForm(f=>({...f,...patch}))} disabled={saving}/>
             </div>
           </div>
 
