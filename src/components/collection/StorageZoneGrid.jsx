@@ -1,0 +1,59 @@
+import React, { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { useTranslation } from '@/components/i18n/safeTranslation';
+
+function StorageZoneCard({ zone, unitLabel, detailPath, t }) {
+  const [visible, setVisible] = useState(20);
+  const title = zone.name || (zone.positions.length
+    ? zone.positions.map(({ key, value }) => t('storageZones.positionLabel', { type: t('storageZones.' + key), value })).join(' · ')
+    : t('storageZones.' + zone.kind));
+
+  return (
+    <details className="min-w-0 overflow-hidden rounded-lg border bg-card p-3 text-card-foreground">
+      <summary className="min-h-11 cursor-pointer break-words font-medium">
+        {title}
+        <span className="block text-sm font-normal text-muted-foreground">
+          {t('storageZones.documentedUnits', { count: zone.units, unit: unitLabel })}
+          {zone.capacity !== null && ' · ' + t('storageZones.capacity', { count: zone.capacity })}
+        </span>
+      </summary>
+      {zone.unknown > 0 && <p className="mb-2 text-xs text-muted-foreground">{t('storageZones.unknownQuantity', { count: zone.unknown })}</p>}
+      {zone.records.length === 0 ? <p className="text-sm text-muted-foreground">{t('storageZones.noAssigned')}</p> : (
+        <ul className="divide-y">
+          {zone.records.slice(0, visible).map(record => (
+            <li key={record.id} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <div className="min-w-0 flex-1 break-words">
+                <a className="underline underline-offset-2" href={detailPath + '?id=' + encodeURIComponent(record.id)}>{record.name || t('storageZones.unnamedRecord')}</a>
+                {record.position && <p className="text-xs text-muted-foreground">{record.position}</p>}
+              </div>
+              <span className="max-w-full break-words text-xs text-muted-foreground">
+                {record.units === null ? t('storageZones.quantityUnknown') : t('storageZones.documentedUnits', { count: record.units, unit: unitLabel })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {visible < zone.records.length && <Button type="button" variant="outline" className="mt-2" onClick={() => setVisible(n => n + 20)}>{t('storageZones.showMore')}</Button>}
+    </details>
+  );
+}
+
+export default function StorageZoneGrid({ model, detailPath }) {
+  const { t } = useTranslation();
+  const unitLabel = t('storageZones.' + model.unit);
+  return (
+    <section className="space-y-3">
+      <h3 className="font-semibold text-foreground">{t('storageZones.title')}</h3>
+      <p className="text-sm text-muted-foreground">{t('storageZones.description')}</p>
+      <p className="text-sm text-foreground">
+        {t('storageZones.documentedUnits', { count: model.units, unit: unitLabel })}
+        {model.capacity !== null && ' · ' + t('storageZones.capacity', { count: model.capacity })}
+      </p>
+      {model.unknown > 0 && <p className="text-sm text-muted-foreground">{t('storageZones.unknownQuantity', { count: model.unknown })}</p>}
+      {model.capacity !== null && model.units > model.capacity && <p role="status" className="text-sm font-medium text-foreground">{t('storageZones.overCapacity')}</p>}
+      {model.groups.length ? <div className="grid gap-2 sm:grid-cols-2">
+        {model.groups.map(zone => <StorageZoneCard key={zone.key} zone={zone} unitLabel={unitLabel} detailPath={detailPath} t={t} />)}
+      </div> : <p className="text-sm text-muted-foreground">{t('storageZones.noAssigned')}</p>}
+    </section>
+  );
+}

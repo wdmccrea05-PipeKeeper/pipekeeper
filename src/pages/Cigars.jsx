@@ -27,6 +27,7 @@ import CigarForm from '@/components/cigars/CigarForm';
 import AddCigarModal from '@/components/cigars/AddCigarModal';
 import { QUERY_KEYS, STALE_TIME } from '@/lib/queryKeys';
 import HumidorManager from '@/components/cigars/HumidorManager';
+import { readOwnedStorageRecords, requireOwnedStorageRecord, buildHumidorAssignmentPatch } from '@/lib/collection/storageScope';
 import { matchesPreset, presetLabel } from '@/lib/cigars/cigarDocumentation';
 import { logStorageChange } from '@/lib/cigars/logStorageChange';
 import CollectorGridView from '@/components/ui/CollectorGridView';
@@ -188,32 +189,20 @@ function CigarsInner() {
     }
   }, [actionParam, tabParam]);
 
-  const { data: cigars = [], isLoading } = useQuery({
-    queryKey: QUERY_KEYS.cigars(user?.email),
-    queryFn: async () => {
-      if (!user?.email) return [];
-      const result = await base44.entities.Cigar.filter(
-        { created_by: user?.email },
-        '-created_date',
-        500
-      ).catch(() => []);
-      return Array.isArray(result) ? result : [];
-    },
-    enabled: !!user?.email,
+  const { data: cigars = [], isLoading, isError: cigarsError, refetch: refetchCigars } = useQuery({
+    queryKey: [...QUERY_KEYS.cigars(user?.email), 'owned-storage', user?.id],
+    queryFn: () => readOwnedStorageRecords(base44.entities.Cigar, user),
+    enabled: !!user?.email && !!user?.id,
     staleTime: STALE_TIME.COLLECTION,
+    refetchOnMount: 'always',
   });
 
-  const { data: humidors = [] } = useQuery({
-    queryKey: QUERY_KEYS.humidors(user?.email),
-    queryFn: async () => {
-      if (!user?.email) return [];
-      const result = await base44.entities.HumidorLocation.filter(
-        { created_by: user?.email }
-      ).catch(() => []);
-      return Array.isArray(result) ? result : [];
-    },
+  const { data: humidors = [], isError: humidorsError } = useQuery({
+    queryKey: [...QUERY_KEYS.humidors(user?.email), 'owned-storage', user?.id],
+    queryFn: () => readOwnedStorageRecords(base44.entities.HumidorLocation, user, { ownerMode: 'email', sort: 'name' }),
     enabled: !!user?.email,
     staleTime: STALE_TIME.COLLECTION,
+    refetchOnMount: 'always',
   });
 
   const { data: sessions = [] } = useQuery({
@@ -353,7 +342,7 @@ function CigarsInner() {
   };
 
   const updateCigarInCache = (cigarId, patch) => {
-    queryClient.setQueryData(QUERY_KEYS.cigars(user?.email), (prev = []) =>
+    queryClient.setQueryData([...QUERY_KEYS.cigars(user?.email), 'owned-storage', user?.id], (prev = []) =>
       Array.isArray(prev)
         ? prev.map((c) => (c.id === cigarId ? { ...c, ...patch } : c))
         : prev
@@ -374,21 +363,15 @@ function CigarsInner() {
     if (!assignTargetCigar?.id) return;
     const humidorId = assignHumidorId === 'unassigned' ? null : assignHumidorId;
     try {
-      await base44.entities.Cigar.update(assignTargetCigar.id, {
-        humidor_id: humidorId,
-        created_by: assignTargetCigar.created_by || user?.email,
-        ...(humidorId ? {} : {
-          humidor_tray: null,
-          humidor_shelf: null,
-          humidor_drawer: null,
-          humidor_section: null,
-        }),
-      });
-      updateCigarInCache(assignTargetCigar.id, { humidor_id: humidorId });
-      await logStorageChange({
-        cigar: assignTargetCigar,
-        fromHumidor: humidors.find((h) => h.id === assignTargetCigar.humidor_id) || null,
-        toHumidor: humidors.find((h) => h.id === humidorId) || null,
+      const current = await requireOwnedStorageRecord(base44.entities.Cigar, user, assignTargetCigar.id);
+      const destination = humidorId ? await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, humidorId, 'email') : null;
+      const patch = buildHumidorAssignmentPatch(current, humidorId);
+      await base44.entities.Cigar.update(current.id, patch);
+      updateCigarInCache(current.id, patch);
+      if ((current.humidor_id || null) !== humidorId) await logStorageChange({
+        cigar: current,
+        fromHumidor: humidors.find((h) => h.id === current.humidor_id) || null,
+        toHumidor: destination,
         actorEmail: user?.email,
       }).catch(() => null);
       invalidateCigars();
@@ -441,21 +424,15 @@ function CigarsInner() {
         if (!window.confirm(`Delete ${count} cigar${count === 1 ? '' : 's'}? This cannot be undone.`)) return;
         await Promise.all(selectedCigarIds.map((id) => base44.entities.Cigar.delete(id)));
       } else {
-        const patches = selectedCigars.map((cigar) => {
+        const destination = action === 'assign_humidor' && humidorId
+          ? await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, humidorId, 'email') : null;
+        const targets = action === 'assign_humidor'
+          ? await readOwnedStorageRecords(base44.entities.Cigar, user, { where: { id: { $in: selectedCigarIds } } })
+          : selectedCigars;
+        if (action === 'assign_humidor' && targets.length !== selectedCigarIds.length) throw new Error('Missing selected storage records');
+        const patches = targets.map((cigar) => {
           if (action === 'assign_humidor') {
-            const targetId = humidorId || null;
-            return {
-              id: cigar.id,
-              patch: {
-                humidor_id: targetId,
-                ...(targetId ? {} : {
-                  humidor_tray: null,
-                  humidor_shelf: null,
-                  humidor_drawer: null,
-                  humidor_section: null,
-                }),
-              },
-            };
+            return { id: cigar.id, patch: buildHumidorAssignmentPatch(cigar, humidorId) };
           }
           if (action === 'wishlist') return { id: cigar.id, patch: { wishlist: true } };
           if (action === 'shopping') return { id: cigar.id, patch: { shopping_list: true } };
@@ -463,13 +440,22 @@ function CigarsInner() {
           if (action === 'clear_flags') return { id: cigar.id, patch: { wishlist: false, shopping_list: false, restock_flag: false, ...NOT_FOR_ME_FLAGS_PATCH } };
           return null;
         }).filter(Boolean);
-        await Promise.all(patches.map(({ id, patch }) => base44.entities.Cigar.update(id, { ...patch, created_by: (cigars.find(c => c.id === id)?.created_by) || user?.email })));
+        await Promise.all(patches.map(async ({ id, patch }) => {
+          if (action !== 'assign_humidor') return base44.entities.Cigar.update(id, { ...patch, created_by: (cigars.find(c => c.id === id)?.created_by) || user?.email });
+          const current = targets.find(cigar => cigar.id === id);
+          await base44.entities.Cigar.update(id, patch);
+          if ((current.humidor_id || null) !== (humidorId || null)) await logStorageChange({
+            cigar: current, fromHumidor: humidors.find(h => h.id === current.humidor_id) || null,
+            toHumidor: destination, actorEmail: user?.email,
+          }).catch(() => null);
+        }));
       }
       setSelectedCigarIds([]);
       setSelectMode(false);
       invalidateCigars();
       toast.success(t('cigars.bulkApplied', 'Bulk action applied'));
     } catch {
+      invalidateCigars();
       toast.error(t('cigars.bulkFailed', 'Failed to apply bulk action'));
     }
   };
@@ -556,7 +542,9 @@ function CigarsInner() {
       )}
 
       {activeTab === 'humidors' ? (
-        <HumidorManager cigars={cigars} focusHumidorId={humidorParam} onChanged={invalidateCigars} />
+        cigarsError ? <div className="space-y-2"><p role="alert">{t('storageZones.loadError')}</p><Button onClick={() => refetchCigars()}>{t('common.retry')}</Button></div>
+          : isLoading ? <p role="status">{t('common.loading')}</p>
+          : <HumidorManager cigars={cigars} focusHumidorId={humidorParam} onChanged={invalidateCigars} />
       ) : (
         <>
           {/* Search + sort + view controls */}
@@ -844,7 +832,9 @@ function CigarsInner() {
           )}
 
           {/* Content */}
-          {isLoading ? (
+          {cigarsError ? (
+            <div className="space-y-2"><p role="alert">{t('storageZones.loadError')}</p><Button onClick={() => refetchCigars()}>{t('common.retry')}</Button></div>
+          ) : isLoading ? (
             <p style={{ color: 'rgba(224,216,200,0.6)' }}>{t('common.loading')}</p>
           ) : filteredCigars.length === 0 ? (
             <div
@@ -1005,7 +995,8 @@ function CigarsInner() {
             </Select>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="ghost" onClick={() => setAssignDialogOpen(false)}>{t('common.cancel')}</Button>
-              <Button onClick={handleAssignHumidor}>{t('common.save')}</Button>
+              {humidorsError && <p role="alert" className="text-sm">{t('storageZones.loadError')}</p>}
+              <Button onClick={handleAssignHumidor} disabled={humidorsError && assignHumidorId !== 'unassigned'}>{t('common.save')}</Button>
             </div>
           </div>
         </DialogContent>

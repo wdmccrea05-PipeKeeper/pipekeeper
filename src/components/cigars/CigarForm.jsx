@@ -12,6 +12,7 @@ import PhotoUploader from '@/components/PhotoUploader';
 import { toast } from 'sonner';
 import { normalizeCigarPayload } from '@/platform/normalizeCigarPayload';
 import FormSection from '@/components/forms/FormSection';
+import { readOwnedStorageRecords, requireOwnedStorageRecord, changeHumidorForm, buildHumidorFormPatch, HUMIDOR_POSITION_FIELDS } from '@/lib/collection/storageScope';
 
 const DEFAULT_FORM = {
   name: '',
@@ -312,18 +313,18 @@ export default function CigarForm({ cigar, onSubmit, onCancel }) {
     });
   };
 
-  const { data: humidors = [] } = useQuery({
-    queryKey: ['humidors', user?.email],
-    queryFn: () => base44.entities.HumidorLocation.filter({ created_by: user?.email }),
+  const { data: humidors = [], isError: humidorsError } = useQuery({
+    queryKey: ['humidors', user?.email, 'owned-storage', user?.id],
+    queryFn: () => readOwnedStorageRecords(base44.entities.HumidorLocation, user, { ownerMode: 'email', sort: 'name' }),
     enabled: !!user?.email,
+    refetchOnMount: 'always',
   });
 
   const set = (field) => (e) =>
     setForm((f) => ({ ...f, [field]: e?.target ? e.target.value : e }));
 
-  // Humidor select: 'none' sentinel maps to empty string in form state.
-  // Empty string is then cleaned to undefined by normalizeCigarPayload at submit time.
-  const handleHumidorChange = (v) => setForm((f) => ({ ...f, humidor_id: v === 'none' ? '' : v }));
+  // New destination: old tray/shelf/drawer/section never follow automatically.
+  const handleHumidorChange = (v) => setForm((f) => changeHumidorForm(f, v));
 
   const handleAliasBlur = () => {
     const arr = aliasInput
@@ -347,6 +348,22 @@ export default function CigarForm({ cigar, onSubmit, onCancel }) {
     try {
       const isCreate = !cigar?.id;
       const payload = normalizeCigarPayload(form, { isCreate });
+      const storagePatch = buildHumidorFormPatch(form, cigar || {});
+      // The normalizer drops empty strings; explicitly persist cleared position
+      // fields and clear humidor assignment on edit, but avoid writing storage
+      // fields if the user did not edit them.
+      for (const key of ['humidor_id', ...HUMIDOR_POSITION_FIELDS]) delete payload[key];
+      if (!isCreate) {
+        const current = await requireOwnedStorageRecord(base44.entities.Cigar, user, cigar.id);
+        if (Object.keys(storagePatch).length && Object.keys(buildHumidorFormPatch(cigar, current)).length) {
+          toast.error(t('storageZones.positionNeedsHumidor'));
+          return;
+        }
+      }
+      if (storagePatch.humidor_id) await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, storagePatch.humidor_id, 'email');
+      if (isCreate) {
+        for (const [key, value] of Object.entries(storagePatch)) { if (value !== null) payload[key] = value; }
+      } else Object.assign(payload, storagePatch);
 
       let result;
       if (!isCreate) {
@@ -597,6 +614,7 @@ export default function CigarForm({ cigar, onSubmit, onCancel }) {
               ))}
             </StyledSelect>
             </FormField>
+            {humidorsError && <p role="alert" className="text-sm text-foreground">{t('storageZones.loadError')}</p>}
             <FormField label="Humidor Tray">
               <StyledInput value={form.humidor_tray} onChange={set('humidor_tray')} placeholder="e.g. Top Tray" />
             </FormField>

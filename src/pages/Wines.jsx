@@ -27,6 +27,8 @@ import {
   getLifecycleState,
 } from '@/lib/collection/inventoryLifecycle';
 import WineCollectionFilter from '@/components/wine/WineCollectionFilter';
+import WineStorageZonesButton from '@/components/wine/WineStorageZonesButton';
+import { readOwnedStorageRecords } from '@/lib/collection/storageScope';
 
 const SORT_OPTIONS = [
   { value: 'name_asc', labelKey: 'wine.sortNameAsc' },
@@ -215,14 +217,12 @@ export default function Wines() {
     localStorage.setItem('wineViewMode', mode);
   };
 
-  const { data: wines = [], isLoading } = useQuery({
-    queryKey: QUERY_KEYS.wines(userEmail),
-    queryFn: async () => {
-      const result = await base44.entities.Wine.filter({ created_by: userEmail }, '-created_date').catch(() => []);
-      return Array.isArray(result) ? result : [];
-    },
-    enabled: !!userEmail,
+  const { data: wines = [], isLoading, isError: winesError, refetch: refetchWines } = useQuery({
+    queryKey: [...QUERY_KEYS.wines(userEmail), 'owned-storage', user?.id],
+    queryFn: () => readOwnedStorageRecords(base44.entities.Wine, user),
+    enabled: !!userEmail && !!user?.id,
     staleTime: STALE_TIME.COLLECTION,
+    refetchOnMount: 'always',
   });
 
   const closeTasting = () => {
@@ -292,15 +292,18 @@ export default function Wines() {
     <div className="space-y-6">
       <WineKeeperModuleNav currentPageName="Wines" />
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold" style={{ color: '#F5F1E7' }}>
           {t('wine.collection')}
           <span className="text-sm font-normal ml-2" style={{ color: 'rgba(224,216,200,0.5)' }}>({wines.length})</span>
         </h1>
-        <Button onClick={() => setShowAddModal(true)} style={{ background: '#8B3A3A', color: '#F5F1E7' }} size="sm">
-          <Plus className="w-4 h-4 mr-1" />
-          {t('wine.addBottle')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <WineStorageZonesButton user={user} />
+          <Button onClick={() => setShowAddModal(true)} style={{ background: '#8B3A3A', color: '#F5F1E7' }} size="sm">
+            <Plus className="w-4 h-4 mr-1" />
+            {t('wine.addBottle')}
+          </Button>
+        </div>
       </div>
 
       {/* Lifecycle filter tabs — All / In Stock / Empty / Archived */}
@@ -405,8 +408,8 @@ export default function Wines() {
         </div>
       )}
 
-      {isLoading ? (
-        <div className="text-center py-12" style={{ color: 'rgba(224,216,200,0.5)' }}>{t('wine.loading')}</div>
+      {winesError ? <div className="space-y-2"><p role="alert">{t('storageZones.loadError')}</p><Button onClick={() => refetchWines()}>{t('common.retry')}</Button></div> : isLoading ? (
+        <div className="text-center py-12" style={{ color: 'rgba(224,216,200,0.7)' }}>{t('wine.loading')}</div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-12">
           <Wine className="w-12 h-12 mx-auto mb-4" style={{ color: 'rgba(139,58,58,0.4)' }} />

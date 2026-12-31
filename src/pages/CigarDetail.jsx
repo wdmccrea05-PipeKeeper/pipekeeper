@@ -11,6 +11,7 @@ import CollectionRecordDetails from '@/components/collection/CollectionRecordDet
 import CigarRatingCategories from '@/components/cigars/CigarRatingCategories';
 import CigarStoragePanel from '@/components/cigars/CigarStoragePanel';
 import { logStorageChange } from '@/lib/cigars/logStorageChange';
+import { readOwnedStorageRecords, requireOwnedStorageRecord, buildHumidorAssignmentPatch, HUMIDOR_POSITION_FIELDS } from '@/lib/collection/storageScope';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -563,27 +564,29 @@ function CigarDetailInner() {
   const [valuationModalOpen, setValuationModalOpen] = useState(false);
 
   const saveField = async (field, value) => {
+    if (HUMIDOR_POSITION_FIELDS.includes(field)) {
+      const current = await requireOwnedStorageRecord(base44.entities.Cigar, user, cigar.id);
+      if (!current.humidor_id || current.humidor_id !== cigar.humidor_id) {
+        toast.error(t('storageZones.positionNeedsHumidor'));
+        return;
+      }
+      await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, current.humidor_id, 'email');
+    }
     await base44.entities.Cigar.update(cigar.id, { [field]: value, created_by: cigar.created_by || user?.email });
     queryClient.invalidateQueries({ queryKey: ['cigar-detail', id, user?.email] });
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.cigars(user?.email) });
     toast.success(t('cigars.detail.updated'));
   };
 
-  const { data: cigar, isLoading: cigarLoading } = useQuery({
-    queryKey: ['cigar-detail', id, user?.email],
+  const { data: cigar, isLoading: cigarLoading, isError: cigarError, refetch: refetchCigar } = useQuery({
+    queryKey: ['cigar-detail', id, user?.email, 'owned-storage', user?.id],
     queryFn: async () => {
-      if (!id || !user?.email) return null;
-      try {
-        const fetched = await base44.entities.Cigar.get(id);
-        if (fetched?.created_by === user.email) return fetched;
-      } catch {
-        // fall through
-      }
-      const found = await base44.entities.Cigar.filter({ id, created_by: user?.email }).catch(() => []);
-      return found?.[0] || null;
+      const found = await readOwnedStorageRecords(base44.entities.Cigar, user, { where: { id } });
+      return found[0] || null;
     },
-    enabled: !!id && !!user?.email,
+    enabled: !!id && !!user?.email && !!user?.id,
     staleTime: 10000,
+    refetchOnMount: 'always',
   });
 
   const { data: sessions = [] } = useQuery({
@@ -598,24 +601,21 @@ function CigarDetailInner() {
   });
 
   const { data: humidor } = useQuery({
-    queryKey: ['humidor-for-cigar', cigar?.humidor_id],
+    queryKey: ['humidor-for-cigar', cigar?.humidor_id, user?.email],
     queryFn: async () => {
-      const result = await base44.entities.HumidorLocation.filter({ id: cigar.humidor_id, created_by: user?.email }).catch(() => []);
-      return result?.[0] || null;
+      const result = await readOwnedStorageRecords(base44.entities.HumidorLocation, user, { where: { id: cigar.humidor_id }, ownerMode: 'email' });
+      return result[0] || null;
     },
     enabled: !!cigar?.humidor_id && !!user?.email,
     staleTime: 10000,
   });
 
-  const { data: allHumidors = [] } = useQuery({
-    queryKey: ['all-humidors', user?.email],
-    queryFn: async () => {
-      if (!user?.email) return [];
-      const result = await base44.entities.HumidorLocation.filter({ created_by: user.email }, 'name').catch(() => []);
-      return Array.isArray(result) ? result : [];
-    },
+  const { data: allHumidors = [], isError: humidorsError } = useQuery({
+    queryKey: ['all-humidors', user?.email, 'owned-storage', user?.id],
+    queryFn: () => readOwnedStorageRecords(base44.entities.HumidorLocation, user, { ownerMode: 'email', sort: 'name' }),
     enabled: !!user?.email,
     staleTime: 60000,
+    refetchOnMount: 'always',
   });
 
   const [valueSnapshots, setValueSnapshots] = useState([]);
@@ -822,6 +822,8 @@ function CigarDetailInner() {
       </div>
     );
   }
+
+  if (cigarError) return <div className="space-y-3 p-6"><p role="alert">{t('storageZones.loadError')}</p><Button onClick={() => refetchCigar()}>{t('common.retry')}</Button></div>;
 
   if (cigarLoading) {
     return (
@@ -1303,23 +1305,22 @@ function CigarDetailInner() {
                 value={cigar.humidor_id || ''}
                 onChange={async (e) => {
                   const val = e.target.value || null;
-                  await base44.entities.Cigar.update(cigar.id, val ? { humidor_id: val, created_by: cigar.created_by || user?.email } : {
-                    humidor_id: null,
-                    humidor_tray: null,
-                    humidor_shelf: null,
-                    humidor_drawer: null,
-                    humidor_section: null,
-                    created_by: cigar.created_by || user?.email,
-                  });
-                  await logStorageChange({
-                    cigar,
-                    fromHumidor: allHumidors.find((h) => h.id === cigar.humidor_id) || null,
-                    toHumidor: allHumidors.find((h) => h.id === val) || null,
-                    actorEmail: user?.email,
-                  }).catch(() => null);
-                  queryClient.invalidateQueries({ queryKey: ['cigar-detail', id, user?.email] });
-                  queryClient.invalidateQueries({ queryKey: ['humidor-for-cigar'] });
-                  toast.success(t('cigars.detail.humidorUpdated'));
+                  try {
+                    const current = await requireOwnedStorageRecord(base44.entities.Cigar, user, cigar.id);
+                    const destination = val ? await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, val, 'email') : null;
+                    const patch = buildHumidorAssignmentPatch(current, val);
+                    await base44.entities.Cigar.update(current.id, patch);
+                    if ((current.humidor_id || null) !== val) await logStorageChange({
+                      cigar: current, fromHumidor: allHumidors.find((h) => h.id === current.humidor_id) || null,
+                      toHumidor: destination, actorEmail: user?.email,
+                    }).catch(() => null);
+                    queryClient.invalidateQueries({ queryKey: ['cigar-detail', id, user?.email] });
+                    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.cigars(user?.email) });
+                    queryClient.invalidateQueries({ queryKey: ['humidor-for-cigar'] });
+                    toast.success(t('cigars.detail.humidorUpdated'));
+                  } catch {
+                    toast.error(t('cigars.humidorAssignFailed', 'Failed to assign humidor'));
+                  }
                 }}
                 className="flex-1 rounded-lg px-2 py-1.5 text-sm"
                 style={{
@@ -1335,6 +1336,7 @@ function CigarDetailInner() {
                 ))}
               </select>
             </div>
+            {humidorsError && <p role="alert" className="text-sm">{t('storageZones.loadError')}</p>}
             <EditableInfoRow label={t('cigars.detail.humidorTray')} value={cigar.humidor_tray} onSave={(v) => saveField('humidor_tray', v)} />
             <EditableInfoRow label={t('cigars.detail.humidorShelf')} value={cigar.humidor_shelf} onSave={(v) => saveField('humidor_shelf', v)} />
             <EditableInfoRow label={t('cigars.detail.humidorDrawer')} value={cigar.humidor_drawer} onSave={(v) => saveField('humidor_drawer', v)} />
@@ -1373,7 +1375,7 @@ function CigarDetailInner() {
         {activeTab === 'aging' && (
           <div className="space-y-4">
             <AgingTabContent cigar={cigar} humidor={humidor} />
-            <CigarStoragePanel cigar={cigar} humidors={allHumidors} />
+            <CigarStoragePanel cigar={cigar} humidors={allHumidors} user={user} />
           </div>
         )}
 

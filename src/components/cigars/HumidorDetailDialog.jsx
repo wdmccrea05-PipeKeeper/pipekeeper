@@ -1,4 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from '@/components/i18n/safeTranslation';
+import StorageZoneGrid from '@/components/collection/StorageZoneGrid';
+import { readOwnedStorageRecords, requireOwnedStorageRecord } from '@/lib/collection/storageScope';
+import { buildHumidorZones, documentedCigarSticks } from '@/lib/collection/storageZones';
 import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -29,10 +34,7 @@ const STATUS_COLOR = {
   unknown: 'rgba(224,216,200,0.55)',
 };
 
-function asList(result) {
-  if (Array.isArray(result)) return result;
-  return Array.isArray(result?.items) ? result.items : [];
-}
+// The view uses fresh, complete, owner-scoped reads below.
 
 function formatDate(value) {
   if (!value) return '—';
@@ -59,47 +61,45 @@ function Panel({ title, children, icon: Icon }) {
  * Humidor deep-dive: environment history, documented inventory, reconciliation
  * and storage movements for one humidor. Documentation only.
  */
-export default function HumidorDetailDialog({ humidor, cigars = [], userEmail, open, onOpenChange, onChanged }) {
-  const [readings, setReadings] = useState([]);
-  const [maintenance, setMaintenance] = useState([]);
-  const [activities, setActivities] = useState([]);
-  const [loading, setLoading] = useState(false);
+export default function HumidorDetailDialog({ humidor, user, open, onOpenChange, onChanged }) {
+  const { t } = useTranslation();
+  const userEmail = user?.email;
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ humidity: '', temperature: '', note: '', recordedAt: '' });
-
-  const load = useCallback(async () => {
-    if (!humidor?.id) return;
-    setLoading(true);
-    const [readingResult, maintenanceResult, activityResult] = await Promise.all([
-      base44.entities.HumidorReading.filter(
-        { humidor_id: humidor.id },
-        { sort: '-recorded_at', limit: 200 }
-      ).catch(() => []),
-      base44.entities.HumidorMaintenanceLog.filter(
-        { humidor_id: humidor.id },
-        { sort: '-date', limit: 50 }
-      ).catch(() => []),
-      base44.entities.CollectionActivity.filter(
-        { record_entity: 'Cigar', event_type: 'storage_change' },
-        { sort: '-occurred_at', limit: 100 }
-      ).catch(() => []),
-    ]);
-    setReadings(asList(readingResult));
-    setMaintenance(asList(maintenanceResult));
-    setActivities(asList(activityResult));
-    setLoading(false);
-  }, [humidor?.id]);
-
-  useEffect(() => {
-    if (open && humidor?.id) load();
-  }, [open, humidor?.id, load]);
-
-  const assigned = useMemo(
-    () => cigars.filter((cigar) => cigar?.humidor_id === humidor?.id),
-    [cigars, humidor?.id]
-  );
+  const enabled = !!open && !!humidor?.id && !!user?.id && !!userEmail;
+  const inventory = useQuery({
+    queryKey: ['owned-humidor-inventory', user?.id, userEmail, humidor?.id],
+    queryFn: async () => {
+      await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, humidor.id, 'email');
+      return readOwnedStorageRecords(base44.entities.Cigar, user, { where: { humidor_id: humidor.id } });
+    },
+    enabled, refetchOnMount: 'always', retry: false,
+  });
+  const history = useQuery({
+    queryKey: ['owned-humidor-history', user?.id, userEmail, humidor?.id],
+    queryFn: async () => {
+      await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, humidor.id, 'email');
+      const where = { humidor_id: humidor.id };
+      const [readings, maintenance, activities] = await Promise.all([
+        readOwnedStorageRecords(base44.entities.HumidorReading, user, { where, ownerMode: 'email', sort: '-recorded_at' }),
+        readOwnedStorageRecords(base44.entities.HumidorMaintenanceLog, user, { where, sort: '-date' }),
+        readOwnedStorageRecords(base44.entities.CollectionActivity, user, {
+          ownerMode: 'id', sort: '-occurred_at', where: { ...where, record_entity: 'Cigar', event_type: 'storage_change' },
+        }),
+      ]);
+      return { readings, maintenance, activities };
+    },
+    enabled, refetchOnMount: 'always', retry: false,
+  });
+  const ready = inventory.isSuccess && !inventory.isFetching;
+  const loading = history.isLoading || history.isFetching;
+  const { readings = [], maintenance = [], activities = [] } = history.isSuccess && !history.isFetching ? history.data || {} : {};
+  const assigned = ready ? inventory.data : [];
+  const model = buildHumidorZones(humidor, assigned);
   const summary = useMemo(() => summarizeEnvironment(readings, humidor || {}), [readings, humidor]);
-  const reconciliation = useMemo(() => reconcileHumidor(humidor || {}, cigars), [humidor, cigars]);
+  const reconciliation = reconcileHumidor(humidor || {}, assigned
+    .filter(row => !row.is_archived && (!row.lifecycle_status || row.lifecycle_status === 'active'))
+    .map(row => ({ ...row, singles_equivalent: documentedCigarSticks(row), quantity: null })));
   const movements = useMemo(
     () => buildHumidorMovements(activities, { humidorId: humidor?.id, cigarIds: assigned.map((c) => c.id) }),
     [activities, humidor?.id, assigned]
@@ -126,6 +126,7 @@ export default function HumidorDetailDialog({ humidor, cigars = [], userEmail, o
 
     setSaving(true);
     try {
+      await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, humidor.id, 'email');
       await base44.entities.HumidorReading.create({
         humidor_id: humidor.id,
         humidor_name: humidor.name || null,
@@ -142,7 +143,7 @@ export default function HumidorDetailDialog({ humidor, cigars = [], userEmail, o
         last_reading_date: new Date(form.recordedAt || Date.now()).toISOString().slice(0, 10),
       });
       setForm({ humidity: '', temperature: '', note: '', recordedAt: '' });
-      await load();
+      await history.refetch();
       onChanged?.();
     } finally {
       setSaving(false);
@@ -163,10 +164,11 @@ export default function HumidorDetailDialog({ humidor, cigars = [], userEmail, o
           <DialogTitle className="text-[#F5F1E7]">{humidor.name}</DialogTitle>
           <DialogDescription style={{ color: 'rgba(224,216,200,0.6)' }}>
             {humidor.humidor_type ? `${humidor.humidor_type} · ` : ''}
-            {assigned.length} assigned records · {reconciliation.computed} documented singles
+            {ready ? t('storageZones.documentedUnits', { count: model.units, unit: t('storageZones.sticks') }) : inventory.isError ? t('storageZones.loadError') : t('common.loading')}
           </DialogDescription>
         </DialogHeader>
 
+        {history.isError && <div className="space-y-2"><p role="alert">{t('storageZones.loadError')}</p><Button onClick={() => history.refetch()}>{t('common.retry')}</Button></div>}
         <Tabs defaultValue="environment" className="mt-2">
           <TabsList className="grid w-full grid-cols-4" style={{ background: 'rgba(255,255,255,0.05)' }}>
             <TabsTrigger value="environment">Environment</TabsTrigger>
@@ -176,6 +178,7 @@ export default function HumidorDetailDialog({ humidor, cigars = [], userEmail, o
           </TabsList>
 
           <TabsContent value="environment" className="mt-3 space-y-3">
+            {history.isError ? null : loading ? <p role="status">{t('common.loading')}</p> : <>
             <div className="rounded-xl p-3" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(180,140,75,0.18)' }}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold" style={{ color: STATUS_COLOR[summary.status] }}>
@@ -299,9 +302,13 @@ export default function HumidorDetailDialog({ humidor, cigars = [], userEmail, o
                 </div>
               </Panel>
             )}
+            </>}
           </TabsContent>
 
           <TabsContent value="inventory" className="mt-3 space-y-3">
+            {inventory.isError ? <div className="space-y-2"><p role="alert">{t('storageZones.loadError')}</p><Button onClick={() => inventory.refetch()}>{t('common.retry')}</Button></div> :
+              !ready ? <p role="status">{t('common.loading')}</p> : <>
+            <StorageZoneGrid model={model} detailPath="/CigarDetail" />
             <Panel title="Reconciliation" icon={ClipboardCheck}>
               <p className="text-sm" style={{ color: '#F5F1E7' }}>{reconciliationStatusLabel(reconciliation.status)}</p>
               <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
@@ -357,11 +364,12 @@ export default function HumidorDetailDialog({ humidor, cigars = [], userEmail, o
                 Open these records in the collection
               </a>
             </Panel>
+            </>}
           </TabsContent>
 
           <TabsContent value="movement" className="mt-3">
             <Panel title="Storage movements" icon={MoveRight}>
-              {movements.length === 0 ? (
+              {history.isError ? <p role="alert">{t('storageZones.loadError')}</p> : loading ? <p role="status">{t('common.loading')}</p> : movements.length === 0 ? (
                 <p className="text-xs" style={{ color: 'rgba(224,216,200,0.6)' }}>
                   No movements are recorded for this humidor yet. Movements are logged when a cigar's storage assignment changes.
                 </p>
@@ -385,7 +393,7 @@ export default function HumidorDetailDialog({ humidor, cigars = [], userEmail, o
 
           <TabsContent value="maintenance" className="mt-3">
             <Panel title="Inspection and maintenance records">
-              {maintenance.length === 0 ? (
+              {history.isError ? <p role="alert">{t('storageZones.loadError')}</p> : loading ? <p role="status">{t('common.loading')}</p> : maintenance.length === 0 ? (
                 <p className="text-xs" style={{ color: 'rgba(224,216,200,0.6)' }}>No maintenance records yet.</p>
               ) : (
                 <div className="space-y-2">

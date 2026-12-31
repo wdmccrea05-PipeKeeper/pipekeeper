@@ -23,7 +23,8 @@ import {
   getNextReplacementDate,
   getHumidorMaintenanceStatus,
 } from './humidorMaintenanceUtils';
-import { getAvailableQuantity } from '@/platform/cigarInventory';
+import { readOwnedStorageRecords, deleteEmptyOwnedHumidor, requireOwnedStorageRecord } from '@/lib/collection/storageScope';
+import { documentedCigarSticks } from '@/lib/collection/storageZones';
 
 const AID_TYPE_LABELS = {
   boveda: 'Boveda Pack',
@@ -696,10 +697,11 @@ export default function HumidorManager({ cigars = [], onRefresh, focusHumidorId 
   const [editTarget, setEditTarget] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
-  const { data: humidors = [], isLoading } = useQuery({
-    queryKey: ['humidors', user?.email],
-    queryFn: () => base44.entities.HumidorLocation.filter({ created_by: user?.email }),
+  const { data: humidors = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ['humidors', user?.email, 'owned-storage', user?.id],
+    queryFn: () => readOwnedStorageRecords(base44.entities.HumidorLocation, user, { ownerMode: 'email', sort: 'name' }),
     enabled: !!user?.email,
+    refetchOnMount: 'always',
   });
 
   const [detailHumidor, setDetailHumidor] = useState(null);
@@ -725,36 +727,29 @@ export default function HumidorManager({ cigars = [], onRefresh, focusHumidorId 
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.HumidorLocation.update(id, cleanHumidorPayload(data)),
+    mutationFn: async ({ id, data }) => {
+      await requireOwnedStorageRecord(base44.entities.HumidorLocation, user, id, 'email');
+      return base44.entities.HumidorLocation.update(id, cleanHumidorPayload(data));
+    },
     onSuccess: () => { toast.success(t('humidor.updated')); invalidate(); setEditTarget(null); },
     onError: () => toast.error(t('humidor.updateFailed')),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id) => {
-      const assigned = await base44.entities.Cigar.filter({ created_by: user?.email, humidor_id: id }).catch(() => []);
-      if (Array.isArray(assigned) && assigned.length > 0) {
-        await Promise.all(
-          assigned.map((c) =>
-            base44.entities.Cigar.update(c.id, {
-              humidor_id: null,
-              humidor_tray: null,
-              humidor_shelf: null,
-              humidor_drawer: null,
-              humidor_section: null,
-            })
-          )
-        );
-      }
-      return base44.entities.HumidorLocation.delete(id);
+    mutationFn: id => deleteEmptyOwnedHumidor(base44.entities, user, id),
+    onSuccess: (result) => {
+      if (!result.deleted) toast.error(t('storageZones.deleteBlocked', { count: result.assigned }));
+      else toast.success(t('humidor.deleted'));
+      invalidate(); setDeleteConfirm(null);
     },
-    onSuccess: () => { toast.success(t('humidor.deleted')); invalidate(); setDeleteConfirm(null); },
-    onError: () => toast.error(t('humidor.deleteFailed')),
+    onError: () => toast.error(t('storageZones.deleteCheckFailed')),
   });
 
   const cigarsByHumidor = cigars.reduce((acc, c) => {
     const key = c.humidor_id || '__none__';
-    acc[key] = (acc[key] || 0) + getAvailableQuantity(c);
+    if (!c.is_archived && (!c.lifecycle_status || c.lifecycle_status === 'active')) {
+      acc[key] = (acc[key] || 0) + (documentedCigarSticks(c) ?? 0);
+    }
     return acc;
   }, {});
 
@@ -790,8 +785,10 @@ export default function HumidorManager({ cigars = [], onRefresh, focusHumidorId 
       )}
 
       {/* Humidor list */}
-      {isLoading ? (
-        <div className="text-center py-8 text-[#E0D8C8]/40 text-sm">{t('humidor.loading')}</div>
+      {isError ? (
+        <div className="space-y-2"><p role="alert">{t('storageZones.loadError')}</p><Button onClick={() => refetch()}>{t('common.retry')}</Button></div>
+      ) : isLoading ? (
+        <div className="text-center py-8 text-[#E0D8C8]/70 text-sm">{t('humidor.loading')}</div>
       ) : humidors.length === 0 && !showForm ? (
         <div
           className="rounded-xl p-6 text-center"
@@ -804,7 +801,7 @@ export default function HumidorManager({ cigars = [], onRefresh, focusHumidorId 
         <div className="space-y-3">
             {humidors.map((humidor) => {
               const assignedCount = cigarsByHumidor[humidor.id] || 0;
-              const assignedToHumidor = cigarsByHumidor[humidor.id] || 0;
+              // Deletion uses a fresh complete reference check, not this count.
 
               return (
               <div key={humidor.id}>
@@ -835,11 +832,7 @@ export default function HumidorManager({ cigars = [], onRefresh, focusHumidorId 
                     <div className="flex items-center gap-2 mb-3">
                       <AlertTriangle className="w-4 h-4 text-red-400" />
                         <p className="text-sm text-[#F5F1E7]">
-                          {t('humidor.deleteConfirmPrefix')} <strong>{humidor.name}</strong>? {t('humidor.deleteConfirmUndo')}
-                          {assignedToHumidor > 0 ? ` ${t('humidor.deleteConfirmMoved', {
-                            defaultValue: '{{count}} cigars will be moved to Unassigned and tray/shelf/drawer/section metadata will be cleared.',
-                            count: assignedToHumidor,
-                          })}` : ''}
+                          {t('humidor.deleteConfirmPrefix')} <strong>{humidor.name}</strong>? {t('storageZones.deleteWarning')}
                         </p>
                       </div>
                     <div className="flex gap-2">
@@ -872,8 +865,7 @@ export default function HumidorManager({ cigars = [], onRefresh, focusHumidorId 
 
       <HumidorDetailDialog
         humidor={detailHumidor}
-        cigars={cigars}
-        userEmail={user?.email}
+        user={user}
         open={Boolean(detailHumidor)}
         onOpenChange={(next) => {
           if (!next) setDetailHumidor(null);

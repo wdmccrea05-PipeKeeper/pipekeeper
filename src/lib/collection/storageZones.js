@@ -1,0 +1,96 @@
+// A logical view of *documented* zones, not a physical floor plan or slot map.
+const text = value => typeof value === 'string' ? value.trim() : '';
+const count = value => {
+  if (typeof value !== 'number' && !(typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()))) return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+const active = row => row && !row.is_archived && (!row.lifecycle_status || row.lifecycle_status === 'active');
+const POSITIONS = [
+  ['shelf', 'humidor_shelf'], ['tray', 'humidor_tray'],
+  ['drawer', 'humidor_drawer'], ['section', 'humidor_section'],
+];
+
+export function documentedCigarSticks(row) {
+  const singles = count(row.singles_equivalent);
+  if (singles !== null) return singles;
+  if (['partial_box', 'partial_pack'].includes(row.unit_type)) return null;
+  const quantity = count(row.quantity);
+  if (quantity === null) return null;
+  if (quantity === 0) return 0;
+  const perPackage = count(row.cigars_per_package);
+  if (perPackage !== null && perPackage > 0) return quantity * perPackage;
+  return row.unit_type === 'single' ? quantity : null;
+}
+
+function zone(key, kind, { name = '', positions = [], capacity = null } = {}) {
+  return { key, kind, name, positions, capacity, units: 0, unknown: 0, records: [] };
+}
+function append(target, row, units, position = '') {
+  if (units === 0) return;
+  if (units === null) target.unknown += 1;
+  else target.units += units;
+  target.records.push({ id: row.id, name: text(row.name), units, position });
+}
+function groupsResult(groups, unit, capacity = null) {
+  const list = [...groups.values()]
+    .sort((a, b) => (a.kind === 'unassigned') - (b.kind === 'unassigned') ||
+      (a.kind === 'unavailable') - (b.kind === 'unavailable') || a.key.localeCompare(b.key));
+  return {
+    groups: list,
+    unit,
+    units: list.reduce((sum, group) => sum + group.units, 0),
+    unknown: list.reduce((sum, group) => sum + group.unknown, 0),
+    capacity,
+  };
+}
+
+export function buildHumidorZones(humidor, cigars = []) {
+  const groups = new Map();
+  for (const row of cigars) {
+    if (!active(row) || row.humidor_id !== humidor?.id) continue;
+    const units = documentedCigarSticks(row);
+    if (units === 0) continue;
+    const parts = POSITIONS.map(([key, field]) => ({ key, value: text(row[field]) })).filter(part => part.value);
+    const key = parts.length ? JSON.stringify(parts) : 'positionUnknown';
+    if (!groups.has(key)) groups.set(key, zone(key, parts.length ? 'position' : 'unassigned', { positions: parts }));
+    append(groups.get(key), row, units);
+  }
+  return groupsResult(groups, 'sticks', count(humidor?.capacity_count));
+}
+
+export function buildWineZones(wines = [], locations = []) {
+  const groups = new Map();
+  const wineLocations = locations.filter(location => location?.id && ['wine', 'shared'].includes(location.module));
+  const byId = new Map(wineLocations.map(location => [location.id, location]));
+  for (const location of wineLocations) {
+    const key = 'location:' + location.id;
+    groups.set(key, zone(key, 'location', {
+      name: text(location.name),
+      // Shared locations may hold other modules' inventory, so their capacity
+      // cannot be interpreted as a wine-only occupancy percentage.
+      capacity: location.module === 'wine' ? count(location.capacity_count) : null,
+    }));
+  }
+  for (const row of wines) {
+    if (!active(row)) continue;
+    const units = count(row.quantity);
+    if (units === 0) continue;
+    const note = text(row.cellar_location);
+    let key, kind, name;
+    if (row.storage_location_id) {
+      if (byId.has(row.storage_location_id)) {
+        append(groups.get('location:' + row.storage_location_id), row, units, note);
+        continue;
+      }
+      key = 'unavailable'; kind = 'unavailable';
+    } else if (note) {
+      key = 'legacy:' + note; kind = 'legacy'; name = note;
+    } else {
+      key = 'unassigned'; kind = 'unassigned';
+    }
+    if (!groups.has(key)) groups.set(key, zone(key, kind, { name }));
+    append(groups.get(key), row, units, kind === 'unavailable' ? note : '');
+  }
+  return groupsResult(groups, 'bottles');
+}

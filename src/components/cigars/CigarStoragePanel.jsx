@@ -1,4 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from '@/components/i18n/safeTranslation';
+import { readOwnedStorageRecords } from '@/lib/collection/storageScope';
 import { base44 } from '@/api/base44Client';
 import { MapPin, Clock, MoveRight } from 'lucide-react';
 import {
@@ -9,10 +12,7 @@ import {
 } from '@/lib/cigars/humidorInventory';
 import { buildDrilldownQuery } from '@/lib/cigars/cigarDashboard';
 
-function asList(result) {
-  if (Array.isArray(result)) return result;
-  return Array.isArray(result?.items) ? result.items : [];
-}
+// Movement retrieval is scoped to the current collector below.
 
 function formatDate(value) {
   if (!value) return '—';
@@ -34,24 +34,16 @@ function agingLabel(months) {
  * Storage assignment, documented aging and movement history for one cigar.
  * Read-only: assignment changes happen in the collection record editor.
  */
-export default function CigarStoragePanel({ cigar, humidors = [] }) {
-  const [activities, setActivities] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    if (!cigar?.id) return;
-    setLoading(true);
-    const result = await base44.entities.CollectionActivity.filter(
-      { record_entity: 'Cigar', record_id: cigar.id, event_type: 'storage_change' },
-      { sort: '-occurred_at', limit: 50 }
-    ).catch(() => []);
-    setActivities(asList(result));
-    setLoading(false);
-  }, [cigar?.id]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+export default function CigarStoragePanel({ cigar, humidors = [], user }) {
+  const { t } = useTranslation();
+  const { data: activities = [], isLoading: loading, isError } = useQuery({
+    queryKey: ['owned-cigar-storage-history', cigar?.id, user?.id, user?.email],
+    queryFn: () => readOwnedStorageRecords(base44.entities.CollectionActivity, user, {
+      ownerMode: 'id', sort: '-occurred_at', where: { record_entity: 'Cigar', record_id: cigar.id, event_type: 'storage_change' },
+    }),
+    enabled: !!cigar?.id && !!user?.id && !!user?.email,
+    refetchOnMount: 'always',
+  });
 
   const humidor = useMemo(
     () => humidors.find((h) => h.id === cigar?.humidor_id) || null,
@@ -107,7 +99,7 @@ export default function CigarStoragePanel({ cigar, humidors = [] }) {
             Storage history
           </p>
         </div>
-        {loading ? (
+        {isError ? <p role="alert" className="text-sm">{t('storageZones.loadError')}</p> : loading ? (
           <p className="text-xs" style={{ color: 'rgba(224,216,200,0.55)' }}>Loading…</p>
         ) : movements.length === 0 ? (
           <p className="text-xs" style={{ color: 'rgba(224,216,200,0.55)' }}>
