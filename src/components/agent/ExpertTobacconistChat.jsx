@@ -1118,8 +1118,8 @@ function answerQuestion(message, context = {}, entityContext = {}, isSingleModul
     const nextAction = nextCandidate.evidenceClass === 'STRONG'
       ? 'The data here is solid, so I would evaluate it carefully.'
       : nextCandidate.evidenceClass === 'MODERATE'
-      ? 'Log a few more sessions before committing, but the direction is clear.'
-      : 'At this point the signal is exploratory — more usage data would sharpen the picture.';
+      ? 'Review any existing observations before committing; the evidence is not conclusive.'
+      : 'At this point the signal is exploratory; existing documentation may clarify it.';
 
     const comparison = priorCandidate
       ? `The signal drops off after ${priorCandidate.name}, but ${nextCandidate.name} still shows movement in the same direction — just with less evidence behind it.`
@@ -1614,7 +1614,7 @@ function answerQuestion(message, context = {}, entityContext = {}, isSingleModul
       };
     } catch (err) {
       console.error('[Curator][PIPE_REASSIGNMENT_ANALYSIS]', { error: String(err), dataCounts });
-      return { reply: 'I can see early signals in the session data, but the pattern is not yet solid enough for a firm reassignment call. Log a few more sessions across the collection and the direction will sharpen considerably.', updatedEntityContext: { ...entityContext, lastEvidenceClass: 'WEAK' } };
+      return { reply: 'I couldn't complete the reassignment analysis. Please review the available collection records or try again; no classification change has been made.', updatedEntityContext: { ...entityContext, lastEvidenceClass: 'WEAK' } };
     }
   }
 
@@ -1716,7 +1716,7 @@ export default function ExpertTobacconistChat({
     const newCtx = { ...ctx, lastIndex: nextIdx };
     setAnalysisContext(newCtx);
     return {
-      reply: `${next.name} would be next. The signal is weaker here, but it's where usage starts to diverge from the current role. Log a few more sessions and the picture will sharpen.`,
+      reply: `${next.name} would be next. The signal is weaker here, but it's where usage starts to diverge from the current role. Review existing journal observations before considering a change.`,
       updatedEntityContext: entityContext,
       newAnalysisContext: newCtx,
     };

@@ -472,5 +472,6 @@ describe('Certification — Final Report', () => {
   test('certification suite produces a non-empty report', () => {
     expect(blends.length).toBeGreaterThan(10);
     expect(pipes.length).toBeGreaterThan(5);
+    expect(compareSnapshots(readPinnedSnapshot(), buildCurrentSnapshot())).toEqual([]);
   });
 });
