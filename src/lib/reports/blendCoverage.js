@@ -106,7 +106,7 @@ export function analyzeBlendCoverage(ctx) {
       for(const b of eligibleBlends){
         const n=pairLog.get(pipe.id+':'+b.id)||0;
         const family=b.blend_type||b.blend_family;
-        if(valid(family)&&gapFamilies.has(key(family))&&!current.some(v=>key(v)===key(family))&&safe(current,family))evidence.set(family,(evidence.get(family)||0)+n);
+        if(valid(family)&&(gapFamilies.has(key(family))||n>0)&&!current.some(v=>key(v)===key(family))&&safe(current,family))evidence.set(family,(evidence.get(family)||0)+n);
       }
       if(!shared.length||!evidence.size)diagnostic.guarded++;
       for(const [family,logs] of evidence)for(const replace of shared){
@@ -118,20 +118,22 @@ export function analyzeBlendCoverage(ctx) {
         const after=topSet(assessed.map(r=>r.pipeId===pipe.id?replacement:r));
         const gained=[...after].filter(id=>!baseline.has(id)), lost=[...baseline].filter(id=>!after.has(id));
         if(lost.length){diagnostic.loss++;continue;}
-        if(!gained.length){diagnostic.noGain++;continue;}
-        const gainedRelevant=replacement.matches.slice(0,5).filter(m=>gained.includes(m.blendId)&&!conflictingBlendIds.has(m.blendId)&&m.score>=6&&(m.confidence??0)>=0.6);
-        if(gainedRelevant.length!==gained.length){diagnostic.insufficient++;continue;}
-        // Without linked history, require both actual internal dimensions and documented tobacco taxonomy. Modeled-only options are review notes, not editable cards.
-        const physical=pipeCatalogProfile(pipe);
-        if(!logs&&(!physical.diameter||!physical.depth||!gainedRelevant.some(m=>{const b=rawBlends.get(m.blendId);return valid(b?.blend_type)&&valid(b?.cut)&&Array.isArray(b?.tobacco_components)&&b.tobacco_components.length>0;}))){diagnostic.insufficient++;continue;}
         const comparedRows=assessed.filter(r=>r.pipeId!==pipe.id);
         const overlap=(row,other)=>row.matches.slice(0,5).filter(m=>other.matches.slice(0,5).some(n=>n.blendId===m.blendId)).length;
         const differentiation=comparedRows.reduce((sum,r)=>sum+overlap(p,r)-overlap(replacement,r),0);
-        const confidence=gainedRelevant.reduce((sum,m)=>sum+(m.confidence??0),0)/gainedRelevant.length;
-        const fit=gainedRelevant.reduce((sum,m)=>sum+m.score/10,0)/gainedRelevant.length;
+        if(!gained.length&&differentiation<=0){diagnostic.noGain++;continue;}
+        const gainedRelevant=replacement.matches.slice(0,5).filter(m=>gained.includes(m.blendId)&&!conflictingBlendIds.has(m.blendId)&&m.score>=6&&(m.confidence??0)>=0.6);
+        if(gainedRelevant.length!==gained.length){diagnostic.insufficient++;continue;}
+        const relevant=gained.length?gainedRelevant:replacement.matches.slice(0,5).filter(m=>{const b=rawBlends.get(m.blendId);return [b?.blend_type,b?.blend_family].some(v=>key(v)===key(family))&&!conflictingBlendIds.has(m.blendId)&&m.score>=6&&(m.confidence??0)>=0.6;});
+        if(!relevant.length){diagnostic.insufficient++;continue;}
+        // Without linked history, require both actual internal dimensions and documented tobacco taxonomy. Modeled-only options are review notes, not editable cards.
+        const physical=pipeCatalogProfile(pipe);
+        if(!logs&&(!physical.diameter||!physical.depth||!relevant.some(m=>{const b=rawBlends.get(m.blendId);return valid(b?.blend_type)&&valid(b?.cut)&&Array.isArray(b?.tobacco_components)&&b.tobacco_components.length>0;}))){diagnostic.insufficient++;continue;}
+        const confidence=relevant.reduce((sum,m)=>sum+(m.confidence??0),0)/relevant.length;
+        const fit=relevant.reduce((sum,m)=>sum+m.score/10,0)/relevant.length;
         const evidenceFit=(confidence+fit+Number(!!(physical.diameter&&physical.depth))+Number(logs>0))/4;
-        candidates.push({evidenceFit,differentiation,id:pipe.id,name:pipe.name,from:current.join(', '),to:next.join(', '),next,expected:pipe.focus,logs,approvalEligible:logs>0&&!conflictingPipeIds.size&&!conflictingBlendIds.size,gained:gained.map(id=>rawBlends.get(id)?.name||id).join('; '),gain:gained.length,after:after.size,before:baseline.size,
-          evidence:(logs?logs+' existing linked history record(s) for '+family:'Modeled-only catalog comparison; recorded chamber dimensions and blend characteristics; no linked history supports a change')+'; no previously represented blend lost in this one-change model. Independent hypothetical, not a performance or use recommendation.'+(conflictingPipeIds.size||conflictingBlendIds.size?' Provisional baseline; resolve conflicting catalog evidence before approving a classification change.':'')});
+        candidates.push({evidenceFit,differentiation,id:pipe.id,name:pipe.name,from:current.join(', '),to:next.join(', '),next,expected:pipe.focus,logs,approvalEligible:logs>0&&!conflictingPipeIds.size&&!conflictingBlendIds.size,gained:gained.map(id=>rawBlends.get(id)?.name||id).join('; ')||'None — differentiation only',gain:gained.length,after:after.size,before:baseline.size,
+          evidence:(logs?logs+' existing linked history record(s) for '+family:'Modeled-only catalog comparison; recorded chamber dimensions and blend characteristics; no linked history supports a change')+'; '+physical.description+'; mean modeled evidence confidence '+Math.round(confidence*100)+'%; '+differentiation+' net shared positions removed; no previously represented blend lost in this one-change model. Independent hypothetical, not a performance or use recommendation.'+(conflictingPipeIds.size||conflictingBlendIds.size?' Provisional baseline; resolve conflicting catalog evidence before approving a classification change.':'')});
       }
     }
     const ranked=rankSpecializationScenarios(candidates,goal);

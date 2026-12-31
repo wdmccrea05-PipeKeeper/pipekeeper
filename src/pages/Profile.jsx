@@ -95,7 +95,7 @@ function consolidateProfiles(rows = []) {
     show_social_media: pickBool(acc.show_social_media, row.show_social_media),
     clenching_preference: pick(acc.clenching_preference, row.clenching_preference),
     smoke_duration_preference: pick(acc.smoke_duration_preference, row.smoke_duration_preference),
-    specialization_goal: resolveSpecializationGoal(row.specialization_goal ?? acc.specialization_goal),
+    specialization_goal: pick(acc.specialization_goal, row.specialization_goal),
     preferred_blend_types: pickArray(acc.preferred_blend_types, row.preferred_blend_types),
     pipe_size_preference: pick(acc.pipe_size_preference, row.pipe_size_preference),
     preferred_shapes: pickArray(acc.preferred_shapes, row.preferred_shapes),
