@@ -52,7 +52,8 @@ export function createBeginnerProgressStore({auth,storage,account,module}){
         const fresh=await assertAccount(),verified=decode(module,fresh[field]);
         if(!verified||!same(verified,next))throw new Error('Checklist save was not verified');
       }
-      persist(next);putPending([]);if(legacyKey)safe(()=>storage?.removeItem(legacyKey+':pending'),null);
+      // An empty initial read must not shadow a legacy profile cache that is discovered after profile loading.
+      if(remote!==null||localExists||ops.length){persist(next);putPending([]);if(legacyKey)safe(()=>storage?.removeItem(legacyKey+':pending'),null);}
       return {progress:next,status:'synced'};
     }catch{
       return {progress:optimistic,status:queued&&cached?'local':'unsaved'};
