@@ -31,16 +31,17 @@ const summary = groups => [...groups].sort((a,b) => b[1].length-a[1].length || a
 export function collectionClassificationScope(message) {
   const t = String(message || '').toLowerCase();
   if (/\b(export|report|print|download)\b/.test(t) || /^(?:please\s+)?(?:set|update|change|assign|move|tag|merge|delete)\b/.test(t)) return null;
-  const topic = /\b(speciali[sz]\w*|dedicat\w*|classif\w*|categor\w*|reassign\w*|repurpos\w*|redundan\w*|overlap\w*|duplicat\w*|concentrat\w*|diversity|coverage)\b/.test(t);
+  const topic = /\b(speciali[sz]\w*|dedicat\w*|(?:re)?classif\w*|categor\w*|reassign\w*|repurpos\w*|redundan\w*|overlap\w*|duplicat\w*|concentrat\w*|diversity|coverage)\b/.test(t);
   if (!topic) return null;
-  const plural = /\b(collection|inventory|cellar|humidor|all|every|each|across|overall|pipes|blends|cigars|bottles|whiskeys|whiskies|wines)\b/.test(t);
+  const genericPipe = /\b(?:which|what|any)\s+(?:of my\s+|my\s+)?pipes?\b|\bmost redundant pipe\b|^review (?:my |the )?speciali[sz]ations\b/.test(t);
+  const plural = genericPipe || /\b(collection|inventory|cellar|humidor|all|every|each|across|overall|pipes|blends|cigars|bottles|whiskeys|whiskies|wines)\b/.test(t);
   if (!plural || /\b(this|that) (pipe|bottle|cigar|wine|blend)\b/.test(t) && !/\b(all|every|each|across|overall)\b/.test(t)) return null;
   const modules = [];
   if (/\b(pipekeeper|pipes?|tobacco|blends?)\b/.test(t)) modules.push('pipekeeper');
   if (/\b(cigarkeeper|cigars?|humidor)\b/.test(t)) modules.push('cigarkeeper');
   if (/\b(whiskeykeeper|whiskeys?|whiskies|whisky|bourbon|scotch)\b/.test(t)) modules.push('whiskeykeeper');
   if (/\b(winekeeper|wines?)\b/.test(t)) modules.push('winekeeper');
-  if (!modules.length && /\b(speciali[sz]\w*|dedicat\w*|reassign\w*|repurpos\w*)\b/.test(t)) modules.push('pipekeeper');
+  if (!modules.length && (genericPipe || /\b(speciali[sz]\w*|dedicat\w*|reassign\w*|repurpos\w*)\b/.test(t))) modules.push('pipekeeper');
   return modules;
 }
 
@@ -50,7 +51,7 @@ function observations(pipe, logs, blends) {
   for (const log of linked) {
     const blend = blends.get(log.blend_id || log.blendId || log.blend?.id);
     if (!blend) continue;
-    const family = blend.blend_type || blend.blend_family;
+    const family = known(blend.blend_type) ? blend.blend_type : blend.blend_family;
     if (known(family)) counts.set(label(family), (counts.get(label(family)) || 0) + 1);
   }
   const ranked = [...counts].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
@@ -60,7 +61,7 @@ function observations(pipe, logs, blends) {
 function pipeReview(pipes, context) {
   const currentGroups = group(pipes, focusOf);
   const blends = new Map((context.blends || []).map(b => [b.id, b]));
-  const logs = context.smokingLogs || [];
+  const logs = [...new Map((context.smokingLogs || []).map((log, index) => [log.id || index, log])).values()];
   const actions = [], rows = [];
   const proposed = new Map();
   for (const pipe of pipes) {

@@ -80,7 +80,7 @@ function TableBlock({ headers = [], rows = [] }) {
   return (
     <div className="my-2.5 min-w-0 [overflow-wrap:anywhere]">
       {/* Phones: one stacked row per record, no horizontal scrolling */}
-      <div className="sm:hidden space-y-1.5">
+      <div className="lg:hidden space-y-1.5">
         {rows.map((row, rowIndex) => (
           <div
             key={rowIndex}
@@ -104,7 +104,7 @@ function TableBlock({ headers = [], rows = [] }) {
 
       {/* Tablet and up: compact fixed table */}
       <div
-        className="hidden sm:block rounded-lg overflow-hidden"
+        className="hidden lg:block rounded-lg overflow-hidden"
         style={{ border: '1px solid rgba(255,255,255,0.1)' }}
       >
         <table className="w-full text-[12.5px] table-fixed">
