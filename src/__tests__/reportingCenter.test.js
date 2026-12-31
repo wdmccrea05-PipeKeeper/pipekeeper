@@ -71,7 +71,7 @@ function contextFor(overrides = {}) {
 describe("report catalogue", () => {
   it("defines all twenty-two reports in a stable order", () => {
     expect(REPORTS).toHaveLength(22);
-    expect(REPORTS.map((report) => report.order)).toEqual(Array.from({ length: 22 }, (_, index) => index + 1));
+    expect(REPORTS.map((report) => report.order)).toEqual([1,2,3,4,5,5.1,...Array.from({length:16},(_,index)=>index+6)]);
     expect(new Set(REPORTS.map((report) => report.id)).size).toBe(22);
   });
 

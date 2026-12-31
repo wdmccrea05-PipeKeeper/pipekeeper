@@ -70,13 +70,14 @@ export function compareCatalogProfiles(a,b) {
   const complete = ['shape','bowl_material'].every(k=>known(a[k])&&known(b[k])) && ['bowl_diameter_mm','bowl_depth_mm'].every(k=>positive(a[k])&&positive(b[k]));
   return {differences,shared,missing, status:differences.length ? 'Physically differentiated' : complete ? 'Similar recorded physical profile; verify identity' : 'Insufficient comparable physical data'};
 }
-export function catalogOverlap(pipes = []) {
+export function catalogOverlap(pipes = [], limit = Infinity) {
   const pairs = [];
   const profiles = pipes.map(pipe=>({pipe,keys:new Set(catalogDesignations(pipe).map(d=>d.key))}));
   for (let i=0;i<profiles.length;i++) for(let j=i+1;j<profiles.length;j++){
     const a=profiles[i], b=profiles[j], overlap=[...a.keys].filter(key=>b.keys.has(key));
     if (!overlap.length) continue;
     pairs.push({a:a.pipe,b:b.pipe,overlap,...compareCatalogProfiles(a.pipe,b.pipe)});
+    if(pairs.length>=limit)return pairs;
   }
   return pairs;
 }

@@ -72,7 +72,9 @@ function observations(pipe, logs, blends) {
 
 function pipeReview(pipes, context) {
   const currentGroups = group(pipes, p => catalogDesignations(p).map(d=>d.key));
-  const comparisons = catalogOverlap(pipes);
+  const overlapDetails = catalogOverlap(pipes,10001);
+  const overlapCapped = overlapDetails.length>10000;
+  const comparisons = overlapDetails.slice(0,10000);
   const blends = new Map((context.blends || []).map(b => [b.id, b]));
   const logs = [...new Map((context.smokingLogs || []).map((log, index) => [log.id || index, log])).values()];
   const actions = [], rows = [];
@@ -158,7 +160,7 @@ function pipeReview(pipes, context) {
     overlap.join('\n') || 'No repeated recorded specialization labels.',
     'Shared labels can be intentional; recorded shape, material, size, construction and measurements distinguish records. Equivalent labels are grouped for analysis only. Missing values are not evidence of equality.',
     '### Physical differentiation among shared classifications',
-    comparisons.length ? comparisons.length+' shared-label pairs examined; '+comparisons.filter(c=>c.differences.length).length+' have recorded physical differences; '+comparisons.filter(c=>c.status.startsWith('Insufficient')).length+' lack comparable data. '+(comparisons.length>30?'Showing 30 comparisons here; all pairs are included in the specialization report.\n':'\n')+comparisons.slice(0,30).map(c=>'- **'+name(c.a)+' / '+name(c.b)+'** ('+c.overlap.join(', ')+'): '+c.status+(c.differences.length?'; '+c.differences.join('; '):'')+(c.missing.length?'; unavailable comparison fields: '+c.missing.join(', '):'')+'.').join('\n') : 'No shared designation pairs.',
+    comparisons.length ? (overlapCapped?'First '+comparisons.length+' (of more than 10,000)':comparisons.length)+' shared-label pairs examined; '+comparisons.filter(c=>c.differences.length).length+' have recorded physical differences; '+comparisons.filter(c=>c.status.startsWith('Insufficient')).length+' lack comparable data. '+(comparisons.length>30?'Showing 30 comparisons here; '+(overlapCapped?'the specialization report also limits pair details to 10,000.':'all pairs are included in the specialization report.')+'\n':'\n')+comparisons.slice(0,30).map(c=>'- **'+name(c.a)+' / '+name(c.b)+'** ('+c.overlap.join(', ')+'): '+c.status+(c.differences.length?'; '+c.differences.join('; '):'')+(c.missing.length?'; unavailable comparison fields: '+c.missing.join(', '):'')+'.').join('\n') : 'No shared designation pairs.',
     '### Catalog label normalization',
     pipes.flatMap(p=>catalogDesignations(p).filter(d=>d.aliases.length>1).map(d=>'- '+name(p)+': '+d.aliases.join(' / ')+' — equivalent labels; retain original saved values until explicitly approved.')).join('\n') || 'No synonymous duplicate labels recorded.',
     'Physical differences do not establish a preferred tobacco use or justify changing historical classification. Missing evidence is not filled with invented measurements.',
