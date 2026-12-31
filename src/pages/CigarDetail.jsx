@@ -1,3 +1,4 @@
+import { recordedSessionDuration } from '@/lib/sessionHistory/sessionDetails';
 import RecordPhoto from '@/components/ui/RecordPhoto';
 import { MODULE_ASSETS } from '@/components/branding/moduleAssets';
 import { getHighlightPhotos } from '@/lib/images/getItemPhoto';
@@ -513,7 +514,7 @@ function SessionRow({ session, onEdit, onDelete }) {
           <p className="text-xs mt-1" style={{ color: 'rgba(224,216,200,0.6)' }}>
             {formatDate(session.date)}
             {session.occasion ? ` · ${session.occasion}` : ''}
-            {session.duration_minutes ? ` · ${t('cigars.detail.minutesShort', { count: session.duration_minutes })}` : ''}
+            {recordedSessionDuration(session,true) != null ? ` · ${t('cigars.detail.minutesShort', { count: recordedSessionDuration(session,true) })}` : ''}
           </p>
           {session.notes && (
             <p className="text-sm mt-2 break-words" style={{ color: 'rgba(224,216,200,0.78)' }}>

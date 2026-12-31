@@ -1,3 +1,4 @@
+import { recordedSessionDuration } from '@/lib/sessionHistory/sessionDetails';
 import React from 'react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -724,7 +725,7 @@ export default function CigarInsights({ user, cigars = [], sessions = [], humido
                   </p>
                   <p className="text-xs text-[#E0D8C8]/50 mt-0.5">
                     {s.date}
-                    {s.duration_minutes ? ` · ${s.duration_minutes} min` : ''}
+                    {recordedSessionDuration(s,true) != null ? ` · ${recordedSessionDuration(s,true)} min` : ''}
                     {s.location ? ` · ${s.location}` : ''}
                   </p>
                 </div>

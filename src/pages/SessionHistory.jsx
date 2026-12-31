@@ -1,4 +1,4 @@
-import { summarizeSessionHistory } from "@/lib/sessionHistory/sessionDetails";
+import { summarizeSessionHistory, recordedSessionDuration } from "@/lib/sessionHistory/sessionDetails";
 import { parseDisplayDate } from '@/shared/utils/calculations/parseDisplayDate';
 import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -39,7 +39,7 @@ function normalizeSessions({ smokingLogs = [], tastingLogs = [], cigarSessions =
     date: log.date,
     itemLabel: [log.pipe_name, log.blend_name].filter(Boolean).join(" • ") || log.pipe_name || "Pipe session",
     rating: log.session_rating ?? null,
-    duration: log.duration_minutes ?? null,
+    duration: recordedSessionDuration(log),
     comparisonKey: log.pipe_id && log.blend_id ? JSON.stringify([log.pipe_id, log.bowl_variant_id || null, log.blend_id]) : null,
     journalDetails: [log.recorded_quantity_grams != null ? `Recorded quantity: ${log.recorded_quantity_grams} g` : null, log.condition_observation ? `Condition: ${log.condition_observation}` : null, log.residual_aroma_observation ? `Residual aroma: ${log.residual_aroma_observation}` : null, log.session_location ? `Location: ${log.session_location}` : null].filter(Boolean),
     notes: log.notes || "",
@@ -63,8 +63,14 @@ function normalizeSessions({ smokingLogs = [], tastingLogs = [], cigarSessions =
       [session.external_cigar_brand, session.external_cigar_name].filter(Boolean).join(" ") ||
       "Cigar session",
     rating: session.overall_enjoyment ?? null,
-    duration: session.duration_actual_minutes ?? session.duration_minutes ?? null,
+    duration: recordedSessionDuration(session,true),
     comparisonKey: session.cigar_id || null,
+    journalDetails: [
+      session.construction_notes ? 'Construction: '+session.construction_notes : null,
+      session.burn_notes ? 'Recorded burn observation: '+session.burn_notes : null,
+      session.draw_notes ? 'Recorded draw observation: '+session.draw_notes : null,
+      session.location ? 'Location: '+session.location : null,
+    ].filter(Boolean),
     notes: session.notes || "",
   }));
 
@@ -101,23 +107,18 @@ export default function SessionHistory() {
   const [selectedSession, setSelectedSession] = useState(null);
   const [viewMode, setViewMode] = useState("list");
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["session-history-calendar", user?.email],
+  const { data, isLoading, refetch, isFetching } = useQuery({
+    queryKey: ["session-history-calendar", user?.email, wineEnabled],
     enabled: !!user?.email,
     queryFn: async () => {
-      const [smokingLogs, tastingLogs, cigarSessions, wineTastings, pipeClubSessions] = await Promise.all([
-        fetchAllEntities(base44.entities.SmokingLog, { created_by: user.email }, "-date", 5000, 200, 'SessionHistory:SmokingLog').catch(() => []),
-        fetchAllEntities(base44.entities.TastingLog, { created_by: user.email }, "-tasting_date", 5000, 200, 'SessionHistory:TastingLog').catch(() => []),
-        fetchAllEntities(base44.entities.CigarSession, { created_by: user.email }, "-date", 5000, 200, 'SessionHistory:CigarSession').catch(() => []),
-        wineEnabled
-          ? fetchAllEntities(base44.entities.WineTasting, { created_by: user.email }, "-date", 5000, 200, 'SessionHistory:WineTasting').catch(() => [])
-          : Promise.resolve([]),
-        fetchAllEntities(base44.entities.PipeClubSession, { created_by: user.email }, "-date", 5000, 200, 'SessionHistory:PipeClubSession').catch(() => []),
-      ]);
-      return { smokingLogs, tastingLogs, cigarSessions, wineTastings, pipeClubSessions };
+      const specs=[["smokingLogs","SmokingLog","-date","pipe"],["tastingLogs","TastingLog","-tasting_date","whiskey"],["cigarSessions","CigarSession","-date","cigar"],...(wineEnabled?[["wineTastings","WineTasting","-date","wine"]]:[]),["pipeClubSessions","PipeClubSession","-date","pipe_club"]];
+      const results=await Promise.allSettled(specs.map(([,entity,sort])=>fetchAllEntities(base44.entities[entity],{created_by:user.email},sort,5000,200,'SessionHistory:'+entity,{strict:true})));
+      const failedModules=specs.filter((_,index)=>results[index].status==='rejected').map(s=>s[3]);
+      return {...Object.fromEntries(specs.map(([key],i)=>[key,results[i].status==='fulfilled'?results[i].value:[]])),failedModules};
     },
   });
 
+  const failed=(data?.failedModules||[]).filter(m=>moduleFilter==="all"||m===moduleFilter);
   const sessions = useMemo(() => normalizeSessions(data || {}), [data]);
   const { byDate, highlightedDates } = useMemo(
     () => buildSessionCalendarData(sessions, moduleFilter),
@@ -135,7 +136,7 @@ export default function SessionHistory() {
   );
 
   return (
-    <div className="space-y-5 p-6 md:p-8 text-[#F5F1E7]">
+    <div className="space-y-5 p-3 sm:p-6 md:p-8 text-[#F5F1E7] min-w-0">
       <div>
         <h1 className="text-3xl font-bold" style={{ fontFamily: "'Georgia', serif" }}>
           {t("sessionHistory.title", "Session History")}
@@ -158,9 +159,10 @@ export default function SessionHistory() {
         ))}
       </div>
 
-      <div className="flex items-center justify-between gap-3">
+      {!!failed.length&&<div role="alert" className="rounded-lg border border-amber-500/40 p-3 text-sm text-amber-200"><p>Some history could not be retrieved: {failed.map(getModuleLabel).join(', ')}. The displayed records and counts are incomplete.</p><Button variant="outline" size="sm" disabled={isFetching} onClick={()=>refetch()} className="mt-2">Retry history retrieval</Button></div>}
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <p className="text-sm text-[#D8C7A6]/70">
-          {chronologicalRows.length} {chronologicalRows.length === 1 ? "session" : "sessions"}
+          {chronologicalRows.length} {chronologicalRows.length === 1 ? "session" : "sessions"}{failed.length?" (partial)":""}
         </p>
         <div className="flex gap-2">
           <Button size="sm" variant={viewMode === "list" ? "default" : "outline"} onClick={() => setViewMode("list")}>
@@ -206,7 +208,7 @@ export default function SessionHistory() {
           </div>
           <div className="rounded-2xl border border-[rgba(180,140,75,0.2)] bg-[rgba(25,17,11,0.7)] p-5">
             <h2 className="text-lg font-semibold mb-3">{selectedDate}</h2>
-            {selectedDayRows.length === 0 ? <p className="text-[#D8C7A6]/75">No sessions logged for this day.</p> : (
+            {selectedDayRows.length === 0 ? <p className="text-[#D8C7A6]/75">{failed.length?"No records retrieved for this day; history is incomplete.":"No sessions logged for this day."}</p> : (
               <div className="space-y-3">{selectedDayRows.map((row) => (
                 <button key={row.id} onClick={() => setSelectedSession(row)}
                   className="w-full text-left rounded-xl p-3 border border-[rgba(180,140,75,0.2)] bg-[rgba(255,255,255,0.03)] hover:bg-[rgba(180,140,75,0.08)] transition-colors">
@@ -263,10 +265,11 @@ export default function SessionHistory() {
 
             {['pipe','cigar'].includes(selectedSession.moduleType) && (() => {
               const history = summarizeSessionHistory(selectedSession, sessions);
+              const partial=(data?.failedModules||[]).includes(selectedSession.moduleType);
               return <section className="mt-4 rounded-xl bg-[#302b25] border border-[#78664b] text-[#f5f1e7] p-3 space-y-2">
                 <h4 className="font-semibold">Session recap</h4>
                 <p className="text-sm">{selectedSession.duration != null ? `Recorded duration: ${selectedSession.duration} minutes.` : 'Duration was not recorded.'}</p>
-                {history.count ? <p className="text-sm">Earlier comparable records: {history.count}. Median recorded duration: {Math.round(history.median * 10) / 10} minutes. This is historical context, not a target.</p> : <p className="text-sm">There are no earlier comparable records with a recorded duration.</p>}
+                {partial?<p className="text-sm text-amber-200">Historical comparison is unavailable because the module history could not be retrieved completely.</p>:history.count ? <p className="text-sm">Earlier comparable records: {history.count}. Median recorded duration: {Math.round(history.median * 10) / 10} minutes. This is historical context, not a target.</p> : <p className="text-sm">There are no earlier comparable records with a recorded duration.</p>}
                 {selectedSession.journalDetails?.map((detail, i) => <p key={i} className="text-sm break-words">{detail}</p>)}
                 {selectedSession.rating == null && <p className="text-xs text-[#e0d8c8]">No rating was recorded. Add a personal observation if you have one.</p>}
               </section>;

@@ -1,3 +1,4 @@
+import { recordedSessionDuration } from '@/lib/sessionHistory/sessionDetails';
 import { getHighlightPhotos } from '@/lib/images/getItemPhoto';
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -614,7 +615,7 @@ function CigarInsightsInner() {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-[#F5F1E7] truncate">{s.cigar_name || s.external_cigar_name || 'Unknown Cigar'}</p>
                       <p className="text-xs text-[#E0D8C8]/50 mt-0.5">
-                        {s.date}{s.duration_minutes ? ` · ${s.duration_minutes} min` : ''}{s.location ? ` · ${s.location}` : ''}
+                        {s.date}{recordedSessionDuration(s,true) != null ? ` · ${recordedSessionDuration(s,true)} min` : ''}{s.location ? ` · ${s.location}` : ''}
                       </p>
                     </div>
                     {s.overall_enjoyment > 0 && (

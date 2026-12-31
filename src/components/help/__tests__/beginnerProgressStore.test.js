@@ -28,8 +28,8 @@ describe('account checklist synchronization',()=>{
  it('replays pending individual task changes against fresh remote state without replacing another device’s progress',async()=>{
   const env=setup({[field]:state(['pipe'])}),device=storage(),s=env.store(device);await s.load();
   env.offline(true);expect((await s.change({kind:'task',id:'preferences',value:true})).status).toBe('local');
-  env.offline(false);env.setRemote({...account,[field]:state(['pipe','tobacco'])});
-  const result=await s.load();expect(result.status).toBe('synced');expect(result.progress.completed).toEqual(['pipe','tobacco','preferences']);
+  env.offline(false);env.setRemote({...account,[field]:state(['pipe','blend'])});
+  const result=await s.load();expect(result.status).toBe('synced');expect(result.progress.completed).toEqual(['pipe','blend','preferences']);
   expect((await env.store().load()).progress.completed).toEqual(result.progress.completed);
  });
  it('never writes to a different authenticated account or claims an unverified save',async()=>{

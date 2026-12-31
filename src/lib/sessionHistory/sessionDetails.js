@@ -16,8 +16,13 @@ export function durationMinutes(form, now = Date.now()) {
   return optionalNumber(form.duration_minutes, 1440);
 }
 // One visible cigar duration; preserve historic approximate/actual differences on unrelated edits.
+export function recordedSessionDuration(record = {}, cigar=false) {
+  const fields=cigar?[record.duration_actual_minutes,record.duration_minutes]:[record.duration_minutes];
+  for(const value of fields)try{const duration=optionalNumber(value,1440);if(duration!=null)return duration;}catch{}
+  return null;
+}
 export function cigarDurationDraft(record = {}) {
-  return String(record.duration_actual_minutes ?? record.duration_minutes ?? '');
+  return String(recordedSessionDuration(record,true) ?? '');
 }
 export function cigarDurationFields(form, previous = null, now = Date.now()) {
   if (previous && !form._timer && String(form.duration_minutes ?? '') === cigarDurationDraft(previous)) return {};
