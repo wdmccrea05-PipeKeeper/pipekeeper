@@ -487,8 +487,8 @@ describe('pairing cache fingerprinting', () => {
     expect(fp([p1], [b1])).toEqual(expect.any(String));
   });
 
-  test('SCORER_VERSION is "3-taxonomy-final" after taxonomy cleanup', () => {
-    expect(SCORER_VERSION).toBe('3-taxonomy-final');
+  test('SCORER_VERSION invalidates pre-measured-geometry matrices', () => {
+    expect(SCORER_VERSION).toBe('4-measured-geometry');
   });
 
   test('same pipe + blend + different SCORER_VERSION produces a different fingerprint', () => {
@@ -523,5 +523,21 @@ describe('pairing cache fingerprinting', () => {
     expect(mild.score).not.toBe(full.score);
     expect(fp([pipeRec], [{ ...blendBase, strength: 'Mild' }], profile))
       .not.toBe(fp([pipeRec], [{ ...blendBase, strength: 'Full' }], profile));
+  });
+});
+
+
+describe("continuous chamber geometry",()=>{
+  test("two same-shape pots within the same size bucket have different geometry evidence",()=>{
+    const ks=pipe({shape:"Pot",bowl_diameter_mm:23,bowl_depth_mm:43});
+    const ex=pipe({shape:"Pot",bowl_diameter_mm:26,bowl_depth_mm:50});
+    const a=scorePipeBlendDiagnostic(ks,virginiaFlake,null);
+    const b=scorePipeBlendDiagnostic(ex,virginiaFlake,null);
+    expect(a.normalizedPipe.chamberWidthCategory).toBe(b.normalizedPipe.chamberWidthCategory);
+    expect(a.normalizedPipe.chamberOpeningAreaMm2).toBeLessThan(b.normalizedPipe.chamberOpeningAreaMm2);
+    expect(a.normalizedPipe.cylindricalCapacityMl).toBeLessThan(b.normalizedPipe.cylindricalCapacityMl);
+    expect(a.components.chamberGeometry.score).not.toBe(b.components.chamberGeometry.score);
+    expect(a.score).not.toBe(b.score);
+    expect(a.components.chamberGeometry.reason).toContain("actual duration is not measured");
   });
 });

@@ -36,14 +36,18 @@ export function pipeCatalogProfile(pipe = {}) {
   const externalWidth = positive(pipe.bowl_width_mm) || positive(pipe.bowl_outer_diameter_mm);
   const wallEstimate = diameter && externalWidth && externalWidth > diameter ? Math.round((externalWidth-diameter)/2*10)/10 : null;
   const aspectRatio = diameter && depth ? Math.round(depth/diameter*100)/100 : null;
+  const areaMm2 = diameter ? Math.PI*(diameter/2)**2 : null;
+  const cylindricalCapacityMl = areaMm2 && depth ? areaMm2*depth/1000 : null;
   const designations = catalogDesignations(pipe);
   const identity = [['maker','Maker'],['year_made','Year/era'],['country_of_origin','Origin'],['stamping','Stamping']].filter(([key])=>known(pipe[key])).map(([key,label])=>label+': '+pipe[key]);
   const notes = [['dimensions_notes','Measurement notes'],['usage_characteristics','Recorded characteristics'],['smoking_characteristics','Legacy characteristics'],['condition_notes','Condition notes'],['provenance_notes','Provenance'],['notes','Collector notes']].filter(([key])=>known(pipe[key])&&typeof pipe[key]==='string').map(([key,label])=>label+': '+pipe[key]);
   const details = [...identity,...attributes.map(a => a.label+': '+a.value), ...measured.filter(a=>!['bowl_diameter_mm','bowl_depth_mm'].includes(a.key)).map(a=>a.label+': '+a.value+' '+a.unit)];
   if (externalWidth && !positive(pipe.bowl_width_mm)) details.push('Outer bowl width: '+externalWidth+' mm');
+  if (areaMm2 != null) details.push('Chamber opening area: '+Math.round(areaMm2)+' mm²');
+  if (cylindricalCapacityMl != null) details.push('Cylindrical capacity estimate: '+cylindricalCapacityMl.toFixed(1)+' mL (actual chamber profile may differ; not a duration prediction)');
   if (aspectRatio != null) details.push('Depth/diameter ratio: '+aspectRatio);
   if (wallEstimate != null) details.push('Approx. radial wall thickness: '+wallEstimate+' mm (external width and internal diameter; not a direct measurement)');
-  return {designations, attributes, measured, diameter, depth, dimensions, aspectRatio, wallEstimate,
+  return {designations, attributes, measured, diameter, depth, dimensions, aspectRatio, wallEstimate, areaMm2, cylindricalCapacityMl,
     completeness: diameter && depth ? 'Both internal dimensions recorded' : diameter || depth ? 'Partial internal dimensions' : 'Internal dimensions missing',
     description: [dimensions,...details,...notes].join('; '),
   };

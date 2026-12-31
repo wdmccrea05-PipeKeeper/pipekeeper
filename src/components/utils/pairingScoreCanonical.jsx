@@ -967,6 +967,8 @@ export function normalizePipeForPairing(pipe) {
     aromaticOnly: nf.aromaticOnly,
     chamberDiameterMm,
     chamberDepthMm,
+    chamberOpeningAreaMm2: chamberDiameterMm ? Math.PI*(chamberDiameterMm/2)**2 : null,
+    cylindricalCapacityMl: chamberDiameterMm && chamberDepthMm ? Math.PI*(chamberDiameterMm/2)**2*chamberDepthMm/1000 : null,
     chamberVolume,
     chamberWidthCategory,
     chamberDepthCategory,
@@ -1189,16 +1191,30 @@ function scoreChamberGeometry(pipeN, tobN) {
       : GEOMETRY_TABLE[fam] || GEOMETRY_TABLE.other;
 
   let score = table[width];
+  // Retain the established family rubric; interpolate between its three
+  // measured-size anchors by opening area rather than rounding each pipe into
+  // an entire width bucket. No dimensions are invented for incomplete records.
+  const measuredArea = pipeN.chamberOpeningAreaMm2;
+  if (measuredArea != null) {
+    const area = mm => Math.PI*(mm/2)**2;
+    const anchors = [[area(15),table.narrow],[area(19.5),table.medium],[area(27),table.wide]];
+    if (measuredArea <= anchors[0][0]) score=anchors[0][1];
+    else if (measuredArea >= anchors[2][0]) score=anchors[2][1];
+    else {
+      const i=measuredArea <= anchors[1][0] ? 0 : 1;
+      const [x0,y0]=anchors[i], [x1,y1]=anchors[i+1];
+      score=y0+(y1-y0)*(measuredArea-x0)/(x1-x0);
+    }
+  }
 
   // Depth interacts with how the leaf burns
   const isFlakeish = tobN.cut ? FLAKE_CUTS.has(tobN.cut) : false;
-  if (fam === "virginia" || fam === "vaper") {
-    if (depth === "deep") score += 0.5;
-    if (depth === "shallow") score -= 0.5;
-  }
-  if (isFlakeish && depth === "deep") score += 0.25;
-  if (fam === "aromatic" && depth === "deep" && tobN.aromaticIntensity === "heavy") score -= 0.25;
-  if ((fam === "english" || fam === "balkan") && depth === "shallow") score += 0.25;
+  const depthMm = pipeN.chamberDepthMm;
+  const depthSignal = depthMm != null ? clamp((depthMm-37)/13,-1,1) : depth==="deep"?1:depth==="shallow"?-1:0;
+  if (fam === "virginia" || fam === "vaper") score += 0.5*depthSignal;
+  if (isFlakeish) score += 0.25*Math.max(0,depthSignal);
+  if (fam === "aromatic" && tobN.aromaticIntensity === "heavy") score -= 0.25*Math.max(0,depthSignal);
+  if (fam === "english" || fam === "balkan") score += 0.25*Math.max(0,-depthSignal);
 
   score = clamp(score, 0, 10);
 
@@ -1241,6 +1257,8 @@ function scoreChamberGeometry(pipeN, tobN) {
     reason = `${width === "narrow" ? "Narrow" : width === "wide" ? "Wide" : "Medium"} ${sizeText} chamber is a reasonable fit for this blend.`;
   }
 
+  if (measuredArea != null) reason += " Recorded opening area: "+Math.round(measuredArea)+" mm²." ;
+  if (pipeN.cylindricalCapacityMl != null) reason += " Cylindrical capacity estimate: "+pipeN.cylindricalCapacityMl.toFixed(1)+" mL; actual duration is not measured.";
   return { score: clamp(score, 0, 10), reason, damped };
 }
 

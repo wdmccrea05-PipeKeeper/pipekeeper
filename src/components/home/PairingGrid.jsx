@@ -247,12 +247,12 @@ function PipeCard({ row, allBlends, userProfile }) {
   // Top matches: always recompute locally to ensure up-to-date scores (artifact may be stale)
   const topMatches = useMemo(() => {
     const scored = (allBlends || []).map((b) => {
-      const { score, confidence } = scorePipeBlend(
+      const { score, confidence, components } = scorePipeBlend(
         pipeForScore,
         { ...b, tobacco_id: String(b.id), tobacco_name: b.name },
         userProfile
       );
-      return { tobacco_id: String(b.id), tobacco_name: b.name, score, confidence };
+      return { tobacco_id: String(b.id), tobacco_name: b.name, score, confidence, geometry: components?.chamberGeometry?.score };
     });
     return scored.filter(s => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
   }, [pipeForScore, allBlends, userProfile]);
@@ -320,6 +320,8 @@ function PipeCard({ row, allBlends, userProfile }) {
         {catalog.dimensions}
         {catalog.attributes.length > 0 && <div className="break-words">{catalog.attributes.map(a=>a.value).join(" · ")}</div>}
         {catalog.aspectRatio != null && <div>Depth/diameter: {catalog.aspectRatio}</div>}
+        {catalog.areaMm2 != null && <div>Opening: {Math.round(catalog.areaMm2)} mm²</div>}
+        {catalog.cylindricalCapacityMl != null && <div>Estimated cylindrical capacity: {catalog.cylindricalCapacityMl.toFixed(1)} mL</div>}
         {catalog.designations.some(d=>d.aliases.length>1) && <div>{t("pairingGrid.aliasNote", { defaultValue: "Equivalent catalog labels grouped; saved records unchanged." })}</div>}
         {(!catalog.diameter || !catalog.depth) && <div>{t("pairingGrid.partialProfile", { defaultValue: "Scores are estimates; internal measurements are incomplete." })}</div>}
       </div>
@@ -332,7 +334,7 @@ function PipeCard({ row, allBlends, userProfile }) {
             {topMatches.map((rec, idx) => (
               <div key={`${row.key}-top-${idx}`} className="flex justify-between gap-2">
                 <span className="min-w-0 break-words text-[#E0D8C8]">{rec.tobacco_name || rec.name || t("common.tobacco")}</span>
-                 <span className="shrink-0 font-medium text-white">{rec.score ?? "—"}{rec.confidence != null && <span className="block text-xs text-[#E0D8C8]/80">{Math.round(rec.confidence*100)}%</span>}</span>
+                 <span className="shrink-0 font-medium text-white">{rec.score ?? "—"}{rec.confidence != null && <span className="block text-xs text-[#E0D8C8]/80">{Math.round(rec.confidence*100)}%</span>}{rec.geometry != null && <span className="block text-xs text-[#E0D8C8]/80">Geometry {rec.geometry.toFixed(1)}</span>}</span>
               </div>
             ))}
           </div>
