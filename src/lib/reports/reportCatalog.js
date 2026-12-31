@@ -13,6 +13,7 @@ import { buildPairingInsights } from "./pairingInsightsEngine";
 import { STRATEGY_REPORT } from "./collectionStrategy";
 import { enrichReport } from "./reportAnalysis";
 import { selectActivePipes, selectActiveBlends } from "@/lib/collection/activeFilters";
+import { isCatalogComparisonEligible } from "@/lib/collection/catalogPairingScope";
 
 export const REPORTS = Object.freeze(
   [...CORE_REPORTS, ...INTELLIGENCE_REPORTS, STRATEGY_REPORT].sort((a, b) => a.order - b.order)
@@ -127,9 +128,9 @@ export function scopeReportContext(context, definition) {
   const usage = context.usage.filter(entry=>ids[entry.module]?.has(entry.itemId));
   let pairing = context.pairing;
   if (["specialization","pairing","strategy","discovery","blend-coverage"].includes(definition.id) && context.data) {
-    const rawPipes=selectActivePipes(context.data.pipes).filter(pipe=>ids.pipe.has(pipe.id) && (definition.id === "pairing" || (pipe.ai_excluded !== true && (!pipe.lifecycle_status || pipe.lifecycle_status === "active"))));
+    const rawPipes=selectActivePipes(context.data.pipes).filter(pipe=>ids.pipe.has(pipe.id) && isCatalogComparisonEligible(pipe));
     const inventory = new Map(items.filter(item=>item.module==="tobacco").map(item=>[item.id,item.quantity]));
-    const rawBlends=selectActiveBlends(context.data.blends).filter(blend=>ids.tobacco.has(blend.id) && inventory.get(blend.id)>0 && (!blend.lifecycle_status || blend.lifecycle_status === "active"));
+    const rawBlends=selectActiveBlends(context.data.blends).filter(blend=>ids.tobacco.has(blend.id) && inventory.get(blend.id)>0 && isCatalogComparisonEligible(blend));
     const result = buildPairingInsights({pipes:rawPipes,blends:rawBlends,smokingLogs:sources.smokingLogs,userProfile:context.userProfile,
       blendsPerPipe:definition.id==="pairing"? 5:Math.max(rawBlends.length,1)});
     pairing={pairingChart:result.pipeRows,blendRows:result.blendRows};

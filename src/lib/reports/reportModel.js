@@ -8,7 +8,7 @@
  */
 
 import { currentSpecializations } from "@/lib/collection/specialization";
-import { getBlendTotalOz } from "@/lib/collection/tobaccoSelectors";
+import { catalogBlendQuantity } from "@/lib/collection/catalogPairingScope";
 
 export const MODULE_KEYS = Object.freeze(["pipe", "tobacco", "whiskey", "cigar", "wine"]);
 
@@ -159,15 +159,7 @@ function baseItem(module, record) {
   };
 }
 
-function tobaccoQuantity(record) {
-  const canonical = getBlendTotalOz(record);
-  if (canonical > 0) return canonical;
-  const tins = firstNumber(record?.tin_total_quantity_oz, toNumber(record?.tin_size_oz) * toNumber(record?.tin_total_tins));
-  const bulk = toNumber(record?.bulk_total_quantity_oz);
-  const pouches = firstNumber(record?.pouch_total_quantity_oz, toNumber(record?.pouch_size_oz) * toNumber(record?.pouch_total_pouches));
-  const total = tins + bulk + pouches;
-  return Math.max(0, total);
-}
+const tobaccoQuantity = catalogBlendQuantity;
 
 function flavorList(value) {
   if (Array.isArray(value)) return value.map((entry) => String(entry)).filter(Boolean);

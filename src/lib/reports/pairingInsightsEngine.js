@@ -10,6 +10,7 @@
  * never disagree with the in-app pairing insights.
  */
 import { scorePipeBlend, normalizePipeForPairing } from "@/components/utils/pairingScoreCanonical";
+import { compareCatalogBlendRows, compareCatalogScores, isCatalogComparisonEligible } from "@/lib/collection/catalogPairingScope";
 import { pipeCatalogProfile } from "@/lib/collection/pipeCatalogProfile";
 import { generatePairingRecommendations } from "@/lib/curator/pairingEngine";
 
@@ -197,8 +198,8 @@ export function buildPairingInsights({
   userProfile = null,
   blendsPerPipe = 5,
 } = {}) {
-  const activePipes = (pipes || []).filter(isActive);
-  const activeBlends = (blends || []).filter((blend) => isActive(blend) && blend.ai_excluded !== true);
+  const activePipes = (pipes || []).filter(isCatalogComparisonEligible);
+  const activeBlends = (blends || []).filter(isCatalogComparisonEligible);
 
   const pipeUsage = buildUsageIndex(smokingLogs, {
     idFields: ["pipe_id"],
@@ -236,7 +237,7 @@ export function buildPairingInsights({
         why: buildMatchWhy(blend, result, normalized),
         sessions: blendUsage.get(blend.id)?.sessions || 0,
       }))
-      .sort((a, b) => b.score - a.score || (b.technicalScore??0)-(a.technicalScore??0) || (b.rawTechnicalScore??0)-(a.rawTechnicalScore??0) || (b.confidence??0)-(a.confidence??0) || a.blendName.localeCompare(b.blendName) || String(a.blendId).localeCompare(String(b.blendId)));
+      .sort(compareCatalogBlendRows);
 
     const usage = pipeUsage.get(pipe.id);
     const catalog = pipeCatalogProfile(pipe);
@@ -267,7 +268,7 @@ export function buildPairingInsights({
     for (const { blend, result } of results) {
       const score = round1(result?.score);
       const current = blendBest.get(blend.id);
-      if (!current || score > current.score) {
+      if (!current || compareCatalogScores({score,technicalScore:result.technicalScore,rawTechnicalScore:result.rawTechnicalScore,confidence:result.confidence}, current)<0 || (compareCatalogScores({score,technicalScore:result.technicalScore,rawTechnicalScore:result.rawTechnicalScore,confidence:result.confidence}, current)===0 && String(pipe.name||"").localeCompare(current.bestPipeName)<0)) {
         blendBest.set(blend.id, {
           blendId: blend.id,
           name: blend.name || blend.tobacco_name || "Unnamed blend",
@@ -275,6 +276,8 @@ export function buildPairingInsights({
           manufacturer: blend.manufacturer || "",
           photo: blend.photos?.[0] || blend.logo || null,
           bestPipeName: pipe.name || "Unnamed pipe",
+          bestPipeId: pipe.id,
+          technicalScore:result.technicalScore, rawTechnicalScore:result.rawTechnicalScore, confidence:result.confidence,
           score,
           why: result?.why || "",
           sessions: blendUsage.get(blend.id)?.sessions || 0,
