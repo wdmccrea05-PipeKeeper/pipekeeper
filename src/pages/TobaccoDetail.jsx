@@ -693,7 +693,7 @@ export default function TobaccoDetail() {
     try {
       const [pipes, userProfiles] = await Promise.all([
         scopedEntities.Pipe.listForUser(userEmail, '-updated_date', 200).catch(() => []),
-        getCanonicalUserProfile({ userEmail }),
+        getCanonicalUserProfile({ userId: user?.id, userEmail }),
       ]);
       const userProfile = userProfiles?.profile || null;
 

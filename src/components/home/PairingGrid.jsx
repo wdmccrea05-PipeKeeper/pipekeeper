@@ -338,7 +338,7 @@ function PipeCard({ row, allBlends, userProfile }) {
             {topMatches.map((rec, idx) => (
               <div key={`${row.key}-top-${idx}`} className="flex justify-between gap-2">
                 <span className="min-w-0 break-words text-[#E0D8C8]">{rec.tobacco_name || rec.name || t("common.tobacco")}</span>
-                 <span className="shrink-0 font-medium text-white">{rec.score ?? "—"}{rec.confidence != null && <span className="block text-xs text-[#E0D8C8]/80">{Math.round(rec.confidence*100)}%</span>}{rec.geometry != null && <span className="block text-xs text-[#E0D8C8]/80">Geometry {rec.geometry.toFixed(1)}</span>}</span>
+                 <span className="shrink-0 font-medium text-white">{rec.score ?? "—"}{rec.confidence != null && <span className="block text-xs text-[#E0D8C8]/80">{Math.floor(rec.confidence*100)}%</span>}{rec.geometry != null && <span className="block text-xs text-[#E0D8C8]/80">Geometry {rec.geometry.toFixed(1)}</span>}</span>
               </div>
             ))}
           </div>

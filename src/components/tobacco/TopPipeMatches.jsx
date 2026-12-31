@@ -62,7 +62,7 @@ export default function TopPipeMatches({ blend, pipes }) {
       eligiblePipes,
       { ...blend, tobacco_name: blend?.name, tobacco_id: blend?.id },
       userProfile,
-      { includeMainWhenBowls: true, collapseToParent: true, limit: 3 }
+      { includeMainWhenBowls: false, collapseToParent: true, limit: 3 }
     ).filter((m) => m.score > 0).map((m) => ({
       pipe_id: m.pipe_id,
       pipe_name: m.pipe_name,

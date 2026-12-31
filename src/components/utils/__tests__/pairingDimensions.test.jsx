@@ -488,7 +488,7 @@ describe('pairing cache fingerprinting', () => {
   });
 
   test('SCORER_VERSION invalidates pre-measured-geometry matrices', () => {
-    expect(SCORER_VERSION).toBe('4-measured-geometry');
+    expect(SCORER_VERSION).toBe('5-live-consistency');
   });
 
   test('same pipe + blend + different SCORER_VERSION produces a different fingerprint', () => {
