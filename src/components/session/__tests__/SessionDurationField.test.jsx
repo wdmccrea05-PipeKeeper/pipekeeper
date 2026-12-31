@@ -35,3 +35,18 @@ describe('shared recorder',()=>{
   expect(localStorage.getItem('ck-journal-guide')).toBe('1');
  });
 });
+it('opens a large dialog, allows minimizing and restores the same running timer',()=>{
+ vi.useFakeTimers();vi.setSystemTime(new Date('2026-12-31T12:00:00Z'));
+ render(<Harness/>);
+ fireEvent.click(screen.getByText('Start timer'));
+ expect(screen.getByRole('dialog')).toBeTruthy();
+ act(()=>vi.advanceTimersByTime(60000));
+ fireEvent.click(screen.getByText('Minimize'));
+ expect(screen.queryByRole('dialog')).toBeNull();
+ act(()=>vi.advanceTimersByTime(30000));
+ fireEvent.click(screen.getByText('Open stopwatch'));
+ expect(screen.getByLabelText('Elapsed time').textContent).toBe('00:01:30');
+ fireEvent.click(screen.getByText('Done'));
+ expect(screen.queryByRole('dialog')).toBeNull();
+ expect(screen.getByTestId('result').textContent).toBe('1.5');
+});

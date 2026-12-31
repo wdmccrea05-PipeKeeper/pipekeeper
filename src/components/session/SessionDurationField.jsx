@@ -67,7 +67,7 @@ export default function SessionDurationField({ form, onChange, disabled = false,
       </div>
     </div>}
     <Dialog open={expanded} onOpenChange={setExpanded}>
-      <DialogContent className="w-[calc(100%-1rem)] max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#211d19] border-[#78664b] text-[#f5f1e7] p-5 sm:p-8">
+      <DialogContent className="w-[calc(100%_-_1rem)] max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#211d19] border-[#78664b] text-[#f5f1e7] p-5 sm:p-8">
         <DialogHeader>
           <DialogTitle className="text-xl text-[#f5f1e7]">{t('sessionRecorder.stopwatch','Session stopwatch')}</DialogTitle>
           <DialogDescription className="text-[#e0d8c8]">{t('sessionRecorder.stopwatchHelp','Record elapsed time. You can minimize this window or return the recorded time to your journal.')}</DialogDescription>
