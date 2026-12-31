@@ -25,6 +25,8 @@ import { sortByLabel } from "@/lib/sorting/alphabetical";
 import { hasModuleProAccess } from "@/components/utils/moduleEntitlements";
 import ExternalItemSearch from "@/components/session/ExternalItemSearch";
 import ExternalItemManualEntry from "@/components/session/ExternalItemManualEntry";
+import PipeSessionDetails from "@/components/session/PipeSessionDetails";
+import { pipeSessionDetails } from "@/lib/sessionHistory/sessionDetails";
 import SessionContextTags from "@/components/session/SessionContextTags";
 import PostSessionPrompt from "@/components/session/PostSessionPrompt";
 import { QUERY_KEYS } from '@/lib/queryKeys';
@@ -307,6 +309,7 @@ export default function LogSessionModal({
         bowl_name,
         date: toLocalDateYmd(formData.date),
         bowls_used: bowls,
+        ...pipeSessionDetails(formData),
         is_break_in: !!formData.is_break_in,
         notes: [formData.notes, contextTag ? `Context: ${contextTag}` : ""]
           .filter(Boolean)
@@ -345,7 +348,7 @@ export default function LogSessionModal({
         console.log("[LogSessionModal] save success:", result);
       }
 
-      if (savePayload.container_id && blendMode === "collection") {
+      if (autoReduceInventory && savePayload.container_id && blendMode === "collection") {
         try {
           const containerRes = await base44.entities.TobaccoContainer.filter({ id: savePayload.container_id });
           const container = containerRes?.[0];
@@ -846,6 +849,7 @@ export default function LogSessionModal({
               />
             </div>
 
+            <PipeSessionDetails form={formData} onChange={patch=>setFormData(f=>({...f,...patch}))} disabled={saving}/>
             <SessionContextTags value={contextTag} onChange={setContextTag} />
 
             <div className="space-y-3">

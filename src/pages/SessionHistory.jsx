@@ -37,7 +37,8 @@ function normalizeSessions({ smokingLogs = [], tastingLogs = [], cigarSessions =
     moduleType: "pipe",
     date: log.date,
     itemLabel: [log.pipe_name, log.blend_name].filter(Boolean).join(" • ") || log.pipe_name || "Pipe session",
-    rating: null,
+    rating: log.session_rating ?? null,
+    duration: log.duration_minutes ?? null,
     notes: log.notes || "",
   }));
 
@@ -59,6 +60,7 @@ function normalizeSessions({ smokingLogs = [], tastingLogs = [], cigarSessions =
       [session.external_cigar_brand, session.external_cigar_name].filter(Boolean).join(" ") ||
       "Cigar session",
     rating: session.overall_enjoyment ?? null,
+    duration: session.duration_minutes ?? null,
     notes: session.notes || "",
   }));
 
@@ -180,7 +182,7 @@ export default function SessionHistory() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold">{row.itemLabel}</p>
-                      <p className="text-xs text-[#D8C7A6]/70 mt-1">{formatDateLabel(row.date)} • {getModuleLabel(row.moduleType)}</p>
+                      <p className="text-xs text-[#D8C7A6]/70 mt-1">{formatDateLabel(row.date)} • {getModuleLabel(row.moduleType)}{row.duration != null ? ` • ${row.duration} min` : ""}</p>
                       {row.notes ? <p className="text-xs text-[#E0D8C8]/70 mt-2 line-clamp-2">{row.notes}</p> : null}
                     </div>
                     {row.rating != null ? <span className="text-xs text-[#B48C4B] shrink-0">★ {row.rating}</span> : null}
@@ -238,7 +240,7 @@ export default function SessionHistory() {
 
             <h3 className="text-lg font-bold text-[#F5F1E7] pr-6">{selectedSession.itemLabel}</h3>
 
-            <div className="mt-1 text-sm text-[#D8C7A6]/70">{selectedSession.date}</div>
+            <div className="mt-1 text-sm text-[#D8C7A6]/70">{selectedSession.date}{selectedSession.duration != null ? ` • ${selectedSession.duration} min` : ""}</div>
 
             {selectedSession.rating != null && (
               <div className="flex items-center gap-1 mt-3">

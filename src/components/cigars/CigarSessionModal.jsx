@@ -1,3 +1,5 @@
+import SessionDurationField from "@/components/session/SessionDurationField";
+import { durationMinutes } from "@/lib/sessionHistory/sessionDetails";
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -343,7 +345,8 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
         setSaving(false);
         return;
       }
-      const { restock_after, favorite_after, ...sessionFields } = form;
+      const { restock_after, favorite_after, _timer, ...sessionFields } = form;
+      const recordedDuration = durationMinutes(form);
       const payload = {
         ...sessionFields,
         date: form.date || TODAY,
@@ -352,7 +355,7 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
         cigar_name: !isExternal && selectedCigar
           ? [selectedCigar.brand, selectedCigar.name].filter(Boolean).join(' ')
           : undefined,
-        duration_minutes: form.duration_minutes !== '' ? Number(form.duration_minutes) : undefined,
+        duration_minutes: recordedDuration ?? undefined,
         duration_actual_minutes: form.duration_actual_minutes !== '' ? Number(form.duration_actual_minutes) : undefined,
         touch_ups: form.touch_ups !== '' ? Number(form.touch_ups) : undefined,
         relights: form.relights !== '' ? Number(form.relights) : undefined,
@@ -445,8 +448,7 @@ export default function CigarSessionModal({ isOpen, onClose, defaultCigar, onSes
               <StyledInput type="date" value={form.date} onChange={set('date')} />
             </div>
             <div>
-              <FieldLabel>{t('cigarSession.durationMin')}</FieldLabel>
-              <StyledInput type="number" value={form.duration_minutes} onChange={set('duration_minutes')} placeholder="60" />
+              <SessionDurationField form={form} onChange={patch=>setForm(f=>({...f,...patch}))} disabled={saving}/>
             </div>
           </div>
 

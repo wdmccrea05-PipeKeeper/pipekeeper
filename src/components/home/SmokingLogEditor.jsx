@@ -1,3 +1,5 @@
+import PipeSessionDetails from '@/components/session/PipeSessionDetails';
+import { pipeSessionDetails, sessionDetailsDraft } from '@/lib/sessionHistory/sessionDetails';
 import React, { useMemo, useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +23,8 @@ export default function SmokingLogEditor({ log, pipes, blends, onSave, onDelete,
      bowls_smoked: getBowlsUsed(log) || 1,
      is_break_in: log?.is_break_in || false,
      date: log?.date ? toLocalDateYmd(log.date) : toLocalDateYmd(),
-     notes: log?.notes || ''
+     notes: log?.notes || '',
+     ...sessionDetailsDraft(log)
    });
 
   const selectedPipe = (pipes || []).find(p => p && p.id === formData.pipe_id);
@@ -52,8 +55,10 @@ export default function SmokingLogEditor({ log, pipes, blends, onSave, onDelete,
       bowl_name = bowl?.name || null;
     }
 
+    const { _timer, ...fields } = formData;
     const logData = prepareLogData({
-      ...formData,
+      ...fields,
+      ...pipeSessionDetails(formData),
       pipe_name: pipe.name,
       blend_name: blend.name,
       bowl_name: bowl_name,
@@ -138,6 +143,7 @@ export default function SmokingLogEditor({ log, pipes, blends, onSave, onDelete,
         />
       </div>
 
+      <PipeSessionDetails form={formData} onChange={patch=>setFormData(f=>({...f,...patch}))} disabled={isLoading}/>
       <div className="flex items-center gap-3">
         <Switch
           checked={formData.is_break_in}

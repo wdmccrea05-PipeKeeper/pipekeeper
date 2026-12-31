@@ -1,3 +1,4 @@
+import { pipeSessionDetails } from "@/lib/sessionHistory/sessionDetails";
 import { base44 } from "@/api/base44Client";
 
 function normalizeOptionalString(value) {
@@ -32,6 +33,7 @@ export function buildSmokingLogPayload({ user, session }) {
     date: session.date,
     is_break_in: !!session.is_break_in,
     notes: session.notes || null,
+    ...pipeSessionDetails(session),
 
     // External item support
     external_pipe_name: session.external_pipe_name || null,

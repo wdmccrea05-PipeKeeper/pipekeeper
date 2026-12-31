@@ -33,6 +33,8 @@ import { useCurrentUser } from "@/components/hooks/useCurrentUser";
 import UpgradePrompt from "@/components/subscription/UpgradePrompt";
 import { useEntitlements } from "@/components/hooks/useEntitlements";
 import { toast } from "sonner";
+import PipeSessionDetails from "@/components/session/PipeSessionDetails";
+import { pipeSessionDetails } from "@/lib/sessionHistory/sessionDetails";
 import { prepareLogData, getBowlsUsed, getTotalBowlsFromLogs, getBreakInBowlsFromLogs, parseLocalCalendarDate, toLocalDateYmd } from "@/components/utils/schemaCompatibility";
 import { useTranslation } from "@/components/i18n/safeTranslation";
 import SmokingLogLoadingState from "./SmokingLogLoadingState";
@@ -310,13 +312,13 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
   });
 
   const createLogMutation = useMutation({
-    mutationFn: (data) => base44.entities.SmokingLog.create(data),
+    mutationFn: ({ tobaccoUsed, ...data }) => base44.entities.SmokingLog.create(data),
     onError: (err) => {
       toast.error("Failed to save session: " + (err?.message || "Unknown error"));
     },
     onSuccess: async (createdLog, variables) => {
       // Decrement container if chosen
-      if (variables.container_id) {
+      if (autoReduceInventory && variables.container_id) {
         try {
           const containerRes = await base44.entities.TobaccoContainer.filter({ id: variables.container_id });
           const container = containerRes?.[0];
@@ -334,7 +336,7 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
       }
 
       // Reduce tobacco inventory (Premium feature)
-      if (autoReduceInventory && variables.tobaccoUsed > 0 && hasPipekeeperPro) {
+      if (autoReduceInventory && variables.tobaccoUsed > 0 && hasPipekeeperPro && !variables.container_id) {
         const blend = blends.find(b => b.id === variables.blend_id);
         if (blend) {
           // Reduce from opened inventory first
@@ -471,8 +473,10 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
       bowl_name = bowl?.name || null;
     }
 
+    const { _timer, ...fields } = formData;
     const logData = prepareLogData({
-      ...formData,
+      ...fields,
+      ...pipeSessionDetails(formData),
       pipe_name: pipe.name,
       blend_name: blend.name,
       bowl_name: bowl_name,
@@ -559,6 +563,7 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
                       <span>•</span>
                       <span className="text-[#E0D8C8]">{getBowlsUsed(log)} {getBowlsUsed(log) > 1 ? t("units.bowlPlural") : t("units.bowl")}</span>
                     </div>
+                    {(log.duration_minutes != null || log.session_rating != null) && <p className="text-xs text-[#E0D8C8] mt-1">{[log.duration_minutes != null ? `${log.duration_minutes} min` : null,log.session_rating != null ? `${log.session_rating}/5` : null].filter(Boolean).join(" · ")}</p>}
                     {log.notes && (
                       <p className="text-xs text-[#E0D8C8]/70 mt-1">{log.notes}</p>
                     )}
@@ -708,6 +713,7 @@ export default function SmokingLogPanel({ pipes, blends, user }) {
               />
             </div>
 
+            <PipeSessionDetails form={formData} onChange={patch=>setFormData(f=>({...f,...patch}))} disabled={createLogMutation.isPending}/>
             <div className="space-y-3">
               <div className="flex items-center gap-3">
                 <Switch

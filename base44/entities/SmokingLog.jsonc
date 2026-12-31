@@ -119,6 +119,48 @@
         "null"
       ],
       "description": "ID of the tobacco container used"
+    },
+    "duration_minutes": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Recorded elapsed session minutes; null for unknown"
+    },
+    "session_rating": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Optional individual journal rating from 1 to 5"
+    },
+    "recorded_quantity_grams": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "User recorded quantity in grams; journal observation, not an inventory adjustment"
+    },
+    "condition_observation": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional observed condition"
+    },
+    "residual_aroma_observation": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional residual aroma observation"
+    },
+    "session_location": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional user-entered session location"
     }
   },
   "required": [
