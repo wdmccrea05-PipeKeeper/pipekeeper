@@ -1012,7 +1012,7 @@ export default function ProfilePage() {
                   <select id="specialization-goal" className="w-full rounded-md border bg-[#29241e] p-2 text-[#F5F1E7]" value={formData.specialization_goal} onChange={e=>setFormData(p=>({...p,specialization_goal:e.target.value}))}>
                     {SPECIALIZATION_GOALS.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}
                   </select>
-                  <p className="text-xs opacity-80">{SPECIALIZATION_GOALS.find(g=>g.id===formData.specialization_goal)?.description} {t("profileExtended.specializationGoalOverride", "You can override this goal for any individual review.")}</p>
+                  <p className="text-xs opacity-80">{SPECIALIZATION_GOALS.find(g=>g.id===resolveSpecializationGoal(formData.specialization_goal))?.description} {t("profileExtended.specializationGoalOverride", "You can override this goal for any individual review.")}</p><p className="text-xs opacity-80"><strong>Example:</strong> {SPECIALIZATION_GOALS.find(g=>g.id===resolveSpecializationGoal(formData.specialization_goal))?.example}</p>
                 </div>
                 <div className="space-y-2">
                   <Label className="ck-field-label">{t("profileExtended.preferredBlendTypes")}</Label>

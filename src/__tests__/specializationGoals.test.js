@@ -14,6 +14,8 @@ describe('specialization review goals',()=>{
   expect(resolveSpecializationGoal('invalid')).toBe('balanced');
   expect(parseSpecializationGoal('best match for this item')).toBeNull();
   expect(parseSpecializationGoal('goal: best match')).toBe('evidence');
+  expect(parseSpecializationGoal('goal: reduce overlap')).toBe('differentiation');
+  expect(SPECIALIZATION_GOALS.every(g=>g.example?.length>20)).toBe(true);
  });
  it('orders independent candidates differently by objective without favoring log volume',()=>{
    const c=[{id:'a',name:'A',gain:1,differentiation:1,evidenceFit:1,logs:1},{id:'b',name:'B',gain:4,differentiation:1,evidenceFit:.4,logs:50},{id:'c',name:'C',gain:1,differentiation:5,evidenceFit:.5},{id:'d',name:'D',gain:3,differentiation:4,evidenceFit:.8}];
