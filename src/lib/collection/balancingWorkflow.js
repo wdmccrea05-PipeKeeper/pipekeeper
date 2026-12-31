@@ -2,7 +2,7 @@ import { buildReportContext, runReport } from '@/lib/reports/reportCatalog';
 import { buildPairingInsights } from '@/lib/reports/pairingInsightsEngine';
 import { analyzePipeCoverage } from '@/lib/reports/collectionStrategy';
 import { isCatalogComparisonEligible, compareCatalogBlendRows } from './catalogPairingScope';
-import { pipeCatalogProfile } from './pipeCatalogProfile';
+import { pipeCatalogProfile, designationKey } from './pipeCatalogProfile';
 import { currentSpecializations } from './specialization';
 import { resolveSpecializationGoal, rankSpecializationScenarios } from './specializationGoals';
 
@@ -68,7 +68,7 @@ function compareSelection(before,after,suggestions){
  * hypothetical row so alternatives can be compared without rescoring the whole inventory. */
 export function createBalancingEvaluator(data,profile){
   const baseline=metrics(data,profile), cache=new Map();
-  return {baseline:summarize(baseline),evaluate(suggestions){
+  return {baseline:summarize(baseline),evaluate(suggestions,{explain=false}={}){
     if(!suggestions.length)return {ok:false,reason:'No changes selected.'};
     const byId=new Map(suggestions.map(s=>[s.id,s]));
     if(byId.size!==suggestions.length)return {ok:false,reason:'More than one change targets the same pipe.'};
@@ -87,7 +87,8 @@ export function createBalancingEvaluator(data,profile){
     }
     const items=baseline.items.map(i=>i.module==='pipe'&&changed.has(i.id)?{...i,raw:changed.get(i.id).pipe,specialization:currentSpecializations(changed.get(i.id).pipe)}:i);
     const rows=baseline.rows.map(r=>changed.get(r.pipeId)?.row||r), pipes=baseline.pipes.map(p=>changed.get(p.id)?.pipe||p);
-    return compareSelection(baseline,measureMetrics(items,rows,pipes,baseline.blends),suggestions);
+    const after=measureMetrics(items,rows,pipes,baseline.blends), checked=compareSelection(baseline,after,suggestions);
+    return explain?{...checked,explanation:explainBalancingComparison(baseline,after,suggestions,checked)}:checked;
   }};
 }
 export function validateBalancingSelection(data,profile,suggestions) {return createBalancingEvaluator(data,profile).evaluate(suggestions);}
@@ -104,7 +105,7 @@ export function createBalancingPlan(data,profile,goal) {
   const preferred=report.tables.find(t=>t.id==='coverage-scenarios')?.rows||[];
   const pool=report.balancingCandidates?.length?report.balancingCandidates:preferred;
   const candidates=rankSpecializationScenarios(pool.filter(s=>s.approvalEligible),selectedProfile.specialization_goal);
-  const proposed=(s,p)=>({id:s.id,name:s.name,expected:p.focus||[],next:s.next,reason:s.evidence,cutOnly:false,history:historicalCaution(p,s.next,data),evidenceFit:s.evidenceFit});
+  const proposed=(s,p)=>({id:s.id,name:s.name,expected:p.focus||[],next:s.next,reason:s.evidence,cutOnly:false,history:historicalCaution(p,s.next,data),evidenceFit:s.evidenceFit, family:s.family, familyLogs:s.logs, relevantBlendNames:s.relevantBlendNames||[], approvalEligible:s.approvalEligible});
   let current=evaluator.baseline;
   // Start with evidence-supported candidates from every pipe, not only the
   // highest scoring (possibly unapprovable) option in each duplicate group.
@@ -120,13 +121,13 @@ export function createBalancingPlan(data,profile,goal) {
   for(const s of preferred){
     const p=pipes.get(s.id);if(!p||suggestions.some(x=>x.id===s.id&&same(x.next,s.next)))continue;
     const proposal=proposed(s,p);
-    reviewOnly.push({...proposal,reason:(!s.approvalEligible?'Independent evidence verification required. ':'Not included in the checked set of compatible changes. ')+proposal.reason});
+    reviewOnly.push({...proposal,reviewStatus:!s.approvalEligible?"evidence":"not-selected",reason:(!s.approvalEligible?'Independent evidence verification required. ':'Not included in the checked set of compatible changes. ')+proposal.reason});
   }
   // Cut-specific labels are annotations, not changes to compatibility.
   // Try the goal-ranked alternatives if the first candidate already has a
   // family change or the annotation cannot safely add a new category link.
   for(const role of report.tables.find(t=>t.id==='strategy-role-review')?.rows||[]){
-    if(role.dimension!=='Cut'){reviewOnly.push({id:'role:'+role.name,name:role.name,reason:role.summary+'; '+role.review});continue;}
+    if(role.dimension!=='Cut'){reviewOnly.push({id:'role:'+role.name,name:role.name,role,reviewStatus:'family-gap',reason:role.summary+'; '+role.review});continue;}
     const options=role.candidateOptions||[{id:role.candidateId,summary:role.summary,physical:role.physical}];
     let found=false;
     for(const option of options){
@@ -136,13 +137,94 @@ export function createBalancingPlan(data,profile,goal) {
       if(previous&&!previous.cutOnly)continue;
       const label=role.category==='Flake family'?'Flake specialist':role.category+' specialist';
       const next=[...(previous?.next||p.focus||[])];if(next.some(v=>order(v)===order(label)))continue;next.push(label);
-      const proposal={id:p.id,name:p.name,expected:p.focus||[],next,cutOnly:true,reason:[previous?.reason,role.name+': '+option.summary+'. '+option.physical].filter(Boolean).join(' | '),history:historicalCaution(p,next,data)};
+      const proposal={id:p.id,name:p.name,expected:p.focus||[],next,cutOnly:true,annotations:[...(previous?.annotations||[]),{label,category:role.category,compatibleCount:option.compatibleCount,categoryCount:option.categoryCount,gain:option.gain}],reason:[previous?.reason,role.name+': '+option.summary+'. '+option.physical].filter(Boolean).join(' | '),history:historicalCaution(p,next,data)};
       const candidate=index>=0?suggestions.map((s,i)=>i===index?proposal:s):[...suggestions,proposal];
       const check=evaluator.evaluate(candidate);
       if(!check.ok||check.after.designated<=current.designated)continue;
       if(index>=0)suggestions[index]=proposal;else suggestions.push(proposal);current=check.after;found=true;break;
     }
-    if(!found)reviewOnly.push({id:'role:'+role.name,name:role.name,reason:'No additional supported category annotation could be added without changing scores or losing existing representation. '+role.review});
+    if(!found)reviewOnly.push({id:'role:'+role.name,name:role.name,role,reviewStatus:'cut-gap',reason:'No additional supported category annotation could be added without changing scores or losing existing representation. '+role.review});
   }
   return {goal:selectedProfile.specialization_goal,profile:selectedProfile,fingerprint:balancingFingerprint(data,selectedProfile),suggestions,reviewOnly,evaluator,impact:suggestions.length?evaluator.evaluate(suggestions):null,baseline:evaluator.baseline,findings:report.insights};
+}
+
+const listText=values=>values.length?values.join(', '):'none';
+const labelNames=p=>currentSpecializations(p||{});
+const keys=labels=>new Set(labels.map(designationKey));
+const common=(a,b)=>a.filter(v=>b.includes(v));
+const diff=(a,b)=>a.filter(v=>!b.includes(v));
+const matches=(row,n)=>row?.matches.slice(0,n).map(m=>m.blendId)||[];
+const plural=(n,s)=>n+' '+s+(n===1?'':'s');
+function physicalSentence(p){
+  const profile=pipeCatalogProfile(p);
+  const identity=[p?.bowl_material,p?.shape].filter(v=>v&&!/^(unknown|other|none)$/i.test(v)).join(' ');
+  const chamber=profile.diameter&&profile.depth?'The recorded chamber is '+profile.diameter+' mm wide and '+profile.depth+' mm deep.': 'The internal chamber measurements are incomplete or need verification.';
+  return (identity?'The catalog describes this as a '+identity+' pipe. ':'')+chamber;
+}
+export function describeCollectionImpact(before,after,total,checked=true){
+  const coverage=after.top5-before.top5;
+  const concentration=after.concentration-before.concentration;
+  return [
+    'Currently, '+before.top5+' of '+total+' eligible blend records appear in at least one pipe’s top five. '+(coverage===0?'That number would stay the same.': 'The proposed state would '+(coverage>0?'increase':'decrease')+' it to '+after.top5+'.'),
+    before.concentration==null||after.concentration==null?'There is not enough information to compare repeated top-three entries.': 'The six most repeated blend records account for '+before.concentration+'% of top-three entries today. '+(concentration===0?'That would not change.':'That would '+(concentration<0?'fall':'rise')+' to '+after.concentration+'%.'),
+    'There '+(before.identicalThree===1?'is ':'are ')+plural(before.identicalThree,'group')+' of pipes with identical top-three lists. The proposed state would have '+after.identicalThree+'.',
+    'The number of blend records with a compatible pipe would be '+after.covered+' (currently '+before.covered+'), and the number with a strong modeled fit would be '+after.strong+' (currently '+before.strong+').',
+    'Family and cut label-to-blend links would '+(after.designated===before.designated?'stay at '+before.designated:'change from '+before.designated+' to '+after.designated)+'. These are category links, not additional blends or better scores.',
+    checked?'The comparison preserves previously represented top-five, compatible, strong, and category-linked blend records.':'This option has not passed all of the collection safeguards and is not ready to save.'
+  ];
+}
+export function explainBalancingComparison(before,after,suggestions,checked){
+  const names=new Map(before.blends.map(b=>[b.id,b.name||b.id]));
+  const show=ids=>listText(ids.map(id=>names.get(id)||id));
+  const oldRows=new Map(before.rows.map(r=>[r.pipeId,r])),newRows=new Map(after.rows.map(r=>[r.pipeId,r]));
+  const selected=new Set(suggestions.map(s=>s.id)), newPipes=new Map(after.pipes.map(p=>[p.id,p]));
+  const cards=suggestions.map(s=>{
+    const p=before.pipes.find(p=>p.id===s.id), current=labelNames(p), proposed=s.next;
+    const added=proposed.filter(v=>!keys(current).has(designationKey(v))), removed=current.filter(v=>!keys(proposed).has(designationKey(v)));
+    const original=oldRows.get(s.id), replacement=newRows.get(s.id), oldTop=matches(original,5), newTop=matches(replacement,5);
+    const oldThree=matches(original,3), newThree=matches(replacement,3);
+    const why=[physicalSentence(p)];
+    if(s.cutOnly){
+      for(const a of s.annotations||[])why.push('The collection has '+(a.categoryCount??'recorded')+' blend records in the '+a.category+' cut category. '+(a.compatibleCount!=null?'This pipe has a modeled catalog fit for '+a.compatibleCount+' of them. ':'')+(a.gain!=null?'The label was considered because '+plural(a.gain,'record')+' lacked that category link in the comparison at the time.':'The label describes a recorded cut category.'));
+      why.push('These are extra catalog labels, not a change in the existing blend family designations.');
+    }else{
+      why.push(s.familyLogs>0?'There '+(s.familyLogs===1?'is ':'are ')+plural(s.familyLogs,'linked history record')+' for '+(s.family||listText(added))+' on this pipe. That supports reviewing the label.':'There is no linked history supporting the proposed family label. Physical and blend records support a comparison only, not a confirmed designation.');
+      if(s.relevantBlendNames?.length)why.push('The blend records supporting this comparison include '+listText(s.relevantBlendNames)+'.');
+    }
+    const impact=[s.cutOnly?'The pipe’s modeled scores and rankings are unchanged.':'The model recalculates this pipe’s rankings using the proposed family label.'];
+    if(!s.cutOnly){
+      impact.push('Its current top five are '+show(oldTop)+'. With the proposed label, they would be '+show(newTop)+'.');
+      if(diff(newTop,oldTop).length||diff(oldTop,newTop).length)impact.push('Entering its top five: '+show(diff(newTop,oldTop))+'. Leaving its top five: '+show(diff(oldTop,newTop))+'.');
+      if(!same(oldThree,newThree))impact.push('Its top three would change from '+show(oldThree)+' to '+show(newThree)+'.');
+    }
+    const peers=[];
+    for(const peer of before.pipes){
+      if(peer.id===s.id)continue;
+      const oldPeer=oldRows.get(peer.id), newPeer=newRows.get(peer.id);
+      const oldLabels=labelNames(peer), nextLabels=labelNames(newPipes.get(peer.id));
+      const retains=removed.filter(v=>keys(nextLabels).has(designationKey(v))), sharedOld=common(oldTop,matches(oldPeer,5)),sharedNew=common(newTop,matches(newPeer,5));
+      const before3=common(oldThree,matches(oldPeer,3)),after3=common(newThree,matches(newPeer,3));
+      const labelsOverlap=added.filter(v=>keys(nextLabels).has(designationKey(v)));
+      if(!retains.length&&!labelsOverlap.length&&sharedOld.length<4&&same(sharedOld.slice().sort(),sharedNew.slice().sort())&&same(before3.slice().sort(),after3.slice().sort()))continue;
+      if(s.cutOnly&&!labelsOverlap.length&&!retains.length)continue;
+      let reason=selected.has(peer.id)?'This pipe has its own selected change; its proposed labels are '+listText(nextLabels)+'.':'This pipe keeps its saved labels ('+listText(oldLabels)+') because this comparison does not require a change to its record.';
+      if(retains.length)reason+=' It still carries '+listText(retains)+', which '+s.name+' would remove; the collection check separately verifies whether existing category coverage is preserved.';
+      if(labelsOverlap.length)reason+=' It also carries '+listText(labelsOverlap)+'.';
+      if(!s.cutOnly)reason+=' The two pipes share '+sharedOld.length+' of their current top-five entries and would share '+sharedNew.length+' afterward.'+(sharedOld.length===sharedNew.length&&same(sharedOld.slice().sort(),sharedNew.slice().sort())?' The shared list stays the same.':' Shared entries afterward: '+show(sharedNew)+'.');
+      peers.push({id:peer.id,name:peer.name,reason});
+    }
+    return {id:s.id,current:'The saved specialization is '+listText(current)+'.',proposed:'The proposed specialization is '+listText(proposed)+'. '+(added.length?'Add '+listText(added)+'. ':'')+(removed.length?'Remove '+listText(removed)+'.':'No existing category labels are removed.'),why,impact,peers,peerSummary:peers.length?'These are the other pipe records with related labels or overlapping rankings. A retained label is not proof that it is the best possible label.':'No related pipe record needs a label or ranking change for this comparison.',history:plainHistory(s.history),status:checked.ok?'The collection comparison preserves existing coverage.':checked.reason};
+  });
+  return {cards,overall:describeCollectionImpact(summarize(before),summarize(after),before.blends.length,checked.ok)};
+}
+function plainHistory(h){
+  if(!h)return '';
+  if(!h.logs&&!h.warning)return 'No linked history is available for this pipe, so its prior condition is unknown.';
+  if(!h.warning)return 'There '+(h.logs===1?'is ':'are ')+plural(h.logs,'linked history record')+'. No linked aromatic record was identified; incomplete history cannot rule out prior exposure.';
+  return 'The records include '+plural(h.aromatics,'aromatic history entry')+' ('+h.heavy+' explicitly high-intensity). '+(h.warning.includes('designation')?'A current or previous designation may also be relevant. ':'')+'Residual aroma (ghosting) may affect how this classification is interpreted. The history does not prove residue is present; check the recorded condition before approving.';
+}
+export function describeRoleReview(role){
+  if(!role)return [];
+  const subject=role.dimension.toLowerCase()+' category '+role.category;
+  return ['The collection has '+plural(role.blends,'blend record')+' in the '+subject+'. Currently '+role.designatedCoverage+' have a matching designation on a compatible pipe.',role.candidateId?role.candidate+' is a catalog comparison candidate, but no change has been selected for this category. Its modeled fit covers '+role.coverage+' records in the category.':'No candidate has enough verified evidence for a proposed change.',role.dimension==='Family'?'A different family designation could affect rankings. This category review alone does not establish which label should change.':'A cut label would describe the existing record without changing its scores. No additional verified annotation was selected.','No labels or rankings change unless an approved proposal is saved.'];
 }
