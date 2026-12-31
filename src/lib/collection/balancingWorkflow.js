@@ -9,7 +9,7 @@ import { resolveSpecializationGoal } from './specializationGoals';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const order=v=>String(v||'').trim().toLowerCase();
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
-export const balancingFingerprint=(data,profile)=>JSON.stringify(stable({pipes:[...(data.pipes||[])].sort((a,b)=>String(a.id).localeCompare(String(b.id))),blends:[...(data.blends||[])].sort((a,b)=>String(a.id).localeCompare(String(b.id))),smokingLogs:[...(data.smokingLogs||[])].sort((a,b)=>String(a.id).localeCompare(String(b.id))),profile}));
+export const balancingFingerprint=(data,profile)=>JSON.stringify(stable({pipes:[...(data.pipes||[])].sort((a,b)=>String(a.id).localeCompare(String(b.id))),blends:[...(data.blends||[])].sort((a,b)=>String(a.id).localeCompare(String(b.id))),smokingLogs:[...(data.smokingLogs||[])].sort((a,b)=>String(a.id).localeCompare(String(b.id))),collectionActivity:[...(data.collectionActivity||[])].sort((a,b)=>String(a.id).localeCompare(String(b.id))),profile}));
 const aromatic=v=>/\baromatics?\b/i.test(String(v||''))&&!/\bnon[- ]aromatic\b/i.test(String(v||''));
 const heavy=v=>/\b(heavy|strong|full|high)\b/i.test(String(v||''));
 export function historicalCaution(pipe, next, data) {
@@ -19,9 +19,16 @@ export function historicalCaution(pipe, next, data) {
   const aromatics=linked.filter(l=>{const b=byId.get(l.blend_id);return b&&(b.is_aromatic===true||[b.blend_type,b.blend_family].some(aromatic));});
   const intense=aromatics.filter(l=>{const b=byId.get(l.blend_id);return heavy(b.aromatic_intensity)||heavy(b.blend_type)||heavy(b.blend_family);});
   const prior=currentSpecializations(pipe).filter(aromatic);
+  const historicalLabels=new Set();
+  for(const e of data.collectionActivity||[]){
+    if(e.record_id!==pipe.id||e.record_entity!=='Pipe'||e.event_type!=='specialization_changed')continue;
+    const before=String(e.detail||'').match(/From:\s*(.*?)(?:\s*·\s*To:|$)/i)?.[1];
+    if(before)for(const label of before.split(',').map(s=>s.trim()).filter(aromatic))historicalLabels.add(label);
+  }
+  const former=[...historicalLabels];
   const addsNonAromatic=next.some(v=>!aromatic(v)&&!currentSpecializations(pipe).some(x=>order(x)===order(v))&&!/specialist$/i.test(v));
-  if(!prior.length&&!aromatics.length)return {logs:linked.length,aromatics:0,heavy:0,warning:'',uncertainty:linked.length?'No linked aromatic blend identified; incomplete records cannot rule out prior exposure.':'No linked history; prior exposure is unknown.'};
-  return {logs:linked.length,aromatics:aromatics.length,heavy:intense.length,warning:(addsNonAromatic?'New family designation may be affected by potential ghosting. ':'Review potential ghosting when interpreting a changed designation. ')+(prior.length?'Recorded aromatic designation: '+prior.join(', ')+'. ':'')+aromatics.length+' linked aromatic history record(s), including '+intense.length+' explicitly high-intensity record(s). Historical exposure does not establish actual residue; verify the record and condition before approval.',uncertainty:'Only existing linked records are counted.'};
+  if(!prior.length&&!former.length&&!aromatics.length)return {logs:linked.length,aromatics:0,heavy:0,warning:'',uncertainty:linked.length?'No linked aromatic blend identified; incomplete records cannot rule out prior exposure.':'No linked history; prior exposure is unknown.'};
+  return {logs:linked.length,aromatics:aromatics.length,heavy:intense.length,warning:(addsNonAromatic?'New family designation may be affected by potential ghosting. ':'Review potential ghosting when interpreting a changed designation. ')+(prior.length?'Recorded aromatic designation: '+prior.join(', ')+'. ':'')+(former.length?'Prior aromatic designation in change history: '+former.join(', ')+'. ':'')+aromatics.length+' linked aromatic history record(s), including '+intense.length+' explicitly high-intensity record(s). Historical exposure does not establish actual residue; verify the record and condition before approval.',uncertainty:'Only existing linked records are counted.'};
 }
 function metrics(data, profile) {
   const ctx=buildReportContext({data,userProfile:profile});

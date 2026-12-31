@@ -6,6 +6,7 @@ import {getCanonicalUserProfile} from '@/utils/getCanonicalUserProfile';
 import {catalogPreferences} from '@/lib/collection/pipeCatalogPreferences';
 import {SPECIALIZATION_GOALS,resolveSpecializationGoal} from '@/lib/collection/specializationGoals';
 import {usePipeCatalogPreferences} from '@/hooks/usePipeCatalogPreferences';
+import {fetchAllEntities} from '@/lib/base44/fetchAllEntities';
 import {loadStrategyRecords} from '@/lib/reports/strategyData';
 import {applySpecializationChange} from '@/lib/collection/specialization';
 import {createBalancingPlan,balancingFingerprint,validateBalancingSelection} from '@/lib/collection/balancingWorkflow';
@@ -16,7 +17,7 @@ export default function CollectionBalancingWorkflow({user,onClose}){
   const profile=usePipeCatalogPreferences(user), client=useQueryClient();
   const [override,setOverride]=useState(''),[plan,setPlan]=useState(null),[selected,setSelected]=useState([]),[ack,setAck]=useState(false),[confirm,setConfirm]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
   const lock=useRef(false); const goal=resolveSpecializationGoal(override||profile?.specialization_goal);
-  const load=async()=>{const account=await base44.auth.me();if(!account?.email||account.email!==user?.email)throw new Error('The current collection could not be verified.');const prefs=await getCanonicalUserProfile({userId:account.id,userEmail:account.email});const data=await loadStrategyRecords(base44.entities,account,{pipekeeper:true},'pipekeeper');return {account,data,profile:{...catalogPreferences(account,prefs?.profile),specialization_goal:goal}};};
+  const load=async()=>{const account=await base44.auth.me();if(!account?.email||account.email!==user?.email)throw new Error('The current collection could not be verified.');const prefs=await getCanonicalUserProfile({userId:account.id,userEmail:account.email});const data=await loadStrategyRecords(base44.entities,account,{pipekeeper:true},'pipekeeper');data.collectionActivity=await fetchAllEntities(base44.entities.CollectionActivity,{created_by:account.email},'-occurred_at',5000,200,undefined,{strict:true});return {account,data,profile:{...catalogPreferences(account,prefs?.profile),specialization_goal:goal}};};
   const generate=async()=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');setMessage('');setConfirm(null);setPlan(null);setAck(false);try{const input=await load();const next=createBalancingPlan(input.data,input.profile,goal);setPlan(next);setSelected(next.suggestions.map(s=>s.id));}catch(e){setError(e.message||'Could not generate suggestions.');}finally{lock.current=false;setBusy(false);}};
   const start=ids=>{setConfirm(ids);setAck(false);setError('');};
   const apply=async()=>{if(lock.current||!confirm?.length)return;lock.current=true;setBusy(true);setError('');setMessage('');const applied=[];let attempted=false;
