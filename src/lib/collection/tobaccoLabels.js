@@ -3,6 +3,7 @@
  * owner details, storage notes, links, or blend-wide quantity estimates.
  */
 const PAGE_SIZE = 100;
+const MAX_PAGES = 500;
 const GENERIC_LABEL_KEY = 'blend';
 const isSavedContainer = (row) => typeof row?.id === 'string' && row.id.length > 0;
 const text = (value) => typeof value === 'string' ? value.trim() : '';
@@ -21,13 +22,16 @@ export async function readOwnedLabelContainers(entity, { blendId, email }) {
       rows.set(row.id, row);
     }
   };
-  let page = await entity.filter(scope, { sort: 'id', limit: PAGE_SIZE });
+  let page;
+  try { page = await entity.filter(scope, { sort: 'id', limit: PAGE_SIZE }); }
+  catch { page = []; } // Legacy SDKs may reject the options-object signature.
   if (Array.isArray(page)) {
     // An array can be the SDK's default (e.g. 50 records) even if our
     // options-object limit was 100. Never infer completeness from its length.
     // Restart with explicit positional paging; advance by the actual number
     // returned and stop only on an empty page, even if a server caps page size.
-    for (let skip = 0; ;) {
+    let skip = 0;
+    for (let pageNumber = 0; pageNumber < MAX_PAGES; pageNumber++) {
       const batch = await entity.filter(scope, 'id', PAGE_SIZE, skip);
       if (!Array.isArray(batch)) throw new Error('Invalid container response');
       if (!batch.length) return [...rows.values()];
@@ -36,8 +40,9 @@ export async function readOwnedLabelContainers(entity, { blendId, email }) {
       if (rows.size !== count + batch.length) throw new Error('Container paging made no progress or repeated records');
       skip += batch.length;
     }
+    throw new Error('Container pagination limit reached');
   }
-  while (true) {
+  for (let pageNumber = 0; pageNumber < MAX_PAGES; pageNumber++) {
     if (!Array.isArray(page?.items)) throw new Error('Invalid container response');
     add(page.items);
     if (page.has_more === false || (!page.has_more && !page.next_cursor)) return [...rows.values()];
@@ -46,6 +51,7 @@ export async function readOwnedLabelContainers(entity, { blendId, email }) {
     cursorHistory.add(cursor);
     page = await entity.filter(scope, { sort: 'id', limit: PAGE_SIZE, cursor });
   }
+  throw new Error('Container pagination limit reached');
 }
 
 export function formatLabelDate(value, locale = 'en-US') {
