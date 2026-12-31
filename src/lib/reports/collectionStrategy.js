@@ -3,6 +3,11 @@
  * recommendation. The pairing matrix comes from the canonical scorer.
  */
 import { MODULE_LABELS } from "./reportModel";
+import { isCatalogComparisonEligible, compareCatalogScores } from "@/lib/collection/catalogPairingScope";
+import { currentSpecializations } from "@/lib/collection/specialization";
+import { pipeCatalogProfile } from "@/lib/collection/pipeCatalogProfile";
+import { pipePreferenceEvidence } from "@/lib/collection/pipeCatalogPreferences";
+import { rankSpecializationScenarios, resolveSpecializationGoal, specializationGoalLabel } from "@/lib/collection/specializationGoals";
 import { isActiveRecord } from "@/lib/collection/activeFilters";
 
 export const STRATEGY_THRESHOLDS = Object.freeze({ compatible: 6, strong: 8, confidence: 0.6, overlap: 0.75 });
@@ -29,7 +34,7 @@ const cutKey = v => {
   const s=clean(v);
   return /^(flake|broken flake|navy flake)$/.test(s) ? "flake family" : s;
 };
-const declared = (p,dimension,label) => (p.specialization||[]).some(focus=>{
+const declared = (p,dimension,label) => (p.raw ? currentSpecializations(p.raw) : p.specialization||[]).some(focus=>{
   const text=clean(focus).replace(/\s+(specialist|specialization|dedicated|only)$/,"").replace(/^dedicated (to )?/,"");
   return (dimension==="Family" ? familyKey(text):cutKey(text))===label;
 });
@@ -57,19 +62,19 @@ const T = STRATEGY_THRESHOLDS;
 
 /** A missing or low-confidence score is not evidence of incompatibility. */
 export function analyzePipeCoverage(items,pairing,{complete=true}={}){
-  const pipes=items.filter(i=>i.module==="pipe" && i.raw.ai_excluded!==true);
-  const blends=items.filter(i=>i.module==="tobacco" && i.raw.ai_excluded!==true);
+  const pipes=items.filter(i=>i.module==="pipe" && isCatalogComparisonEligible(i.raw));
+  const blends=items.filter(i=>i.module==="tobacco" && isCatalogComparisonEligible(i.raw));
   const rowMap=new Map((pairing?.pairingChart||[]).map(r=>[r.pipeId,new Map((r.matches||[]).map(m=>[m.blendId,m]))]));
   const coverage=blends.map(b=>{
     const matches=pipes.map(p=>({pipe:p,match:rowMap.get(p.id)?.get(b.id)}));
     const evaluated=matches.filter(x=>reliable(x.match));
-    const candidates=evaluated.filter(x=>compatible(x.match)).sort((a,b)=>b.match.score-a.match.score||ordered(a.pipe.name,b.pipe.name));
+    const candidates=evaluated.filter(x=>compatible(x.match)).sort((a,b)=>compareCatalogScores(a.match,b.match)||ordered(a.pipe.name,b.pipe.name));
     const best=matches.filter(x=>validScore(x.match)).sort((a,b)=>b.match.score-a.match.score)[0];
     const classified=known(b.raw.blend_family)||known(b.raw.blend_type);
     let status="Uncertain";
     if(candidates.length && classified) status="Covered";
     else if(complete && !pipes.length && !items.some(i=>i.module==="pipe")) status="Coverage gap";
-    else if(complete && pipes.length && evaluated.length===pipes.length && classified && !items.some(i=>i.module==="pipe"&&i.raw.ai_excluded)) status="Coverage gap";
+    else if(complete && pipes.length && evaluated.length===pipes.length && classified && !items.some(i=>i.module==="pipe"&&!isCatalogComparisonEligible(i.raw))) status="Coverage gap";
     return {id:b.id,module:"tobacco",name:b.name,detailPath:b.detailPath,blend:b,category:b.category,cut:b.subCategory||"Not recorded",status,candidates,
       compatibleCount:candidates.length,strongCount:candidates.filter(x=>x.match.score>=T.strong).length,
       evaluated:evaluated.length,total:pipes.length,best:best?best.pipe.name+" ("+best.match.score+"/10)":"Not evaluated",
@@ -94,17 +99,48 @@ export function analyzePipeCoverage(items,pairing,{complete=true}={}){
       const designatedCoverage=rows.filter(r=>r.candidates.some(x=>designated.some(p=>p.id===x.pipe.id))).length;
       const pool=new Map();
       for(const row of rows)for(const x of row.candidates){
-        const entry=pool.get(x.pipe.id)||{pipe:x.pipe,n:0,score:0};
-        entry.n++;entry.score+=x.match.score;pool.set(x.pipe.id,entry);
+        const entry=pool.get(x.pipe.id)||{pipe:x.pipe,n:0,score:0,confidence:0,strong:0,blendIds:[],undesignatedIds:[]};
+        entry.n++;entry.score+=x.match.score;entry.confidence+=Number(x.match.confidence);entry.strong+=Number(x.match.score>=T.strong);entry.blendIds.push(row.id);
+        if(!row.candidates.some(y=>designated.some(p=>p.id===y.pipe.id)))entry.undesignatedIds.push(row.id);
+        pool.set(x.pipe.id,entry);
       }
       const best=[...pool.values()].sort((a,b)=>b.n-a.n||b.score/b.n-a.score/a.n||ordered(a.pipe.name,b.pipe.name))[0];
       const status=gaps?"Coverage gap present":uncertain?"Coverage uncertain":!complete?"Provisional coverage":!designated.length?"Specialization gap":designatedCoverage===rows.length?"Documented coverage":"Designation mismatch";
       lanes.push({dimension,category:labelFor(key),status,blends:rows.length,covered,gaps,uncertain,designated:designated.length,designatedCoverage,
         best:best?best.pipe.name+" ("+best.n+"/"+rows.length+" blends)":"—",
-        bestPipe:best?.pipe, designatedNames:designated.map(p=>p.name).join(", ")||"None recorded"});
+        key, blendIds:rows.map(r=>r.id), candidates:[...pool.values()], bestPipe:best?.pipe, designatedNames:designated.map(p=>p.name).join(", ")||"None recorded"});
     }
   }
   return {coverage,lanes,pipes,blends,rowMap};
+}
+
+/** One shared category review for Strategy, Specialization and Balancing.
+ * A category role is a catalog annotation, not a score bonus or an instruction to use an item. */
+export function strategyDesignationReview(pipe,{goal="balanced",userProfile={},complete=true,conflictingPipeIds=new Set(),conflictingBlendIds=new Set()}={}){
+  if(!complete)return [];
+  const objective=resolveSpecializationGoal(goal);
+  const eligible=pipe.lanes.filter(l=>["Specialization gap","Designation mismatch"].includes(l.status));
+  return eligible.map(l=>{
+    const candidates=l.candidates.filter(c=>!conflictingPipeIds.has(c.pipe.id)&&!c.blendIds.some(id=>conflictingBlendIds.has(id))&&c.undesignatedIds.length).map(c=>{
+      const profile=pipeCatalogProfile(c.pipe.raw);
+      const allCompatible=pipe.coverage.filter(row=>row.candidates.some(x=>x.pipe.id===c.pipe.id)).length;
+      const specificity=allCompatible?c.n/allCompatible:0;
+      const mean=c.score/c.n, confidence=c.confidence/c.n;
+      return {...c,id:c.pipe.id,name:c.pipe.name,gain:c.undesignatedIds.length,differentiation:specificity,evidenceFit:(mean/10+confidence+Number(!!(profile.diameter&&profile.depth)))/3,mean,meanConfidence:confidence,profile,specificity};
+    });
+    const ranked=rankSpecializationScenarios(candidates,objective), best=ranked[0];
+    return {name:l.dimension+": "+l.category,dimension:l.dimension,category:l.category,status:l.status,goal:specializationGoalLabel(objective),covered:l.covered,blends:l.blends,designatedCoverage:l.designatedCoverage,designated:l.designatedNames,
+      candidate:best?.name||"No verified candidate",candidateId:best?.id,coverage:best?best.n+"/"+l.blends:"—",gain:best?.gain??0,strong:best?.strong??0,mean:best?Math.round(best.mean*100)/100:null,confidence:best?Math.round(best.meanConfidence*100):null,
+      physical:best?[best.profile.description,...pipePreferenceEvidence(best.pipe.raw,userProfile)].join("; "):"Verify missing or conflicting catalog evidence",
+      alternatives:ranked.slice(1,4).map(c=>c.name+" ("+c.n+"/"+l.blends+" compatible; mean "+c.mean.toFixed(2)+"/10)").join("; ")||"None established",
+      review:best?(l.dimension==="Cut"?"Optional cut annotation; preserve family and named-blend designations. No score change modeled.":"Review family designation against saved collector intent; no change modeled here."):"Evidence verification required; do not infer a gap in functional compatibility",
+      specificity:best?Math.round(best.specificity*100):null};
+  });
+}
+export function strategyDesignationTable(pipe,options={}){
+  return table("strategy-role-review","Strategy-informed specialization review",[
+    ["name","Category to review"],["status","Existing strategy finding"],["goal","Review goal"],["candidate","Catalog candidate"],["coverage","Compatible category records"],["gain","Additional designated records"],["strong","Strong records"],["mean","Mean score /10"],["confidence","Mean confidence %"],["specificity","Category share of compatible records %"],["physical","Recorded physical and preference evidence"],["alternatives","Other candidates"],["review","Suggested record review"]
+  ],strategyDesignationReview(pipe,options),"Uses the same category compatibility matrix as Collection Strategy. Best Match emphasizes evidence; Coverage emphasizes records without a compatible designated pipe; Differentiation emphasizes category specificity; Balanced combines them. These independent catalog annotations are read-only, not hypothetical score improvements or approval cards.");
 }
 
 const dimensions={
@@ -282,6 +318,7 @@ export const STRATEGY_REPORT={
       tables:[
         table("strategy-decisions","Prioritized decision register",[["finding","Finding"],["priority","Priority"],["category","Type"],["evidence","Evidence"],["action","Decision / review"]],a.decisions,"Priority 1: modeled functional gap; 2: verify evidence; 3: optional collection strategy. Nothing is changed automatically."),
         table("strategy-coverage-detail","Functional coverage by owned blend",[["name","Blend"],["category","Family"],["cut","Cut"],["status","Assessment"],["compatibleCount","Compatible"],["strongCount","Strong"],["best","Best modeled score"],["evidence","Evidence"]],coverage,"Compatible ≥6/10, strong ≥8/10; confidence ≥0.6/1 for classification. All eligible pipe scores are considered. No active pipe means a gap only in the selected records."),
+        strategyDesignationTable(a.pipe,{goal:ctx.userProfile?.specialization_goal,userProfile:ctx.userProfile,complete:a.complete}),
         table("strategy-specialization","Specialization by family and cut",[["category","Category"],["dimension","Dimension"],["status","Assessment"],["blends","Blends"],["covered","Covered"],["designated","Designated pipes"],["designatedCoverage","Covered by designation"],["designatedNames","Recorded designations"],["best","Leading compatible candidate"]],lanes,"A specialization gap requires every eligible blend in the category to have reliable modeled coverage and no explicit category dedication. Flake includes broken flake/navy flake; English/Balkan, Latakia and Oriental/Turkish are grouped as a family; aromatic intensity designations count toward the aromatic family. Exact blend dedication does not imply category dedication. Cut designations are recorded intent, not a separate scoring rule."),
         table("strategy-diversity","Collection diversity and concentration",[["module","Record type"],["dimension","Dimension"],["recorded","Known / total"],["distinct","Distinct"],["top","Largest known group"],["rare","Single-record categories"],["interpretation","Interpretation"]],a.diversity,"Singletons describe breadth within owned records; absent categories cannot be inferred without an explicit reference universe."),
         table("strategy-overlap-evidence","Overlap assessment coverage",[["module","Record type"],["eligible","Eligible records"],["total","Active records"],["detail","Evidence available"]],a.overlapAssessment,"Missing profile fields or measurements prevent an overlap conclusion; absence of a candidate is not proof of uniqueness."),
