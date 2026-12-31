@@ -1,4 +1,4 @@
-import { getCanonicalUserProfile } from "@/utils/getCanonicalUserProfile";
+import { usePipeCatalogPreferences } from "@/hooks/usePipeCatalogPreferences";
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,7 @@ import { pairingMatrixQueryOptions } from "@/components/utils/pairingPolicy";
 import { buildArtifactFingerprint } from "@/components/utils/fingerprint";
 import { useTranslation } from "@/components/i18n/safeTranslation";
 import { useCurrentUser } from "@/components/hooks/useCurrentUser";
-import { filterAiEligibleItems } from "@/components/platform/aiEligibility";
+import { isCatalogComparisonEligible } from "@/lib/collection/catalogPairingScope";
 
 export default function TopPipeMatches({ blend, pipes }) {
   const { t } = useTranslation();
@@ -26,13 +26,7 @@ export default function TopPipeMatches({ blend, pipes }) {
   // Standardised matrix retrieval (active, else latest, else null).
   const { data: savedPairings } = useQuery(pairingMatrixQueryOptions(user?.email));
 
-  const { data: userProfile } = useQuery({
-    queryKey: ['user-profile', user?.email],
-    queryFn: async () => {
-      return (await getCanonicalUserProfile({ userId: user?.id, userEmail: user?.email })).profile;
-    },
-    enabled: !!user?.email,
-  });
+  const userProfile = usePipeCatalogPreferences(user);
 
   // Fingerprint the ACTUAL scoring inputs so any edit (focus, chamber
   // geometry, material, usage characteristics, bowl variants) re-scores.
@@ -54,7 +48,7 @@ export default function TopPipeMatches({ blend, pipes }) {
     if (!blend) return;
 
     // Filter to AI-eligible pipes only
-    const eligiblePipes = filterAiEligibleItems(pipes);
+    const eligiblePipes = pipes.filter(isCatalogComparisonEligible);
 
     // ALWAYS calculate scores for ALL eligible pipes against THIS specific blend
     // Don't rely on pre-computed top-10 which might exclude this blend

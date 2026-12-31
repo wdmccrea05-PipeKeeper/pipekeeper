@@ -216,7 +216,7 @@ export default function PairingGrid({ user, pipes, blends, profile }) {
       </CardHeader>
       {!collapsed && (
         <CardContent className="space-y-3 min-w-0">
-          <div className="text-xs text-[#E0D8C8]/90 break-words">{t("pairingGrid.scopeNote",{defaultValue:"Ranked catalog view includes eligible active pipes and positive recorded blend inventory. For excluded records, complete coverage, and overlap evidence, see "})}<Link className="underline underline-offset-2" to="/ReportingCenter?report=blend-coverage&module=pipekeeper">{t("pairingGrid.coverageReport",{defaultValue:"Blend Coverage & Specialization Review"})}</Link>.</div>
+          <div className="text-xs text-[#E0D8C8]/90 break-words">{t("pairingGrid.scopeNote",{defaultValue:"Ranked catalog view includes eligible active pipes and blends, regardless of recorded quantity. For excluded records, complete coverage, and overlap evidence, see "})}<Link className="underline underline-offset-2" to="/ReportingCenter?report=blend-coverage&module=pipekeeper">{t("pairingGrid.coverageReport",{defaultValue:"Blend Coverage & Specialization Review"})}</Link>.</div>
           {rows.length === 0 ? (
             <div className="text-sm text-[#A4B0C4]">{t("pairingGrid.noPipes")}</div>
           ) : (

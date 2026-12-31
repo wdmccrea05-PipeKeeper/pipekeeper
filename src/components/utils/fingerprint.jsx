@@ -61,6 +61,9 @@ function normBool(value) {
 function pipeGeometryFingerprint(x) {
   return {
     focus: normList(x?.focus),
+    specialization: x?.specialization ?? null,
+    name: normText(x?.name),
+    notes: normText(x?.notes),
     shape: normText(x?.shape),
     bowlStyle: normText(x?.bowlStyle),
     bend: normText(x?.bend),
@@ -130,6 +133,7 @@ export function fingerprintProfile(profile) {
   return {
     id: profile.id ?? null,
     u: pickUpdated(profile),
+    experienceEvidence: profile.experienceEvidence ?? null,
     prefs: {
       preferred_blend_types: normList(profile.preferred_blend_types),
       preferred_shapes: normList(profile.preferred_shapes),

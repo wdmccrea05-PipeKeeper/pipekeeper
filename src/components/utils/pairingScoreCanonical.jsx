@@ -1,3 +1,4 @@
+import { compareCatalogScores, compareCatalogBlendRows } from "@/lib/collection/catalogPairingScope";
 import { expandPipesToVariants } from "@/components/utils/pipeVariants";
 
 /**
@@ -1836,10 +1837,7 @@ export function buildPairingsForPipes(pipeVariants, blends, userProfile) {
     });
 
     // Deterministic ordering: score desc, then name asc for stable ties
-    recs.sort((a, b) =>
-      (b.score || 0) - (a.score || 0) ||
-      String(a.tobacco_name).localeCompare(String(b.tobacco_name))
-    );
+    recs.sort(compareCatalogBlendRows);
 
     return {
       pipe_id: String(pv.pipe_id ?? pv.id),
@@ -1869,6 +1867,7 @@ export function rankPipesForBlend(pipes, blend, userProfile, {
       score: result.score,
       finalScore: result.finalScore,
       technicalScore: result.technicalScore,
+      rawTechnicalScore: result.rawTechnicalScore,
       personalFit: result.personalFit,
       hasPersonalizationEvidence: result.hasPersonalizationEvidence,
       confidence: result.confidence,
@@ -1880,8 +1879,7 @@ export function rankPipesForBlend(pipes, blend, userProfile, {
       variant,
     };
   }).sort((a, b) =>
-    (b.score || 0) - (a.score || 0) ||
-    (b.technicalScore || 0) - (a.technicalScore || 0) ||
+    compareCatalogScores(a, b) ||
     String(a.variant_name || "").localeCompare(String(b.variant_name || ""))
   );
 
@@ -1894,24 +1892,14 @@ export function rankPipesForBlend(pipes, blend, userProfile, {
       bestByPipe.set(entry.pipe_id, entry);
       continue;
     }
-    if (
-      entry.score > current.score ||
-      (entry.score === current.score && entry.technicalScore > current.technicalScore) ||
-      (
-        entry.score === current.score &&
-        entry.technicalScore === current.technicalScore &&
-        !!entry.bowl_variant_id &&
-        !current.bowl_variant_id
-      )
-    ) {
+    if (compareCatalogScores(entry, current) < 0) {
       bestByPipe.set(entry.pipe_id, entry);
     }
   }
 
   return [...bestByPipe.values()]
     .sort((a, b) =>
-      (b.score || 0) - (a.score || 0) ||
-      (b.technicalScore || 0) - (a.technicalScore || 0) ||
+      compareCatalogScores(a, b) ||
       String(a.pipe_name || "").localeCompare(String(b.pipe_name || ""))
     )
     .slice(0, limit);

@@ -1,3 +1,4 @@
+import { catalogPreferences } from "@/lib/collection/pipeCatalogPreferences";
 import { getCanonicalUserProfile } from "@/utils/getCanonicalUserProfile";
 import { isCatalogComparisonEligible } from "@/lib/collection/catalogPairingScope";
 import RecordPhoto from '@/components/ui/RecordPhoto';
@@ -695,7 +696,7 @@ export default function TobaccoDetail() {
         scopedEntities.Pipe.listForUser(userEmail, '-updated_date', 200).catch(() => []),
         getCanonicalUserProfile({ userId: user?.id, userEmail }),
       ]);
-      const userProfile = userProfiles?.profile || null;
+      const userProfile = catalogPreferences(user, userProfiles?.profile);
 
       const scored = rankPipesForBlend(
         (pipes || []).filter(isCatalogComparisonEligible),

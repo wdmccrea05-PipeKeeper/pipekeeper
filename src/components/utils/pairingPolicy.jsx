@@ -52,7 +52,7 @@ export const PAIRING_MATRIX_QUERY_KEY = "activePairings";
 
 /**
  * Single, standardised way to read the current PairingMatrix for a user.
- * Returns the active matrix, else the most recent matrix, else null.
+ * Returns the active matrix or null; never an inactive matrix.
  *
  * @param {string} userEmail
  * @param {object} [client] - base44 client override (tests / server contexts)
@@ -71,15 +71,9 @@ export async function getCurrentPairingMatrix(userEmail, client = base44) {
     );
     if (active?.[0]) return active[0];
   } catch {
-    // fall through to latest lookup
-  }
-
-  try {
-    const latest = await entity.filter({ created_by: userEmail }, "-created_date", 1);
-    return latest?.[0] || null;
-  } catch {
     return null;
   }
+  return null;
 }
 
 /**

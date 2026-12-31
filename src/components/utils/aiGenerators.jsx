@@ -6,15 +6,15 @@ import {
   normalizePipeForPairing,
   normalizeTobaccoForPairing,
 } from "@/components/utils/pairingScoreCanonical";
-import { filterAiEligibleItems } from "@/components/platform/aiEligibility";
+import { isCatalogComparisonEligible } from "@/lib/collection/catalogPairingScope";
 import { resolveBowlVariant } from "@/components/utils/pipeVariants";
 
 // === Hard Rules Enforcement ===
 
 export async function generatePairingsAI({ pipes, blends, profile }) {
   // Enforce AI exclusion: collector-only or ai_excluded items must not appear in recommendations
-  const eligiblePipes = filterAiEligibleItems(pipes || []);
-  const eligibleBlends = filterAiEligibleItems(blends || []);
+  const eligiblePipes = (pipes || []).filter(isCatalogComparisonEligible);
+  const eligibleBlends = (blends || []).filter(isCatalogComparisonEligible);
 
   // Expand pipes to include bowl variants as separate entries.
   // Bowl variants inherit any unspecified value (focus AND geometry) from the
@@ -58,8 +58,8 @@ export async function generatePairingsAI({ pipes, blends, profile }) {
 
 export async function generateOptimizationAI({ pipes, blends, profile, whatIfText }) {
   // Enforce AI exclusion: collector-only or ai_excluded items must not appear in recommendations
-  const eligiblePipes = filterAiEligibleItems(pipes || []);
-  const eligibleBlends = filterAiEligibleItems(blends || []);
+  const eligiblePipes = (pipes || []).filter(isCatalogComparisonEligible);
+  const eligibleBlends = (blends || []).filter(isCatalogComparisonEligible);
 
   const pipesData = [];
   for (const p of eligiblePipes) {
@@ -103,8 +103,8 @@ export async function generateOptimizationAI({ pipes, blends, profile, whatIfTex
     }
   }
 
-  const pipesDataCapped = pipesData.slice(0, 30);
-  const blendsDataCapped = eligibleBlends.slice(0, 60).map((b) => ({
+  const pipesDataCapped = pipesData;
+  const blendsDataCapped = eligibleBlends.map((b) => ({
     id: b.id,
     name: b.name,
     blend_type: b.blend_type,
