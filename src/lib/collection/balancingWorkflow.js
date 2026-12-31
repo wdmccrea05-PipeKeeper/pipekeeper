@@ -193,7 +193,7 @@ export function explainBalancingComparison(before,after,suggestions,checked,data
       why.push('These are extra catalog labels, not a change in the existing blend family designations.');
     }else{
       why.push(s.familyLogs>0?'There '+(s.familyLogs===1?'is ':'are ')+plural(s.familyLogs,'linked history record')+' for '+(s.family||listText(added))+' on this pipe. That supports reviewing the label.':'There is no linked history supporting the proposed family label. Physical and blend records support a comparison only, not a confirmed designation.');
-      if(s.familyJournal?.logs)why.push(journalEvidenceSentence(s.familyJournal));
+      if(s.familyJournal?.logs)why.push('Proposed family history: '+journalEvidenceSentence(s.familyJournal));
       if(s.relevantBlendNames?.length)why.push('The blend records supporting this comparison include '+listText(s.relevantBlendNames)+'.');
     }
     const impact=[s.cutOnly?'The pipe’s modeled scores and rankings are unchanged.':'The model recalculates this pipe’s rankings using the proposed family label.'];

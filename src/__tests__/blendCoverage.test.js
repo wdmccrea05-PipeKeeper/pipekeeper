@@ -29,6 +29,12 @@ describe('blend-first coverage',()=>{
    const noHistory=result({...data,smokingLogs:[]});
    const s=noHistory.tables.find(t=>t.id==='coverage-scenarios').rows[0];
    expect(s.approvalEligible).toBe(false);
+   const otherHistory=result({...data,smokingLogs:[{id:'other-family',pipe_id:'a',blend_id:'v0',condition_observation:'Inspection recorded'}]});
+   const options=otherHistory.balancingCandidates.filter(x=>x.id==='a'&&x.family==='English');
+   expect(options.length).toBeGreaterThan(0);
+   expect(options[0].evidence).toContain('Whole pipe history: 1 linked journal entry');
+   expect(options[0].evidence).toContain('No linked journal entries for this proposed family');
+   expect(options[0].approvalEligible).toBe(false);
    expect(rows(r).map(x=>[x.id,x.score,x.bestPipe])).toEqual(rows(noHistory).map(x=>[x.id,x.score,x.bestPipe]));
    expect(JSON.stringify(data)).toBe(before);
  });
