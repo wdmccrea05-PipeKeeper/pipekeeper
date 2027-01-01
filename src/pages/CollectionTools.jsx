@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCurrentUser } from '@/components/hooks/useCurrentUser';
 import { CollectionCatalogReview } from '@/components/collection/CatalogReview';
+import CrossModulePrivateLabels from '@/components/collection/CrossModulePrivateLabels';
 import BulkEditPanel from '@/components/collection/BulkEditPanel';
 import DuplicateReviewPanel from '@/components/collection/DuplicateReviewPanel';
 import { Download, Loader2, Search, Copy, PencilLine } from 'lucide-react';
@@ -196,6 +197,7 @@ export default function CollectionTools() {
       </header>
 
       <CollectionCatalogReview />
+      <CrossModulePrivateLabels />
 
       <div className="flex flex-wrap gap-1.5">
         {COLLECTION_ENTITY_NAMES.map((name) => (

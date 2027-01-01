@@ -67,3 +67,36 @@ export async function listPrivateLabels(api,user,kind,id){
  await checkAccount(api,user);
  return rows.filter(r=>r.owner_id===user.id&&r.record_kind===kind&&r.record_id===id&&r.is_active===true&&validToken(r.token)).map(r=>({reference:encodePrivateLabel(r.token),created:r.created_date||''}));
 }
+
+
+/** List active private label references across the explicitly enabled kinds.
+ * The owned record join is bounded and never returns names for foreign or
+ * removed targets. Labels with duplicated tokens are unusable and omitted.
+ */
+export async function listOwnedPrivateLabelSheetItems(api,user,kinds){
+ if(!Array.isArray(kinds)||!kinds.length||kinds.some(kind=>!Object.hasOwn(routes,kind)))throw Error('Invalid label scope');
+ const scope=[...new Set(kinds)];
+ await checkAccount(api,user);
+ const rows=await readOwnedStorageRecords(api.entities.PrivateLabel,user,{ownerMode:'email',where:{owner_id:user.id,is_active:true,record_kind:{$in:scope}}});
+ const counts=new Map();
+ for(const row of rows)if(validToken(row.token))counts.set(row.token,(counts.get(row.token)||0)+1);
+ const safe=rows.filter(row=>row.owner_id===user.id&&row.is_active===true&&scope.includes(row.record_kind)&&validId(row.record_id)&&validToken(row.token)&&counts.get(row.token)===1);
+ const items=[];
+ for(const kind of scope){
+  const candidates=safe.filter(row=>row.record_kind===kind);
+  const ids=[...new Set(candidates.map(row=>row.record_id))];
+  const owned=new Map();
+  for(let i=0;i<ids.length;i+=100){
+   await checkAccount(api,user);
+   const records=await readOwnedStorageRecords(api.entities[routes[kind][0]],user,{where:{id:{$in:ids.slice(i,i+100)}}});
+   for(const record of records)owned.set(record.id,record);
+  }
+  for(const row of candidates){
+   const record=owned.get(row.record_id);
+   if(!record)continue;
+   items.push({reference:encodePrivateLabel(row.token),kind,name:typeof record.name==='string'&&record.name.trim()?record.name.trim():'Unnamed item',created:typeof row.created_date==='string'?row.created_date:''});
+  }
+ }
+ await checkAccount(api,user);
+ return items.sort((a,b)=>a.kind.localeCompare(b.kind)||a.name.localeCompare(b.name)||a.created.localeCompare(b.created)||a.reference.localeCompare(b.reference));
+}
