@@ -10,7 +10,7 @@ import {useEnabledModules} from '@/components/hooks/useEnabledModules';
 import {useQueryClient} from '@tanstack/react-query';
 import {persistCatalogSnapshot,loadCatalogSnapshot} from '@/lib/collection/catalogReviewSnapshot';
 import {referenceValue} from '@/lib/collection/referenceComparison';
-import {CATALOG_KINDS,scanCatalog,commitCatalogProposal,loadCatalogCheck,saveCatalogCheck,catalogCheckDue} from '@/lib/collection/catalogEnrichment';
+import {CATALOG_KINDS,scanCatalog,commitCatalogProposal,loadCatalogCheck,saveCatalogCheck,catalogCheckDue,CATALOG_RETRY_INTERVAL} from '@/lib/collection/catalogEnrichment';
 
 const storage = () => {try{return window.localStorage;}catch{return null;}};
 const displayField = key => key.replaceAll('_',' ').replace(/^./,x=>x.toUpperCase());
@@ -36,12 +36,12 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
   const [remotePending,setRemotePending]=useState(null);
   const [recovery,setRecovery]=useState(null);
   const snapshotGeneration=useRef(0);
-  const [check,setCheck]=useState(()=>loadCatalogCheck(storage(),account));
+  const [check,setCheck]=useState(()=>loadCatalogCheck(storage(),account,kinds));
   const busyRef=useRef(false);
   const applyingRef=useRef(false);
   const openRef=useRef(false);
   const isCurrent=()=>mounted.current&&active.current===key;
-  const remember=next=>{saveCatalogCheck(storage(),account,next); if(isCurrent())setCheck(next);};
+  const remember=next=>{saveCatalogCheck(storage(),account,next,kinds); if(isCurrent())setCheck(next);};
   const run=async (background=false)=>{
     if(busyRef.current)return;
     snapshotGeneration.current++;busyRef.current=true;setBusy(true);setIssue('');setSelection({});setVariants({});setApproved(false);setOutcomes(null);
@@ -57,22 +57,22 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
       }
       if(!isCurrent())return;
       setResult(next);
-      if(!target&&schedule&&next.stats.errors)remember({...loadCatalogCheck(storage(),account),lastRun:0,pending:countPending(next)});
+      if(!target&&schedule&&next.stats.errors)remember({...loadCatalogCheck(storage(),account,kinds),lastRun:0,retryAfter:Date.now()+CATALOG_RETRY_INTERVAL,pending:countPending(next)});
       if(!target&&schedule&&!next.stats.errors){
-        remember({...loadCatalogCheck(storage(),account),lastRun:next.finishedAt,pending:countPending(next)});
+        remember({...loadCatalogCheck(storage(),account,kinds),lastRun:next.finishedAt,retryAfter:0,invalidatedAt:0,pending:countPending(next)});
         if(base44.entities?.CatalogReviewSnapshot)try{await persistCatalogSnapshot(base44,account,kinds,next);if(isCurrent())setRemotePending(countPending(next));}catch{/* local schedule remains usable */}
       }
-    }catch{if(isCurrent()){setResult(null);setIssue('failed');}}
+    }catch{if(isCurrent()){setResult(null);setIssue('failed');if(!target&&schedule)remember({...loadCatalogCheck(storage(),account,kinds),lastRun:0,retryAfter:Date.now()+CATALOG_RETRY_INTERVAL});}}
     finally{busyRef.current=false;if(isCurrent())setBusy(false);}
   };
   useEffect(()=>{
     mounted.current=true;
     // Route entry and a subsequent weekly check while the same home stays open.
     const due=()=>{
-      if(auto&&schedule&&catalogCheckDue(loadCatalogCheck(storage(),account))&&!openRef.current&&!busyRef.current)void run(true);
+      if(auto&&schedule&&catalogCheckDue(loadCatalogCheck(storage(),account,kinds))&&!openRef.current&&!busyRef.current)void run(true);
     };
     const generation=snapshotGeneration.current;
-    if(!target&&schedule&&base44.entities?.CatalogReviewSnapshot)void loadCatalogSnapshot(base44,account,kinds).then(snapshot=>{if(isCurrent()&&snapshot&&generation===snapshotGeneration.current)setRemotePending(snapshot.record_ids.length);}).catch(()=>{});
+    if(!target&&schedule&&base44.entities?.CatalogReviewSnapshot)void loadCatalogSnapshot(base44,account,kinds).then(snapshot=>{if(isCurrent()&&snapshot&&generation===snapshotGeneration.current){const local=loadCatalogCheck(storage(),account,kinds);if(snapshot.finished_at>=Math.max(local.lastRun,local.invalidatedAt||0))setRemotePending(snapshot.record_ids.length);}}).catch(()=>{});
     due();
     const timer=auto?setInterval(due,60*60*1000):null;
     return()=>{mounted.current=false;if(timer)clearInterval(timer);};
@@ -80,7 +80,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
   const toggleOpen=next=>{
     if(applyingRef.current && !next)return;
     openRef.current=next;setOpen(next);
-    if(next&&!busyRef.current&&(!result||catalogCheckDue(loadCatalogCheck(storage(),account))))void run(false);
+    if(next&&!busyRef.current&&(!result||catalogCheckDue(loadCatalogCheck(storage(),account,kinds))))void run(false);
   };
   const proposals=result?.proposals || [];
   const chosen=proposals.filter(p=>selection[p.key]?.length);
@@ -123,7 +123,8 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
     if(!isCurrent()){busyRef.current=false;applyingRef.current=false;return;}
     setResult(prev=>prev?{...prev,proposals:remaining}:prev);
     if(!target&&schedule){
-      remember({...loadCatalogCheck(storage(),account),lastRun:0,pending:remaining.filter(p=>p.rows.length).length});
+      snapshotGeneration.current++;
+      remember({...loadCatalogCheck(storage(),account,kinds),lastRun:0,retryAfter:0,invalidatedAt:Date.now(),pending:remaining.filter(p=>p.rows.length).length});
       setRemotePending(remaining.filter(p=>p.rows.length).length);
       // Force a fresh complete scan before publishing another snapshot.
     }

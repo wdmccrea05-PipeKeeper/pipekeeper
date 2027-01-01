@@ -94,7 +94,7 @@ export async function listOwnedPrivateLabelSheetItems(api,user,kinds){
   for(const row of candidates){
    const record=owned.get(row.record_id);
    if(!record)continue;
-   items.push({reference:encodePrivateLabel(row.token),kind,name:typeof record.name==='string'&&record.name.trim()?record.name.trim():'Unnamed item',created:typeof row.created_date==='string'?row.created_date:''});
+   items.push({reference:encodePrivateLabel(row.token),kind,recordId:record.id,name:typeof record.name==='string'&&record.name.trim()?record.name.trim():'Unnamed item',created:typeof row.created_date==='string'?row.created_date:''});
   }
  }
  await checkAccount(api,user);

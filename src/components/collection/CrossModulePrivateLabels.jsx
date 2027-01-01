@@ -1,4 +1,4 @@
-import React,{useMemo,useRef,useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {base44} from '@/api/base44Client';
@@ -19,7 +19,8 @@ export default function CrossModulePrivateLabels(){
 
 function PrivateLabelSheetSession({user,kinds}){
  const [rows,setRows]=useState(null),[selected,setSelected]=useState([]),[filter,setFilter]=useState(''),[kind,setKind]=useState(''),[limit,setLimit]=useState(30),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const lock=useRef(false);
+ const lock=useRef(false),mounted=useRef(false);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  const visible=useMemo(()=>(rows||[]).filter(row=>(!kind||row.kind===kind)&&row.name.toLowerCase().includes(filter.trim().toLowerCase())),[rows,kind,filter]);
  async function run(work){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await work();}catch{setError('The labels could not be verified. Refresh your list and try again. No partial sheet was printed or saved.');}finally{lock.current=false;setBusy(false);}}
  async function load(){await run(async()=>{setRows(null);setSelected([]);setLimit(30);setRows(await listOwnedPrivateLabelSheetItems(base44,user,kinds));});}
@@ -28,11 +29,11 @@ function PrivateLabelSheetSession({user,kinds}){
   const valid=new Map(fresh.map(row=>[row.reference,row]));
   const original=new Map((rows||[]).map(row=>[row.reference,row]));
   const html=await preparePrivateQrSheet(selected,async ref=>{
-   if(!valid.has(ref)||valid.get(ref).kind!==original.get(ref)?.kind)throw Error('Label changed');
+   if(!valid.has(ref)||valid.get(ref).kind!==original.get(ref)?.kind||valid.get(ref).recordId!==original.get(ref)?.recordId)throw Error('Label changed');
    await resolvePrivateLabel(base44,user,ref);
   });
   const account=await base44.auth.me();
-  if(account?.id!==user.id||account?.email!==user.email)throw Error('Account changed');
+  if(!mounted.current||account?.id!==user.id||account?.email!==user.email)throw Error('Account changed');
   action(html);
  });}
  return <details className="rounded-xl border p-3 space-y-3">

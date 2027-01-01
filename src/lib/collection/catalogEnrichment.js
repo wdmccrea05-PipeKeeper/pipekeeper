@@ -192,19 +192,41 @@ export async function commitCatalogProposal(api,account,proposal,{keys,confirmed
 // record data, names, source links, or draft patches in browser storage.
 export const CHECK_INTERVAL=7*24*60*60*1000;
 const storageKey=account=>account?.id?'ck:catalog-check:v1:'+account.id:null;
-export function loadCatalogCheck(storage,account){
+const scopeKey=(account,kinds)=>{
+  if(!account?.id||!Array.isArray(kinds)||!kinds.length||kinds.some(kind=>!Object.hasOwn(CATALOG_KINDS,kind)))return null;
+  return 'ck:catalog-check:v2:'+account.id+':'+[...new Set(kinds)].sort().join(',');
+};
+const timestamp=value=>Number.isFinite(value)&&value>0?value:0;
+const pendingCount=value=>Number.isInteger(value)&&value>=0?value:0;
+function readCheck(storage,key){
+  try{return JSON.parse(storage?.getItem(key)||'{}')||{};}catch{return {};}
+}
+// The opt-out remains account-wide. A completed scan applies only to the
+// enabled module scope that was actually checked, not newly enabled modules.
+export function loadCatalogCheck(storage,account,kinds=null){
   const key=storageKey(account);
   if(!key) return {enabled:false,lastRun:0,pending:0};
-  try {
-    const value=JSON.parse(storage.getItem(key)||'{}');
-    return {enabled:value.enabled!==false,lastRun:Number.isFinite(value.lastRun)?value.lastRun:0,
-      pending:Number.isInteger(value.pending)&&value.pending>=0?value.pending:0};
-  } catch {return {enabled:true,lastRun:0,pending:0};}
+  const preference=readCheck(storage,key);
+  const scope=scopeKey(account,kinds);
+  const value=scope?readCheck(storage,scope):preference;
+  return {enabled:preference.enabled!==false,lastRun:timestamp(value.lastRun),pending:pendingCount(value.pending),
+    ...(scope?{retryAfter:timestamp(value.retryAfter),invalidatedAt:timestamp(value.invalidatedAt)}:{})};
 }
-export function saveCatalogCheck(storage,account,state){
+export function saveCatalogCheck(storage,account,state,kinds=null){
   const key=storageKey(account);
-  if(key) try {storage.setItem(key,JSON.stringify({enabled:state.enabled!==false,lastRun:state.lastRun||0,pending:state.pending||0}));} catch { /* private mode */ }
+  if(!key)return;
+  try {
+    const scope=scopeKey(account,kinds);
+    const values={lastRun:timestamp(state.lastRun),pending:pendingCount(state.pending)};
+    if(scope){
+      // Legacy preference survives migration; don't copy its unspecific scan date.
+      storage.setItem(key,JSON.stringify({...readCheck(storage,key),enabled:state.enabled!==false}));
+      storage.setItem(scope,JSON.stringify({...values,retryAfter:timestamp(state.retryAfter),invalidatedAt:timestamp(state.invalidatedAt)}));
+    }else storage.setItem(key,JSON.stringify({...values,enabled:state.enabled!==false}));
+  }catch{/* private mode */}
 }
+export const CATALOG_RETRY_INTERVAL=60*60*1000;
 export function catalogCheckDue(state,now=Date.now()){
-  return state.enabled && (state.lastRun<=0 || now-state.lastRun>=CHECK_INTERVAL || state.lastRun>now);
+  return state.enabled && !(state.retryAfter>now&&state.retryAfter-now<=CATALOG_RETRY_INTERVAL) &&
+    (state.lastRun<=0 || now-state.lastRun>=CHECK_INTERVAL || state.lastRun>now);
 }
