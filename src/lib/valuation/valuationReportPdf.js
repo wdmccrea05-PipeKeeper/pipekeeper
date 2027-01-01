@@ -141,7 +141,10 @@ export function buildValuationReportPdf(model = {}) {
   } else {
     y = drawTableHeader(doc, columns, y);
     model.rows.forEach((row) => {
-      const needed = 8;
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(7);
+      const totalWidth=columns.reduce((sum,c)=>sum+(c.width||1),0);
+      const needed=Math.max(1,...columns.map(c=>doc.splitTextToSize(cellValue(row,c),(c.width||1)/totalWidth*CONTENT_W-1.6).length))*3+1.6;
       if (y + needed > BOTTOM) {
         doc.addPage();
         page += 1;

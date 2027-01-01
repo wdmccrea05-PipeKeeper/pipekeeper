@@ -1,3 +1,4 @@
+import { pipeEditionEvidence } from '@/lib/valuation/pipeEditionEvidence';
 import React from 'react';
 import { HeritageCard } from "@/components/ui/HeritageCard";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,7 @@ export default function PipeCard({ pipe, onClick, onToggleFavorite, onEdit }) {
   const { t } = useTranslation();
   // Subscribe to currency context so the component re-renders when the user changes currency
   const { formatFromBase } = useCurrency();
+  const scarcity=pipeEditionEvidence(pipe);
   const mainPhoto = pipe.photos?.[0];
   
   return (
@@ -102,6 +104,7 @@ export default function PipeCard({ pipe, onClick, onToggleFavorite, onEdit }) {
             {pipe.maker || t("pipesExtended.unknownMaker")}
           </p>
           <div className="flex flex-wrap gap-1.5 mt-3">
+            {scarcity.limited && <Badge variant="secondary" className="text-[10px]">{scarcity.count===1?t('fields.uniqueProduction','Unique · 1 of 1'):t('fields.limitedEdition','Limited edition')+(scarcity.designation?' · '+scarcity.designation:'')}</Badge>}
             {pipe.shape && (
               <Badge 
                 variant="secondary" 

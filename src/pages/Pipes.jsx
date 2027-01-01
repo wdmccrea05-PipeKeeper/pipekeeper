@@ -1,3 +1,4 @@
+import { pipeProductionCategory } from '@/lib/valuation/pipeEditionEvidence';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { scopedEntities } from "@/components/api/scopedEntities";
@@ -47,6 +48,7 @@ export default function PipesPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingPipe, setEditingPipe] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [productionFilter,setProductionFilter]=useState('all');
   const [shapeFilter, setShapeFilter] = useState('');
   const [materialFilter, setMaterialFilter] = useState('');
   const [viewMode, setViewMode] = useState(() => {
@@ -187,7 +189,7 @@ export default function PipesPage() {
         pipe.maker?.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesShape = !shapeFilter || pipe.shape === shapeFilter;
       const matchesMaterial = !materialFilter || pipe.bowl_material === materialFilter;
-      return matchesSearch && matchesShape && matchesMaterial;
+      return matchesSearch && matchesShape && matchesMaterial && (productionFilter==='all'||pipeProductionCategory(pipe)===productionFilter);
     }).sort((a, b) => {
       try {
         if (sortBy === 'favorites') {
@@ -212,7 +214,7 @@ export default function PipesPage() {
         return 0;
       }
     });
-  }, [pipes, searchQuery, shapeFilter, materialFilter, sortBy]);
+  }, [pipes, searchQuery, shapeFilter, materialFilter, productionFilter, sortBy]);
 
   const totalValue = React.useMemo(() => 
     (pipes || []).reduce((sum, p) => sum + (Number(p?.estimated_value) || 0), 0),
@@ -305,6 +307,15 @@ export default function PipesPage() {
                  {MATERIALS.map(material => <SelectItem key={material} value={material}>{t(`materials.${material}`, material)}</SelectItem>)}
                </SelectContent>
              </Select>
+            <Select value={productionFilter} onValueChange={setProductionFilter}>
+              <SelectTrigger className="w-full" aria-label={t('fields.productionClassification','Production classification')}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t('fields.allProduction','All production types')}</SelectItem>
+                <SelectItem value="standard">{t('fields.standardProduction','Standard production')}</SelectItem>
+                <SelectItem value="limited">{t('fields.limitedEdition','Limited edition')}</SelectItem>
+                <SelectItem value="unique">{t('fields.uniqueProduction','One-of-a-kind')}</SelectItem>
+              </SelectContent>
+            </Select>
             <Select value={sortBy} onValueChange={setSortBy}>
               <SelectTrigger className="w-full text-[#F5F1E7] bg-[rgba(28,21,16,0.8)] border border-[rgba(180,140,75,0.35)]" aria-label={t("pipesPage.sortBy")}>
                 <SelectValue placeholder={t("pipesPage.sortBy")} />
@@ -385,8 +396,8 @@ export default function PipesPage() {
             }
             actionLabel={pipes.length === 0 ? t("pipesPage.addFirstPipe") : null}
             onAction={pipes.length === 0 ? () => setShowAddFlow(true) : null}
-            secondaryActionLabel={searchQuery || shapeFilter || materialFilter ? t("pipesPage.clearFilters") : null}
-            onSecondaryAction={() => { setSearchQuery(''); setShapeFilter(''); setMaterialFilter(''); }}
+            secondaryActionLabel={searchQuery || shapeFilter || materialFilter || productionFilter!=='all' ? t("pipesPage.clearFilters") : null}
+            onSecondaryAction={() => { setSearchQuery(''); setShapeFilter(''); setMaterialFilter(''); setProductionFilter('all'); }}
           />
         ) : displayMode && viewMode === 'grid' ? (
           <CollectorGridView

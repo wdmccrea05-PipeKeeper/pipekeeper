@@ -31,3 +31,8 @@ export function pipeEditionEvidence(pipe={}) {
   // Fixed production != verified market availability; conservative ordinal floors.
   return {limited,count,number,designation,reason,rarityFloor:count===1?100:count<=0||!count? (limited?65:0):count<=50?85:count<=250?78:count<=1000?70:65,difficulty:!limited?null:count&&count<=50?'very_hard':'hard'};
 }
+
+export function pipeProductionCategory(pipe) {
+ const evidence=pipeEditionEvidence(pipe);
+ return evidence.count===1?'unique':evidence.limited?'limited':'standard';
+}
