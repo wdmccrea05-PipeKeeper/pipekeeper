@@ -17,3 +17,10 @@ it('rejects stale revisions and invalid dates before writing',async()=>{
  await expect(appendInfinityHistory(api,user,'x','r',{name:'X',volume:10,date:'2026-02-30'})).rejects.toThrow();
  expect(entity.updateMany).not.toHaveBeenCalled();
 });
+
+it('rejects missing volume and future dated historical entries before mutation',async()=>{
+ const {api,entity}=fixture();
+ await expect(appendInfinityHistory(api,user,'x','r',{name:'X',volume:'',date:'2026-12-01'})).rejects.toThrow('Volume is required');
+ await expect(appendInfinityHistory(api,user,'x','r',{name:'X',volume:10,date:'2999-01-01'})).rejects.toThrow('future dated');
+ expect(entity.updateMany).not.toHaveBeenCalled();
+});

@@ -9,8 +9,11 @@ export async function createInfinityHistory(api,user,name,capacity){
  if(saved.name!==draft.name||(volume!==null&&saved.capacity_ml!==volume)||!Array.isArray(saved.components)||saved.components.length)throw Error('Save not verified');return saved;
 }
 export async function appendInfinityHistory(api,user,id,revision,component){
- const entry={id:globalThis.crypto.randomUUID(),component_name:nameOf(component.name),volume_ml:volumeOf(component.volume)??0,added_at:component.date};
+ const entry={id:globalThis.crypto.randomUUID(),component_name:nameOf(component.name),volume_ml:volumeOf(component.volume),added_at:component.date};
  if(!/^\d{4}-\d{2}-\d{2}$/.test(entry.added_at)||!Number.isFinite(Date.parse(entry.added_at))||new Date(entry.added_at).toISOString().slice(0,10)!==entry.added_at)throw Error('Invalid date');
+ if(entry.volume_ml===null)throw Error('Volume is required');
+ const now=new Date();const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ if(entry.added_at>today)throw Error('Historical additions cannot be future dated');
  await check(api,user);const entity=api.entities.InfinityBottle;
  const row=await requireOwnedStorageRecord(entity,user,id,'email');
  if(!revision||row.updated_date!==revision)throw Error('History changed');
