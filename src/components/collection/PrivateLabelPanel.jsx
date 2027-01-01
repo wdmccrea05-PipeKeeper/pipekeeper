@@ -1,15 +1,20 @@
-import React,{useState,useRef} from 'react';
+import React,{useState,useRef,useCallback} from 'react';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {base44} from '@/api/base44Client';
 import {useCurrentUser} from '@/components/hooks/useCurrentUser';
 import {createPrivateLabel,resolvePrivateLabel,revokePrivateLabel} from '@/lib/collection/privateLabelReference';
+import BarcodeScannerModal,{canAttemptLiveBarcodeScan} from '@/components/identify/BarcodeScannerModal';
+import {parsePrivateLabel} from '@/lib/collection/privateLabelReference';
 import {renderPrivateLabelQr} from '@/lib/collection/privateLabelQr';
 const kinds={'/PipeDetail':'pipe','/CigarDetail':'cigar','/BottleDetail':'bottle','/WineDetail':'wine','/TobaccoDetail':'blend'};
 export default function PrivateLabelPanel({model,detailPath}){
  const {authAccount:user}=useCurrentUser();
  const [id,setId]=useState(''),[code,setCode]=useState(''),[image,setImage]=useState(''),[lookup,setLookup]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const lock=useRef(false);
+ const [scanning,setScanning]=useState(false);
+ const closeScan=useCallback(()=>setScanning(false),[]);
+ const acceptScan=useCallback(value=>{setScanning(false);if(parsePrivateLabel(value)){setLookup(value);setError(false);}else setError(true);},[]);
  const kind=kinds[detailPath];
  const records=[...new Map(model.groups.flatMap(g=>g.records).filter(r=>r.id).map(r=>[r.id,r])).values()];
  if(!kind||!user?.id||!user.email)return null;
@@ -31,6 +36,8 @@ export default function PrivateLabelPanel({model,detailPath}){
    <Button type="button" variant="outline" disabled={busy} onClick={()=>run(async()=>{await revokePrivateLabel(base44,user,code);setCode('');setImage('');})}>Revoke this label</Button>
   </div>}
   <label className="block text-sm">Open private label<Input value={lookup} disabled={busy} onChange={e=>setLookup(e.target.value)} placeholder="ck:v2:…"/></label>
+  {canAttemptLiveBarcodeScan()&&<Button type="button" variant="outline" disabled={busy} onClick={()=>setScanning(true)}>Scan QR label</Button>}
+  {scanning&&<BarcodeScannerModal open={scanning} onDetected={acceptScan} onClose={closeScan}/>}
   <Button type="button" disabled={busy||!lookup.trim()} onClick={()=>run(async()=>{const route=await resolvePrivateLabel(base44,user,lookup.trim());window.location.assign(route);})}>Open record</Button>
   {error&&<p role="alert" className="text-sm">Label action could not be verified. Refresh before retrying.</p>}
  </details>;
