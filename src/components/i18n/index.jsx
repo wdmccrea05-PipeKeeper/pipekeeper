@@ -14,6 +14,7 @@ import ja from './locales/ja.jsx';
 import zhHans from './locales/zh-Hans.jsx';
 import { homeTranslations } from './homeContent.jsx';
 import { catalogNameTranslations } from './locales/catalogName.jsx';
+import { intakeQrTranslations } from './locales/intakeQr.jsx';
 import { photoReviewTranslations } from './locales/photoReview.jsx';
 import { insightsTranslations } from './insightsContent.jsx';
 import { storyWineTranslations } from './storyWineTranslations.jsx';
@@ -224,7 +225,7 @@ export const translations = Object.fromEntries(Object.entries(rawLocales).map(([
   const withHome = deepMerge(withDocs, homeTranslations[lang] || {});
   const withCatalogName = deepMerge(withHome, catalogNameTranslations[lang] || {});
   const withPhotoReview = deepMerge(withCatalogName, photoReviewTranslations[lang] || {});
-  const withInsights = deepMerge(withPhotoReview, insightsTranslations[lang] || {});
+  const withInsights = deepMerge(deepMerge(withPhotoReview, intakeQrTranslations[lang] || {}), insightsTranslations[lang] || {});
   const withStoryWine = deepMerge(withInsights, storyWineTranslations[lang] || {});
   const withTobaccoLabels = deepMerge(withStoryWine, tobaccoLabelTranslations[lang] || {});
   const withStorageZones = deepMerge(withTobaccoLabels, storageZoneTranslations[lang] || {});
