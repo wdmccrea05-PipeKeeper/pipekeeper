@@ -32,3 +32,11 @@ it('rejects foreign and missing references and refuses creation for unowned reco
  await expect(resolvePrivateLabel(api,user,code)).rejects.toThrow('Label unavailable');
  await expect(revokePrivateLabel(api,user,code)).rejects.toThrow('Label unavailable');
 });
+it('lists only active references for the selected owned record',async()=>{
+ const {api,rows}=fixture();
+ const {listPrivateLabels}=await import('./privateLabelReference.js');
+ const code=await createPrivateLabel(api,user,'pipe','record');
+ expect(await listPrivateLabels(api,user,'pipe','record')).toEqual([{reference:code,created:''}]);
+ await revokePrivateLabel(api,user,code);
+ expect(await listPrivateLabels(api,user,'pipe','record')).toEqual([]);
+});

@@ -9,3 +9,12 @@ it('rejects arbitrary URLs and raw record IDs',async()=>{
  await expect(renderPrivateLabelQr('https://example.com')).rejects.toThrow();
  await expect(renderPrivateLabelQr('ck:v1:pipe:record')).rejects.toThrow();
 });
+it('prints only validated embedded PNGs with no external resources',async()=>{
+ const {privateQrPrintHtml}=await import('./privateLabelQr.js');
+ const image=await renderPrivateLabelQr(encodePrivateLabel('a'.repeat(48)));
+ const html=privateQrPrintHtml([image,image]);
+ expect(html.match(/<article>/g)).toHaveLength(2);
+ expect(html).toContain('img-src data:');
+ expect(()=>privateQrPrintHtml(['https://example.com/qr.png'])).toThrow();
+ expect(()=>privateQrPrintHtml(['data:image/png;base64," onerror="alert(1)'])).toThrow();
+});

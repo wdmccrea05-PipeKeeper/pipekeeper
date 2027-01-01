@@ -58,3 +58,12 @@ export async function revokePrivateLabel(api,user,value){
  const saved=await requireOwnedStorageRecord(api.entities.PrivateLabel,user,row.id,'email');
  if(saved.is_active!==false||saved.owner_id!==user.id)throw Error('Revocation could not be verified');
 }
+
+export async function listPrivateLabels(api,user,kind,id){
+ if(!Object.hasOwn(routes,kind)||!validId(id))throw Error('Invalid record');
+ await checkAccount(api,user);
+ await requireOwnedStorageRecord(api.entities[routes[kind][0]],user,id);
+ const rows=await readOwnedStorageRecords(api.entities.PrivateLabel,user,{ownerMode:'email',where:{owner_id:user.id,record_kind:kind,record_id:id,is_active:true}});
+ await checkAccount(api,user);
+ return rows.filter(r=>r.owner_id===user.id&&r.record_kind===kind&&r.record_id===id&&r.is_active===true&&validToken(r.token)).map(r=>({reference:encodePrivateLabel(r.token),created:r.created_date||''}));
+}

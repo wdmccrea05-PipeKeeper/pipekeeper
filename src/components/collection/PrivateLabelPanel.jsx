@@ -3,14 +3,16 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {base44} from '@/api/base44Client';
 import {useCurrentUser} from '@/components/hooks/useCurrentUser';
-import {createPrivateLabel,resolvePrivateLabel,revokePrivateLabel} from '@/lib/collection/privateLabelReference';
+import {createPrivateLabel,resolvePrivateLabel,revokePrivateLabel,listPrivateLabels} from '@/lib/collection/privateLabelReference';
 import BarcodeScannerModal,{canAttemptLiveBarcodeScan} from '@/components/identify/BarcodeScannerModal';
 import {parsePrivateLabel} from '@/lib/collection/privateLabelReference';
-import {renderPrivateLabelQr} from '@/lib/collection/privateLabelQr';
+import {printTobaccoLabels,downloadTobaccoLabels} from '@/lib/collection/tobaccoLabels';
+import {renderPrivateLabelQr,privateQrPrintHtml} from '@/lib/collection/privateLabelQr';
 const kinds={'/PipeDetail':'pipe','/CigarDetail':'cigar','/BottleDetail':'bottle','/WineDetail':'wine','/TobaccoDetail':'blend'};
 export default function PrivateLabelPanel({model,detailPath}){
  const {authAccount:user}=useCurrentUser();
  const [id,setId]=useState(''),[code,setCode]=useState(''),[image,setImage]=useState(''),[lookup,setLookup]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ const [history,setHistory]=useState([]);
  const lock=useRef(false);
  const [scanning,setScanning]=useState(false);
  const closeScan=useCallback(()=>setScanning(false),[]);
@@ -26,14 +28,17 @@ export default function PrivateLabelPanel({model,detailPath}){
  return <details className="rounded-lg border p-3 space-y-2">
   <summary className="cursor-pointer font-medium">Private QR labels</summary>
   <p className="text-sm text-muted-foreground">Only the signed-in owner can open a record using its label.</p>
-  <label className="block text-sm">Collection item<select className="block w-full rounded border bg-background p-2" value={id} disabled={busy} onChange={e=>setId(e.target.value)}>
+  <label className="block text-sm">Collection item<select className="block w-full rounded border bg-background p-2" value={id} disabled={busy} onChange={e=>{setId(e.target.value);setHistory([]);setCode('');setImage('');}}>
    <option value="">Choose item</option>{records.map(r=><option key={r.id} value={r.id}>{r.name||'Unnamed item'}</option>)}
   </select></label>
   <Button type="button" disabled={busy||!records.some(r=>r.id===id)} onClick={()=>run(async()=>{setCode('');setImage('');const value=await createPrivateLabel(base44,user,kind,id);setCode(value);setImage(await renderPrivateLabelQr(value));})}>Create private QR label</Button>
+  <Button type="button" variant="outline" disabled={busy||!id} onClick={()=>run(async()=>setHistory(await listPrivateLabels(base44,user,kind,id)))}>Load existing labels</Button>
+  {history.map((row,i)=><Button key={row.reference} type="button" variant="outline" disabled={busy} onClick={()=>run(async()=>{setCode(row.reference);setImage(await renderPrivateLabelQr(row.reference));})}>Label {i+1} {row.created.slice(0,10)}</Button>)}
   {code&&<div className="space-y-2">
    {image&&<><img src={image} alt="Private QR label" className="w-40 max-w-full bg-white"/><a className="block underline" href={image} download="collectionkeeper-private-label.png">Save QR image</a></>}
+   {image&&<div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={()=>run(()=>printTobaccoLabels(privateQrPrintHtml([image])))}>Print QR label</Button><Button type="button" variant="outline" onClick={()=>run(()=>downloadTobaccoLabels(privateQrPrintHtml([image])))}>Save printable label</Button></div>}
    <Input readOnly value={code} aria-label="Private label reference"/>
-   <Button type="button" variant="outline" disabled={busy} onClick={()=>run(async()=>{await revokePrivateLabel(base44,user,code);setCode('');setImage('');})}>Revoke this label</Button>
+   <Button type="button" variant="outline" disabled={busy} onClick={()=>run(async()=>{await revokePrivateLabel(base44,user,code);setHistory(rows=>rows.filter(r=>r.reference!==code));setCode('');setImage('');})}>Revoke this label</Button>
   </div>}
   <label className="block text-sm">Open private label<Input value={lookup} disabled={busy} onChange={e=>setLookup(e.target.value)} placeholder="ck:v2:…"/></label>
   {canAttemptLiveBarcodeScan()&&<Button type="button" variant="outline" disabled={busy} onClick={()=>setScanning(true)}>Scan QR label</Button>}
