@@ -96,13 +96,24 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
         if(target)try{await Promise.resolve(onEnriched?.(r.updated));}catch{/* save is already verified */}
       }catch{report.failed++;report.unverified.push(p.name);}
     }
-    busyRef.current=false;applyingRef.current=false;
+    if(!isCurrent()){busyRef.current=false;applyingRef.current=false;return;}
+    setSelection({});setVariants({});setOutcomes(report);
+    let remaining=proposals.filter(p=>!completed.has(p.key));
+    // Rebuild partial proposals from the saved revision and fresh evidence, not
+    // from stale signatures. Never carry approval forward to the new proposal.
+    for(const p of chosen.filter(p=>completed.has(p.key)&&selection[p.key].length<p.rows.length)){
+      try{
+        const refreshed=await scanCatalog(base44,account,{kinds:[p.kind],target:p.recordId,isCurrent});
+        if(!isCurrent())return;
+        if(refreshed.stats.errors)throw new Error('Catalog unavailable');
+        remaining.push(...refreshed.proposals);
+      }catch{if(isCurrent())setIssue('failed');}
+    }
     if(!isCurrent())return;
-    setBusy(false);setSelection({});setVariants({});setOutcomes(report);
-    const remaining=proposals.filter(p=>!completed.has(p.key));
     setResult(prev=>prev?{...prev,proposals:remaining}:prev);
-    // A partial field selection requires a new scan to show remaining corrections.
     if(!target&&schedule)remember({...loadCatalogCheck(storage(),account),lastRun:0,pending:remaining.filter(p=>p.rows.length).length});
+    busyRef.current=false;applyingRef.current=false;
+    setBusy(false);
     if(report.saved)void client.invalidateQueries();
   };
   const exactCount=proposals.filter(p=>p.identity==='exact'&&p.rows.length).length;
