@@ -104,12 +104,12 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
     for(const p of chosen.filter(p=>completed.has(p.key)&&selection[p.key].length<p.rows.length)){
       try{
         const refreshed=await scanCatalog(base44,account,{kinds:[p.kind],target:p.recordId,isCurrent});
-        if(!isCurrent())return;
+        if(!isCurrent()){busyRef.current=false;applyingRef.current=false;return;}
         if(refreshed.stats.errors)throw new Error('Catalog unavailable');
         remaining.push(...refreshed.proposals);
       }catch{if(isCurrent())setIssue('failed');}
     }
-    if(!isCurrent())return;
+    if(!isCurrent()){busyRef.current=false;applyingRef.current=false;return;}
     setResult(prev=>prev?{...prev,proposals:remaining}:prev);
     if(!target&&schedule)remember({...loadCatalogCheck(storage(),account),lastRun:0,pending:remaining.filter(p=>p.rows.length).length});
     busyRef.current=false;applyingRef.current=false;
@@ -147,7 +147,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
         {result&&<div className="space-y-3">
           <p className="text-sm text-[#d8cbb6]">{t('catalogReview.summary',{checked:result.stats.checked,pending:proposals.filter(p=>p.rows.length).length,miss:result.stats.notFound,identity:result.stats.ambiguous+result.stats.identityMismatch,skipped:result.stats.skipped})}</p>
           {result.stats.errors>0&&<p role="alert" className="text-sm text-[#edcb8f]">{t('catalogReview.partial',{count:result.stats.errors})}</p>}
-          {!proposals.length&&<p className="text-sm">{t('catalogReview.noChanges')}</p>}
+          {!proposals.length&&!issue&&!result.stats.errors&&<p className="text-sm">{t('catalogReview.noChanges')}</p>}
           {proposals.map(p=><section key={p.key} className="rounded-xl border border-[#b48c4b]/30 p-3 space-y-2 break-words">
             <h3 className="font-semibold">{p.name}</h3>
             <p className="text-xs text-[#d8cbb6]">{p.reference.sourceName} · {p.reference.verifiedAt.slice(0,10)} · {p.reference.variant}</p>
