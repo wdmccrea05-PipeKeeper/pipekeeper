@@ -1,4 +1,5 @@
 import React from 'react';
+import {compareValuationEvidence} from '@/lib/valuation/valuationEvidenceComparison';
 import { Trash2, FileText, AlertTriangle } from 'lucide-react';
 import { CONFIDENCE_LABELS } from '@/lib/valuation/valuationCenter';
 
@@ -20,6 +21,7 @@ function formatDate(value) {
  * visible so a documented appraisal is never confused with an owner estimate.
  */
 export default function ValuationLedger({ entries = [], formatCurrency, onDelete, onAdd, filterLabel, onClearFilter, canEdit = true }) {
+  const comparisons=compareValuationEvidence(entries);
   return (
     <section className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -82,6 +84,7 @@ export default function ValuationLedger({ entries = [], formatCurrency, onDelete
                     {formatDate(entry.valuationDate)} · {entry.evidenceLabel} · {CONFIDENCE_LABELS[entry.confidence] || 'Unknown'}
                     {entry.source ? ` · ${entry.source}` : ''}
                   </p>
+                  {comparisons.has(entry.id)&&<p className="mt-1 text-xs break-words" style={{color:'rgba(224,216,200,0.7)'}}>Change from prior same-type record ({formatDate(comparisons.get(entry.id).previousDate)}): {comparisons.get(entry.id).difference>0?'+':''}{comparisons.get(entry.id).difference.toLocaleString(undefined,{maximumFractionDigits:2})} {entry.currency}{comparisons.get(entry.id).percent!==null?' ('+comparisons.get(entry.id).percent.toFixed(1)+'%)':''}. Recorded difference, not market return.</p>}
                   {entry.disclosure && (
                     <p className="mt-1 flex items-start gap-1 text-[10px]" style={{ color: '#C4904A' }}>
                       <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />

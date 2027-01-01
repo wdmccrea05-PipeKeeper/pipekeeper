@@ -1,0 +1,11 @@
+import {it,expect} from 'vitest';
+import {compareValuationEvidence} from '../valuationEvidenceComparison';
+const base={recordId:'x',recordEntity:'Pipe',kind:'appraisal',currency:'USD'};
+it('compares only the same record, evidence kind and original currency',()=>{
+ const rows=[{...base,id:'a',amount:100,valuationDate:'2025-01-01'},{...base,id:'b',amount:125,valuationDate:'2026-01-01'},{...base,id:'c',kind:'user_estimate',amount:500,valuationDate:'2026-02-01'},{...base,id:'d',currency:'EUR',amount:200,valuationDate:'2026-02-01'}];
+ const result=compareValuationEvidence(rows);expect(result.size).toBe(1);expect(result.get('b').percent).toBe(25);
+});
+it('does not calculate percentage from zero or compare same-day entries',()=>{
+ const rows=[{...base,id:'a',amount:0,valuationDate:'2025-01-01'},{...base,id:'b',amount:50,valuationDate:'2026-01-01'},{...base,id:'c',amount:60,valuationDate:'2026-01-01'}];
+ const result=compareValuationEvidence(rows);expect(result.get('b').percent).toBeNull();expect(result.has('c')).toBe(false);
+});
