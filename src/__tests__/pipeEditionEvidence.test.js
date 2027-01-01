@@ -52,3 +52,16 @@ it('honors explicit standard classification over legacy flags and notes',()=>{
  expect(pipeEditionEvidence({...p,production_classification:'unique'}).designation).toBe('1 of 1');
  expect(pipeEditionEvidence({...pipe,edition_size:true}).limited).toBe(false);
 });
+
+it('uses an explicit unknown instead of assuming an unclassified pipe is replaceable',()=>{
+ expect(computePipeDifficulty({name:'Unclassified pipe'})).toMatchObject({score:null,label:'Unknown'});
+ expect(computePipeDifficulty({name:'Unclassified pipe',maker:'Unverified maker'})).toMatchObject({score:null,label:'Unknown'});
+ expect(computePipeDifficulty({name:'Standard pipe',production_classification:'standard'})).toMatchObject({score:20,label:'Easy'});
+ expect(computePipeDifficulty({production_classification:'unique'})).toMatchObject({score:100,label:'Irreplaceable'});
+});
+it('honors ordinal owner overrides without letting them override scarcity',()=>{
+ expect(computePipeDifficulty({replacement_difficulty_override:'hard'})).toMatchObject({score:65,label:'Hard'});
+ expect(computePipeDifficulty({production_classification:'limited',edition_size:125,replacement_difficulty_override:'very_easy'})).toMatchObject({score:65,label:'Hard'});
+ expect(computePipeDifficulty({production_classification:'unique',replacement_difficulty_override:'easy'})).toMatchObject({score:100,label:'Irreplaceable'});
+ expect(computePipeDifficulty({replacement_difficulty_override:'invalid'})).toMatchObject({score:null,label:'Unknown'});
+});

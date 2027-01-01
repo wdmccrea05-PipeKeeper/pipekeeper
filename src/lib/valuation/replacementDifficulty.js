@@ -181,7 +181,7 @@ export function computePipeDifficulty(pipe = {}) {
   const prodType = (pipe.production_type || '').toLowerCase();
   const isOneOff = pipeEditionEvidence(pipe).count===1;
   const isLimitedArtisan = prodType === 'limited_artisan_batch' || prodType === 'limited_artisan';
-  const isArtisan = !!(pipe.is_custom || pipe.custom || pipe.artisan || pipe.is_handmade || pipe.handmade);
+  const isArtisan = prodType === 'standard_artisan' || !!(pipe.is_custom || pipe.custom || pipe.artisan || pipe.is_handmade || pipe.handmade);
 
   if (isOneOff)              score += 50;
   else if (isLimitedArtisan) score += 35;
@@ -216,12 +216,14 @@ export function computePipeDifficulty(pipe = {}) {
   const edition=pipeEditionEvidence(pipe);
   if(edition.limited) score=Math.max(score,edition.difficulty==="very_hard"?80:65);
 
-  // Manual override
-  if (pipe.replacement_difficulty_override && !isNaN(Number(pipe.replacement_difficulty_override))) {
-    score = Number(pipe.replacement_difficulty_override);
-  } else if (pipe.replacement_difficulty && !isNaN(Number(pipe.replacement_difficulty))) {
-    score = Number(pipe.replacement_difficulty);
-  }
+  // The detail form stores an ordinal string; older records may store a numeric score.
+  const rawOverride = pipe.replacement_difficulty_override ?? pipe.replacement_difficulty;
+  const overrideScores = { very_easy: 10, easy: 25, moderate: 45, hard: 65, very_hard: 85 };
+  const override = Object.hasOwn(overrideScores, rawOverride)
+    ? overrideScores[rawOverride]
+    : ((typeof rawOverride === 'number' || typeof rawOverride === 'string' && rawOverride.trim() !== '') &&
+       Number.isFinite(Number(rawOverride)) ? Number(rawOverride) : null);
+  if (override !== null) score = override;
 
   // Explicit scarcity is a minimum, not an overrideable availability guess.
   if(isOneOff||edition.count===1) score=100;
@@ -238,9 +240,18 @@ export function computePipeDifficulty(pipe = {}) {
   if (isArtisan)         reasons.push('artisan handmade');
   if (pipe.provenance)   reasons.push('documented provenance');
   if (!isNaN(year) && year < 1960) reasons.push(`made ${year}`);
-  if (reasons.length === 0) reasons.push('factory production');
+  if (isMakerInactive) reasons.push('inactive maker');
+  if (material.includes('meer') || material === 'morta') reasons.push('recorded uncommon bowl material');
+  if (override !== null) reasons.push('owner-entered replacement assessment');
+  if (edition.explicitStandard || ['factory', 'standard', 'production'].includes(prodType)) {
+    reasons.push('recorded standard production; exact availability unverified');
+  }
+  if (reasons.length === 0) return {
+    score: null, label: 'Unknown', color: '#9ca3af',
+    reason: 'No documented production or replacement evidence',
+  };
 
-  return { score, label: band.label, color: band.color, reason: reasons.join(', ') };
+  return { score, label: edition.count === 1 ? 'Irreplaceable' : band.label, color: band.color, reason: reasons.join(', ') };
 }
 
 // ---------------------------------------------------------------------------

@@ -54,7 +54,7 @@ function DifficultyBar({ score, label, color }) {
       <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
         <div
           className="h-full rounded-full transition-all duration-500"
-          style={{ width: `${score}%`, background: color || '#fbbf24' }}
+          style={{ width: `${score ?? 0}%`, background: color || '#fbbf24' }}
         />
       </div>
       <span className="text-xs font-medium shrink-0" style={{ color: color || '#fbbf24' }}>
@@ -231,7 +231,7 @@ export default function ValuationBreakdown({ item, itemType, compact = false }) 
         <div className="space-y-1.5 pt-1 border-t" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
           <div className="flex items-center justify-between">
             <span className="text-xs" style={{ color: 'rgba(224,216,200,0.55)' }}>Replacement Difficulty</span>
-            <span className="text-xs" style={{ color: 'rgba(224,216,200,0.35)' }}>{replacementDifficulty.score}/100</span>
+            <span className="text-xs" style={{ color: 'rgba(224,216,200,0.35)' }}>{replacementDifficulty.score == null ? '—' : `${replacementDifficulty.score}/100`}</span>
           </div>
           <DifficultyBar
             score={replacementDifficulty.score}

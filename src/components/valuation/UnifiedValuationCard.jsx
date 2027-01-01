@@ -31,6 +31,7 @@ import {
 import { useCurrency } from '@/lib/currency/useCurrency';
 import { useValuation } from '@/lib/valuation/useValuation';
 import { computeGainLoss } from '@/lib/valuation/valuationEngine';
+import { computePipeDifficulty } from '@/lib/valuation/replacementDifficulty';
 import { Button } from '@/components/ui/button';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -128,8 +129,8 @@ function ReplacementDots({ level }) {
   const LABELS = { very_easy: 'Very Easy to Replace', easy: 'Easy to Replace', moderate: 'Moderately Difficult', hard: 'Hard to Replace', very_hard: 'Very Hard / Rare' };
   const COLORS = { very_easy: '#4ade80', easy: '#86efac', moderate: '#fbbf24', hard: '#fb923c', very_hard: '#f87171' };
   const activeIdx = LEVELS.indexOf(level);
-  const filledCount = activeIdx === -1 ? 1 : activeIdx + 1;
-  const color = COLORS[level] || COLORS.easy;
+  const filledCount = activeIdx === -1 ? 0 : activeIdx + 1;
+  const color = COLORS[level] || '#9ca3af';
   return (
     <div className="space-y-1.5 mt-1">
       <div className="flex items-center gap-1.5">
@@ -139,6 +140,22 @@ function ReplacementDots({ level }) {
         ))}
       </div>
       <p className="text-sm font-semibold" style={{ color }}>{LABELS[level] || '--'}</p>
+    </div>
+  );
+}
+
+// Pipe reports, Curator and the detail card use the same evidence classification.
+function PipeReplacementIndicator({ item }) {
+  const { score, label, color, reason } = computePipeDifficulty(item);
+  return (
+    <div className="space-y-1.5 mt-1">
+      {score !== null && (
+        <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
+          <div className="h-full rounded-full" style={{ width: `${score}%`, background: color }} />
+        </div>
+      )}
+      <p className="text-sm font-semibold" style={{ color }}>{label}</p>
+      <p className="text-xs text-[#E0D8C8]/80">{reason}</p>
     </div>
   );
 }
@@ -404,7 +421,7 @@ export default function UnifiedValuationCard({
         {/* ── Replacement Difficulty ───────────────────────────────────────── */}
         <div className="rounded-xl p-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(180,140,75,0.14)' }}>
           <p className="text-xs uppercase tracking-[0.12em] text-[#D8C7A6]/60 mb-2 font-semibold">Replacement Difficulty</p>
-          <ReplacementDots level={replacementDifficulty} />
+          {itemType === 'pipe' ? <PipeReplacementIndicator item={item} /> : <ReplacementDots level={replacementDifficulty} />}
         </div>
 
         {/* ── Value History ─────────────────────────────────────────────────── */}
