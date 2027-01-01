@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/components/i18n/safeTranslation';
 import StorageZoneLabels from './StorageZoneLabels';
+import {storageOccupancy} from '@/lib/collection/storageOccupancy';
 import PrivateLabelPanel from './PrivateLabelPanel';
 
 function StorageZoneCard({ zone, unitLabel, detailPath, t }) {
   const [visible, setVisible] = useState(20);
+  const occupancy=storageOccupancy(zone);
   const title = zone.name || (zone.positions.length
     ? zone.positions.map(({ key, value }) => t('storageZones.positionLabel', { type: t('storageZones.' + key), value })).join(' · ')
     : t('storageZones.' + zone.kind));
@@ -18,6 +20,10 @@ function StorageZoneCard({ zone, unitLabel, detailPath, t }) {
           {t('storageZones.documentedUnits', { count: zone.units, unit: unitLabel })}
           {zone.capacity !== null && ' · ' + t('storageZones.capacity', { count: zone.capacity })}
         </span>
+      {occupancy.percent!==null&&<span className="block mt-2">
+          <span className="block h-2 rounded-full bg-muted overflow-hidden" role="meter" aria-label={t('storageZones.capacity',{count:zone.capacity})} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,occupancy.percent)}><span className={'block h-full '+(occupancy.status==='over'?'bg-destructive':'bg-primary')} style={{width:Math.min(100,occupancy.percent)+'%'}}/></span>
+          <span className="block text-xs text-muted-foreground">{Math.round(occupancy.percent)}%{occupancy.status==='partial'?' + ?':''}</span>
+        </span>}
       </summary>
       {zone.unknown > 0 && <p className="mb-2 text-xs text-muted-foreground">{t('storageZones.unknownQuantity', { count: zone.unknown })}</p>}
       {zone.records.length === 0 ? <p className="text-sm text-muted-foreground">{t('storageZones.noAssigned')}</p> : (
