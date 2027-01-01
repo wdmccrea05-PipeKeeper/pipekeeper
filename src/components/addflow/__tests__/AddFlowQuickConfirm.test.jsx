@@ -4,8 +4,9 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AddFlowQuickConfirm from '@/components/addflow/AddFlowQuickConfirm';
 
-const { createMock, meMock, successMock, errorMock } = vi.hoisted(() => ({
+const { createMock, meMock, successMock, errorMock, filterMock } = vi.hoisted(() => ({
   createMock: vi.fn(),
+  filterMock: vi.fn(),
   meMock: vi.fn(),
   successMock: vi.fn(),
   errorMock: vi.fn(),
@@ -15,7 +16,7 @@ vi.mock('@/api/base44Client', () => ({
   base44: {
     auth: { me: meMock },
     entities: {
-      Pipe: { create: createMock },
+      Pipe: { create: createMock, filter:filterMock },
       TobaccoBlend: { create: vi.fn() },
       Bottle: { create: vi.fn() },
       Cigar: { create: vi.fn() },
@@ -75,4 +76,25 @@ it('blocks creation when the authenticated account changes',async()=>{
  fireEvent.click(screen.getByRole('button',{name:/add to collection/i}));
  await waitFor(()=>expect(errorMock).toHaveBeenCalled());
  expect(createMock).not.toHaveBeenCalled();
+});
+
+it('does not send an existing barcode match into the creation workflow and retains warning on failure',async()=>{
+ meMock.mockResolvedValue({id:'u',email:'user@example.com'});
+ filterMock.mockImplementation(async(q,s,l,skip)=>skip?[]:[{id:'existing',name:'Existing Pipe',barcode:'123456789012',created_by_id:'u',created_by:'user@example.com'}]);
+ createMock.mockReset().mockRejectedValueOnce(new Error('Save failed')).mockResolvedValueOnce({id:'new'});
+ const onCreated=vi.fn(),onBack=vi.fn();
+ render(<QueryClientProvider client={new QueryClient()}><AddFlowQuickConfirm itemType="pipe" typeLabel="Pipe" result={{name:'Test Pipe',barcode:'123456789012'}} onCreated={onCreated} onBack={onBack}/></QueryClientProvider>);
+ fireEvent.click(screen.getByRole('button',{name:/add to collection/i}));
+ await screen.findByRole('button',{name:/add anyway/i});
+ expect(screen.queryByRole('button',{name:/use existing/i})).toBeNull();
+ expect(createMock).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:/review \/ go back/i}));
+ expect(onBack).toHaveBeenCalled();
+ expect(onCreated).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:/add anyway/i}));
+ await waitFor(()=>expect(errorMock).toHaveBeenCalled());
+ await waitFor(()=>expect(screen.getByRole('button',{name:/add anyway/i}).disabled).toBe(false));
+ expect(onCreated).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:/add anyway/i}));
+ await waitFor(()=>expect(onCreated).toHaveBeenCalledWith({id:'new'}));
 });
