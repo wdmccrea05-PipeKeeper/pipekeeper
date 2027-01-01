@@ -4,8 +4,9 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AddFlowQuickConfirm from '@/components/addflow/AddFlowQuickConfirm';
 
-const { createMock, meMock, successMock, errorMock, filterMock } = vi.hoisted(() => ({
+const { createMock, meMock, successMock, errorMock, filterMock, uploadMock } = vi.hoisted(() => ({
   createMock: vi.fn(),
+  uploadMock: vi.fn(),
   filterMock: vi.fn(),
   meMock: vi.fn(),
   successMock: vi.fn(),
@@ -26,6 +27,8 @@ vi.mock('@/api/base44Client', () => ({
 }));
 
 vi.mock('@/components/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user: { id:'u',email: 'user@example.com' }, authAccount:{id:'u',email:'user@example.com'}, isLoading: false }) }));
+
+vi.mock('@/lib/images/imageUploadService',()=>({uploadUserPhoto:uploadMock}));
 
 vi.mock('sonner', () => ({
   toast: {
@@ -97,4 +100,18 @@ it('does not send an existing barcode match into the creation workflow and retai
  expect(onCreated).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole('button',{name:/add anyway/i}));
  await waitFor(()=>expect(onCreated).toHaveBeenCalledWith({id:'new'}));
+});
+
+it('uploads only reviewed and selected originals before the new record is created',async()=>{
+ createMock.mockClear().mockResolvedValue({id:'qa-new'});
+ meMock.mockResolvedValue({id:'u',email:'user@example.com'});
+ const files=['front','back','stamp'].map(name=>new File(['qa'],name+'.jpg',{type:'image/jpeg'}));
+ uploadMock.mockImplementation(async file=>({ok:true,fileUrl:'https://storage.example.test/'+file.name}));
+ render(<QueryClientProvider client={new QueryClient()}><AddFlowQuickConfirm itemType="pipe" typeLabel="Pipe" result={{name:'Test Pipe'}} bulkPhotos={files} onCreated={vi.fn()}/></QueryClientProvider>);
+ const stamp=screen.getByRole('checkbox',{name:'stamp.jpg'});
+ fireEvent.click(stamp);
+ fireEvent.click(screen.getByRole('button',{name:/add to collection/i}));
+ await waitFor(()=>expect(createMock).toHaveBeenCalledTimes(1));
+ expect(uploadMock.mock.calls.map(c=>c[0])).toEqual(files.slice(0,2));
+ expect(createMock.mock.calls[0][0].photos).toEqual(['https://storage.example.test/front.jpg','https://storage.example.test/back.jpg']);
 });

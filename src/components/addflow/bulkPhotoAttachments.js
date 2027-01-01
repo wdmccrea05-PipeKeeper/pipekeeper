@@ -34,5 +34,5 @@ export async function uploadBulkPhotoAttachments(kind, files, {name, upload=uplo
 
 /** Re-selecting/replacing the primary photo must not drop other saved views. */
 export function photosWithPrimary(photos, primary, kind) {
-  return [...new Set([primary,...(Array.isArray(photos)?photos:[])].filter(Boolean))].slice(0,kind==='pipe'?5:bulkAttachmentLimit(kind));
+  return [...new Set([primary,...(Array.isArray(photos)?photos:[])].filter(Boolean))].slice(0,kind==='pipe'?5:['blend','bottle'].includes(kind)?2:undefined);
 }

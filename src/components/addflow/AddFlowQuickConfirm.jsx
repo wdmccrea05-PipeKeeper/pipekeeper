@@ -234,10 +234,15 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
   const createLock=useRef(false);
   const [selectedPhotos,setSelectedPhotos]=useState(()=>initialBulkPhotoSelection(bulkPhotos,itemType));
   const uploadCache=useRef(new Map());
+  const bulkOwner=useRef(null);
 
   const resolveCreatedBy = async (cleanData) => {
     const me=await base44.auth.me();
     if(!authAccount?.id||me?.id!==authAccount.id||me?.email!==authAccount.email)throw Error('Account changed');
+    if(selectedPhotos.length){
+      if(bulkOwner.current&&(bulkOwner.current.id!==me.id||bulkOwner.current.email!==me.email))throw Error('Account changed');
+      bulkOwner.current=me;
+    }
     cleanData.created_by=me.email;
   };
 

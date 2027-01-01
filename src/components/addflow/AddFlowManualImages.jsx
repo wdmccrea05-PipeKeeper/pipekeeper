@@ -883,6 +883,7 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
   const fileRef = useRef(null);
   const [selectedPhotos,setSelectedPhotos]=useState(()=>initialBulkPhotoSelection(bulkPhotos,itemType));
   const uploadCache=useRef(new Map());
+  const bulkOwner=useRef(null);
   const saveLock=useRef(false);
 
   const imageLabel =
@@ -932,7 +933,8 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
 
       if (selectedPhotos.length) {
         const owner=await base44.auth.me();
-        if(!owner?.id||!owner?.email)throw Error('Account changed');
+        if(!owner?.id||!owner?.email||bulkOwner.current&&(bulkOwner.current.id!==owner.id||bulkOwner.current.email!==owner.email))throw Error('Account changed');
+        bulkOwner.current=owner;
         Object.assign(finalData,await uploadBulkPhotoAttachments(itemType,selectedPhotos,{
           name:data.name,cache:uploadCache.current,verifyOwner:async()=>{
             const current=await base44.auth.me();
@@ -1037,6 +1039,11 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
         } catch { /* ignore — will surface as validation error if required */ }
       }
 
+      if(selectedPhotos.length){
+        const current=await base44.auth.me();
+        if(current?.id!==bulkOwner.current?.id||current?.email!==bulkOwner.current?.email)throw Error('Account changed');
+        recordPayload.created_by=current.email;
+      }
       const created = await base44.entities[ENTITIES[itemType]].create(recordPayload);
 
       // Verify the canonical blend record owns the selected label image.
