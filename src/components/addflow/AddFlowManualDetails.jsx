@@ -74,13 +74,13 @@ export default function AddFlowManualDetails({ itemType, onBack, onNext, onClose
     style: data?.style || '',
   });
 
-  const [production,setProduction]=useState(()=>initialPipeProductionDraft(data));
+  const [production,setProduction]=useState(()=>data?._pipeProductionDraft || initialPipeProductionDraft(data,{verifiedReferenceOnly:true}));
   const set = (key, val) => setValues(prev => ({ ...prev, [key]: val }));
 
   const handleNext = () => {
     let scarcity={};
     if(itemType==='pipe')try{scarcity=pipeProductionPayload(production);}catch(error){toast.error(error.message);return;}
-    const out = { ...values, ...(itemType==='pipe'?{production_classification:null,edition_number:null,edition_size:null,limited_run:null,one_of_a_kind:null}:{}), ...scarcity };
+    const out = { ...values, ...(itemType==='pipe'?{_pipeProductionDraft:production,...scarcity}:{}) };
     if (out.flavor_notes_raw) {
       out.flavor_notes = out.flavor_notes_raw.split(',').map(s => s.trim()).filter(Boolean);
     }

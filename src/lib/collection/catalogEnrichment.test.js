@@ -210,3 +210,12 @@ it('backs off transient automatic scan failures for one hour without delaying an
  expect(catalogCheckDue(state,0)).toBe(true);
  expect(state.invalidatedAt).toBe(1000);
 });
+
+it('isolates test-data check state and preferences from production on the same device',()=>{
+ const items=new Map(),store={getItem:k=>items.get(k),setItem:(k,v)=>items.set(k,v)};
+ saveCatalogCheck(store,user,{enabled:true,lastRun:1000,pending:7},['pipe'],'prod');
+ expect(loadCatalogCheck(store,user,['pipe'],'dev')).toMatchObject({enabled:true,lastRun:0,pending:0});
+ saveCatalogCheck(store,user,{enabled:false,lastRun:2000,pending:0},['pipe'],'dev');
+ expect(loadCatalogCheck(store,user,['pipe'],'prod')).toMatchObject({enabled:true,lastRun:1000,pending:7});
+ expect(loadCatalogCheck(store,user,['pipe'],'dev')).toMatchObject({enabled:false,lastRun:2000,pending:0});
+});
