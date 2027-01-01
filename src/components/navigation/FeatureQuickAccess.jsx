@@ -21,79 +21,79 @@ export default function FeatureQuickAccess({ isOpen, onClose }) {
     isModuleEnabled('pipekeeper') && {
       icon: Package,
       label: t("nav.pipes"),
-      description: t("quickAccess.catalogPipes", "Catalog and manage your pipes"),
+      description: t("quickAccess.catalogPipes"),
       page: "Pipes",
     },
     isModuleEnabled('pipekeeper') && {
       icon: Leaf,
       label: t("nav.tobacco"),
-      description: t("quickAccess.manageBlendsAndCellar", "Manage blends and cellar"),
+      description: t("quickAccess.manageBlendsAndCellar"),
       page: "Tobacco",
     },
     isModuleEnabled('whiskeykeeper') && {
       icon: GlassWater,
-      label: t("nav.whiskey", "Whiskey"),
-      description: t("quickAccess.manageWhiskey", "Manage your whiskey collection"),
+      label: t("quickAccess.whiskeyLabel"),
+      description: t("quickAccess.manageWhiskey"),
       page: "Whiskey",
     },
     isModuleEnabled('cigarkeeper') && {
       icon: Cigarette,
-      label: t("nav.cigars", "Cigars"),
-      description: t("quickAccess.manageCigars", "Manage your cigar collection"),
+      label: t("quickAccess.cigarsLabel"),
+      description: t("quickAccess.manageCigars"),
       page: "Cigars",
     },
     {
       icon: BarChart3,
-      label: t("quickAccess.collectionInsights", "Collection Insights"),
-      description: t("quickAccess.viewPairingsUsageTrends", "View pairings, usage & trends"),
+      label: t("quickAccess.collectionInsights"),
+      description: t("quickAccess.viewPairingsUsageTrends"),
       page: "Insights",
     },
     {
       icon: FileText,
-      label: t("quickAccess.reportsExports", "Reports & Exports"),
-      description: t("quickAccess.generatePDFCSV", "Generate PDF & CSV reports"),
+      label: t("quickAccess.reportsExports"),
+      description: t("quickAccess.generatePDFCSV"),
       page: "ReportingCenter",
     },
     {
       icon: Wrench,
-      label: t("quickAccess.collectionTools", "Collection Tools"),
-      description: t("quickAccess.collectionToolsDesc", "Bulk edit, duplicates, provenance & export"),
+      label: t("quickAccess.collectionTools"),
+      description: t("quickAccess.collectionToolsDesc"),
       page: "CollectionTools",
     },
     {
       icon: Share2,
-      label: t("quickAccess.shareAndGift", "Share & Gift"),
-      description: t("quickAccess.shareAndGiftDesc", "Read-only share links and membership gifts"),
+      label: t("quickAccess.shareAndGift"),
+      description: t("quickAccess.shareAndGiftDesc"),
       page: "ShareCenter",
     },
     {
       icon: Wallet,
-      label: t("quickAccess.valuationCenter", "Valuation & Documentation"),
-      description: t("quickAccess.valuationCenterDesc", "Costs, appraisals, insurance and estate reports"),
+      label: t("quickAccess.valuationCenter"),
+      description: t("quickAccess.valuationCenterDesc"),
       page: "ValuationCenter",
     },
     {
       icon: Sparkles,
-      label: t("quickAccess.aiTools", "AI Tools"),
-      description: t("quickAccess.photoIdentificationOptimization", "Photo identification & optimization"),
+      label: t("quickAccess.aiTools"),
+      description: t("quickAccess.photoIdentificationOptimization"),
       page: "AIUpdates",
     },
     {
       icon: CreditCard,
       label: t("subscription.title"),
-      description: t("quickAccess.manageSubscription", "Manage your subscription"),
+      description: t("quickAccess.manageSubscription"),
       page: "Subscription",
     },
     {
       icon: User,
       label: t("nav.profile"),
-      description: t("quickAccess.accountSettings", "Account settings & preferences"),
+      description: t("quickAccess.accountSettings"),
       page: "Profile",
     },
     isAdmin && {
       icon: ShieldCheck,
-      label: t("admin.diagnostics", "Entitlement Diagnostics"),
-      description: t("admin.diagnosticsDesc", "Subscription health, entitlement matrix and gift redemption"),
+      label: t("quickAccess.entitlementDiagnostics"),
+      description: t("quickAccess.entitlementDiagnosticsDesc"),
       href: "/AdminDiagnostics",
     },
     {
@@ -114,8 +114,8 @@ export default function FeatureQuickAccess({ isOpen, onClose }) {
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="w-[calc(100vw-2rem)] max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-xl">{t("quickAccess.quickAccess", "Quick Access")}</DialogTitle>
-          <p className="text-sm text-[#E0D8C8]/70">{t("quickAccess.jumpToFeatures", "Jump to any feature quickly")}</p>
+          <DialogTitle className="text-xl">{t("quickAccess.quickAccess")}</DialogTitle>
+          <p className="text-sm text-[#E0D8C8]/70">{t("quickAccess.jumpToFeatures")}</p>
         </DialogHeader>
         
         <div className="grid gap-3 mt-4">
