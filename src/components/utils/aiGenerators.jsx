@@ -1,8 +1,6 @@
 import { trackedInvokeLLM } from '@/lib/integrationTelemetry';
 import {
   buildPairingsForPipes,
-  inferBlendCategory,
-  getAromaticIntensity,
   normalizePipeForPairing,
   normalizeTobaccoForPairing,
 } from "@/components/utils/pairingScoreCanonical";

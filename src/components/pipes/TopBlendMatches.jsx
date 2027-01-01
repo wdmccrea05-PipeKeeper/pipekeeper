@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge";
 import { trackedInvokeLLM } from '@/lib/integrationTelemetry';
 import { Loader2, Sparkles, RefreshCw } from "lucide-react";
 import { useTranslation } from "@/components/i18n/safeTranslation";
-import { filterAiEligibleItems } from "@/components/platform/aiEligibility";
 import { compareCatalogBlendRows, isStockedCatalogBlend } from "@/lib/collection/catalogPairingScope";
 import {
   scorePipeBlend,
