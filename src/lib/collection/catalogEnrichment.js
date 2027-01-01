@@ -37,10 +37,14 @@ const norm=v=>String(v??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase(
 function bulkIdentity(kind,record,c) {
   const d=c.match.documented||c.match.raw||{};
   const agrees=(key,stored=key)=>norm(record[stored])&&norm(record[stored])===norm(d[key]);
+  // Numeric variant evidence must preserve decimal points and signs; text
+  // normalization would incorrectly equate e.g. 5.5 and 5-5.
+  const numeric=value=>typeof value==='number'&&Number.isFinite(value)?value:typeof value==='string'&&/^\d+(?:\.\d+)?$/.test(value.trim())?Number(value):null;
+  const agreesNumber=key=>numeric(record[key])!==null&&numeric(record[key])===numeric(d[key]);
   if(kind==='blend' && agrees('cut') && norm(c.match.reference.variant)===norm(d.cut))return 'exact';
   if(kind==='wine')return agrees('vintage')?'exact':'confirmVariant';
-  if(kind==='bottle' && c.match.reference.variant)return agrees('abv')?'exact':'confirmVariant';
-  if(kind==='cigar' && c.match.reference.variant)return agrees('vitola')&&agrees('ring_gauge')&&agrees('length_inches')?'exact':'confirmVariant';
+  if(kind==='bottle' && c.match.reference.variant)return agreesNumber('abv')?'exact':'confirmVariant';
+  if(kind==='cigar' && c.match.reference.variant)return agrees('vitola')&&agreesNumber('ring_gauge')&&agreesNumber('length_inches')?'exact':'confirmVariant';
   if(kind==='pipe' && c.match.reference.variant){
     const shape=norm(d.shape_number);
     const name=norm(record.name);
