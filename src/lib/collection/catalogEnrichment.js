@@ -159,6 +159,7 @@ export async function commitCatalogProposal(api,account,proposal,{keys,confirmed
   if (!Object.entries(patch).every(([key,value])=>JSON.stringify(updated[key])===JSON.stringify(value))) throw new Error('Save could not be verified');
   let auditSaved=true;
   try {
+    if(!isCurrent() || !sameAccount(account,await api.auth.me())) throw new Error('Account changed before audit');
     await api.entities.CollectionActivity.create({
       record_entity:cfg.entity, record_id:proposal.recordId, record_name:latest.name,
       module_key:cfg.module, event_type:'updated', summary:'Verified catalog corrections approved',
