@@ -26,8 +26,20 @@ export default function FindingsReviewPanel({
   title = '',
   description = '',
   emptyMessage = 'Nothing needs your attention here.',
+  variant = 'dark',
 }) {
   const { t } = useTranslation();
+  const isPaper = variant === 'paper';
+  const ink = {
+    title: isPaper ? '#24282a' : '#F5F1E7',
+    body: isPaper ? '#3d4244' : 'rgba(224,216,200,0.8)',
+    buttonBg: isPaper ? '#fffdf7' : 'transparent',
+    buttonText: isPaper ? '#24282a' : '#E8E1D2',
+    buttonBorder: isPaper ? 'rgba(36,40,42,0.28)' : 'rgba(180,140,75,0.3)',
+    fieldBg: isPaper ? '#ffffff' : '#241913',
+    fieldText: isPaper ? '#24282a' : '#F5F1E7',
+    fieldBorder: isPaper ? 'rgba(36,40,42,0.3)' : 'rgba(180,140,75,0.3)',
+  };
   const [selections, setSelections] = useState({});
   const [alternatives, setAlternatives] = useState({});
   const [reviewing, setReviewing] = useState([]);
@@ -152,12 +164,12 @@ export default function FindingsReviewPanel({
       {(title || description) && (
         <div className="min-w-0">
           {title && (
-            <h2 className="text-base font-semibold break-words" style={{ color: '#F5F1E7' }}>
+            <h2 className="text-[17px] font-semibold break-words" style={{ color: ink.title }}>
               {title}
             </h2>
           )}
           {description && (
-            <p className="text-[12.5px] leading-6 break-words mt-1" style={{ color: 'rgba(224,216,200,0.6)' }}>
+            <p className="text-[13.5px] leading-6 break-words mt-1" style={{ color: ink.body }}>
               {description}
             </p>
           )}
@@ -178,8 +190,8 @@ export default function FindingsReviewPanel({
         <button type="button" disabled={busy} onClick={() => {
           const allSelected = eligible.every((finding) => selections[finding.key]);
           setSelections(allSelected ? {} : Object.fromEntries(eligible.map((finding) => [finding.key, true])));
-        }} className="rounded-xl px-3 py-2 text-[12.5px] min-h-[40px]"
-        style={{ color: '#E0D8C8', border: '1px solid rgba(180,140,75,0.3)' }}>
+        }} className="rounded-xl px-3.5 py-2 text-[13.5px] font-semibold min-h-[44px]"
+        style={{ color: ink.buttonText, background: ink.buttonBg, border: `1px solid ${ink.buttonBorder}` }}>
           {eligible.every((finding) => selections[finding.key])
             ? t('collectionIntelligence.clearFindings')
             : t('collectionIntelligence.selectFindings')}
@@ -187,14 +199,14 @@ export default function FindingsReviewPanel({
       )}
 
       {sharedLocations.length > 0 && (
-        <label className="block text-[12.5px]" style={{ color: '#E0D8C8' }}>
+        <label className="block text-[13.5px] font-medium" style={{ color: ink.body }}>
           {t('collectionIntelligence.locationForSelected')}
           <select
             value={sharedChoice?.id || ''}
             onChange={(event) => applyLocationToSelection(event.target.value)}
             disabled={busy}
             className="mt-1 block w-full rounded-lg p-2 text-sm"
-            style={{ background: '#241913', color: '#F5F1E7', border: '1px solid rgba(180,140,75,0.3)' }}
+            style={{ background: ink.fieldBg, color: ink.fieldText, border: `1px solid ${ink.fieldBorder}` }}
           >
             <option value="">{t('collectionIntelligence.chooseLocation')}</option>
             {sharedLocations.map((location) => <option key={location.id} value={location.id}>{location.label}</option>)}
@@ -203,7 +215,7 @@ export default function FindingsReviewPanel({
       )}
 
       {visible.length === 0 ? (
-        <p className="text-[13px] py-3 break-words" style={{ color: 'rgba(224,216,200,0.55)' }}>
+        <p className="text-[14px] py-3 break-words" style={{ color: ink.body }}>
           {emptyMessage}
         </p>
       ) : (
@@ -223,6 +235,7 @@ export default function FindingsReviewPanel({
             onAlternative={(id, choice) => setAlternatives((prev) => ({ ...prev, [id]: choice }))}
             onDefer={onStateChange ? (entry) => onStateChange(entry, 'deferred') : undefined}
             onDismiss={onStateChange ? (entry) => onStateChange(entry, 'dismissed') : undefined}
+            variant={variant}
           />
         ))
       )}

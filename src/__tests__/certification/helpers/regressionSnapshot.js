@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 import { scorePipeBlendDiagnostic, rankPipesForBlend, COMPONENT_WEIGHTS } from '@/components/utils/pairingScoreCanonical';
 import { CERTIFICATION_BLENDS } from '../fixtures/tobaccoDataset';
 import { CERTIFICATION_PIPES } from '../fixtures/pipeDataset';

@@ -178,19 +178,19 @@ export default function CollectionHealth() {
 
       {returnLink && (
         <p className="mb-4 text-xs">
-          <Link to={returnLink.to} className="underline decoration-dotted underline-offset-2" style={{ color: '#D4A574' }}>
+          <Link to={returnLink.to} className="underline decoration-dotted underline-offset-2 text-[13px] font-semibold" style={{ color: '#6b4a1f' }}>
             Back to {returnLink.label}
           </Link>
         </p>
       )}
 
       {data.isError && (
-        <p className="mb-4 text-sm" role="alert" style={{ color: '#E0A0A0' }}>
+        <p className="mb-4 text-sm font-medium" role="alert" style={{ color: '#8a2f2f' }}>
           Some collection data could not be loaded, so this list may be incomplete.
         </p>
       )}
       {stateError && (
-        <p className="mb-4 text-sm" role="alert" style={{ color: '#E0A0A0' }}>
+        <p className="mb-4 text-sm font-medium" role="alert" style={{ color: '#8a2f2f' }}>
           Finding decisions could not be loaded. Please reload before reviewing them.
         </p>
       )}
@@ -244,7 +244,7 @@ export default function CollectionHealth() {
                     onClick={() => { setTypeFilter(type.key); setShowDetails(true); }}
                     className="text-left min-h-[44px] flex-1"
                   >
-                    {type.label}: {summary.byType[type.key]} <span style={{ color: 'rgba(52,37,29,0.68)' }}>· {['storage', 'documentation', 'valuation'].includes(type.key) ? 'Optional information' : 'Review'} · View records</span>
+                    {type.label}: {summary.byType[type.key]} <span style={{ color: 'rgba(36,40,42,0.82)' }}>· {['storage', 'documentation', 'valuation'].includes(type.key) ? 'Optional information' : 'Review'} · View records</span>
                   </button>
                   <Link
                     to={`/Curator?findingType=${encodeURIComponent(type.key)}&prompt=${encodeURIComponent(t('collectionIntelligence.reviewFindingsPrompt', { group: type.label }))}`}
@@ -273,7 +273,7 @@ export default function CollectionHealth() {
           </div>
 
           <button type="button" onClick={() => setShowDetails((value) => !value)} aria-expanded={showDetails}
-            className="text-sm font-semibold min-h-[44px]" style={{ color: 'var(--ck-antique-brass)' }}>
+            className="text-[15px] font-semibold min-h-[44px] underline decoration-dotted underline-offset-4" style={{ color: '#6b4a1f' }}>
             {showDetails ? 'Hide detailed findings' : 'View detailed findings and filters'}
           </button>
 
@@ -319,6 +319,7 @@ export default function CollectionHealth() {
               findings={visibleFindings}
               states={states}
               onStateChange={setState}
+              variant="paper"
               emptyMessage={
                 typeFilter === 'duplicate' && !duplicates.scanned
                   ? 'Check for duplicates to review them here.'
@@ -340,13 +341,13 @@ export default function CollectionHealth() {
           </div>}
 
           {resolvedCount > 0 && (
-            <p className="text-[11.5px]" style={{ color: 'rgba(52,37,29,0.7)' }}>
+            <p className="text-[13px]" style={{ color: 'rgba(36,40,42,0.82)' }}>
               {resolvedCount} resolved finding{resolvedCount === 1 ? '' : 's'} hidden. Resolving records a decision only;
               your records and their history are unchanged.
             </p>
           )}
 
-          <p className="text-[11.5px]" style={{ color: 'rgba(52,37,29,0.7)' }}>
+          <p className="text-[13px]" style={{ color: 'rgba(36,40,42,0.82)' }}>
             Some findings concern optional information. Defer what you will come back to, and dismiss what does not
             apply; neither changes the underlying record.
           </p>
