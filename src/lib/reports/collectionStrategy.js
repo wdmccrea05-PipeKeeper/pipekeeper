@@ -1,3 +1,4 @@
+import { familyOf } from '@/lib/curator/specializationReview';
 /**
  * Collection strategy: deterministic, scoped decision support, not a purchase
  * recommendation. The pairing matrix comes from the canonical scorer.
@@ -71,7 +72,7 @@ export function analyzePipeCoverage(items,pairing,{complete=true}={}){
     const evaluated=matches.filter(x=>reliable(x.match));
     const candidates=evaluated.filter(x=>compatible(x.match)).sort((a,b)=>compareCatalogScores(a.match,b.match)||ordered(a.pipe.name,b.pipe.name));
     const best=matches.filter(x=>validScore(x.match)).sort((a,b)=>b.match.score-a.match.score)[0];
-    const classified=known(b.raw.blend_family)||known(b.raw.blend_type);
+    const classified=known(familyOf(b.raw));
     let status="Uncertain";
     if(candidates.length && classified) status="Covered";
     else if(complete && !pipes.length && !items.some(i=>i.module==="pipe")) status="Coverage gap";
@@ -81,7 +82,7 @@ export function analyzePipeCoverage(items,pairing,{complete=true}={}){
       evaluated:evaluated.length,total:pipes.length,best:best?best.pipe.name+" ("+best.match.score+"/10)":"Not evaluated",
       evidence:status==="Covered"?candidates.length+" compatible; "+evaluated.length+"/"+pipes.length+" reliable scores":status==="Coverage gap"?(pipes.length?"All "+pipes.length+" scored below "+T.compatible+"/10":"No active pipe in scope"):"Incomplete, excluded or low-confidence evidence"};
   });
-  const dimensions=[["Family",b=>known(b.raw.blend_family)?b.raw.blend_family:b.raw.blend_type,familyKey,familyLabel],["Cut",b=>b.raw.cut,cutKey,cutLabel]];
+  const dimensions=[["Family",b=>familyOf(b.raw),familyKey,familyLabel],["Cut",b=>b.raw.cut,cutKey,cutLabel]];
   const lanes=[];
   for(const [dimension,get,normalize,labelFor] of dimensions){
     const groups=new Map();

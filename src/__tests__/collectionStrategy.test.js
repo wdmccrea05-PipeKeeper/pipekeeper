@@ -146,3 +146,10 @@ describe("shared strategy-informed designation evidence",()=>{
     expect(rows(r).every(x=>x.candidateId!=="p1")).toBe(true);
   });
 });
+
+it('uses canonical family for analytical lanes even when recorded secondary family disagrees',()=>{
+ const d={pipes:[rawPipe('p1',['English'])],blends:[rawBlend('b1',{blend_type:'English',blend_family:'Virginia',is_aromatic:true})]};
+ const a=analyze(d,{pairingChart:[matrixRow('p1',{b1:[8,.9]})]});
+ expect(a.pipe.lanes.filter(l=>l.dimension==='Family').map(l=>l.key)).toEqual(['english balkan']);
+ expect(a.pipe.lanes.find(l=>l.dimension==='Family').designatedCoverage).toBe(1);
+});
