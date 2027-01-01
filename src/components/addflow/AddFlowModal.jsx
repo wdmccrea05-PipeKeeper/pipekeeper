@@ -36,6 +36,7 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
   const [searchResult, setSearchResult] = useState(null);
   const [wizardData, setWizardData] = useState({});
   const [bulkRows,setBulkRows]=useState([]);
+  const [bulkGroups,setBulkGroups]=useState([]);
   const [bulkActive,setBulkActive]=useState(null);
 
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
     setStep('choice');
     setSearchResult(null);
     setWizardData({});
-    setBulkRows([]);setBulkActive(null);
+    setBulkRows([]);setBulkGroups([]);setBulkActive(null);
   }, [open, initialItemType]);
 
   const sharedProps = {
@@ -53,15 +54,24 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
     onClose,
   };
 
-  const close = () => onClose?.();
+  // Quick confirmation has already created a real record before the optional
+  // inventory/images steps. Closing there must refresh the collection.
+  const close = () => {
+    if (wizardData._quickRecord?.id && ['inventoryQuick','imagesQuick'].includes(step)) onCreated?.(wizardData._quickRecord);
+    onClose?.();
+  };
+  const returnToBatch = () => {
+    setBulkActive(null);setSearchResult(null);setWizardData({_identifyInitialMode:'bulk'});setStep('identify');
+  };
 
   const goToRecord = (record) => {
     onCreated?.(record);
     if(bulkActive && record?.id){
       setBulkRows(rows=>rows.filter(row=>row.id!==bulkActive));
-      setBulkActive(null);setSearchResult(null);setWizardData({_identifyInitialMode:'bulk'});setStep('identify');return;
+      setBulkGroups(groups=>groups.filter(group=>group.id!==bulkActive));
+      returnToBatch();return;
     }
-    close();
+    onClose?.();
 
     if (!record?.id) return;
     if (itemType === 'wine') {
@@ -81,6 +91,10 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
   };
 
   const goBack = () => {
+    // Never return to a create button after a successful quick record create.
+    if(step==='inventoryQuick'&&wizardData._quickRecord?.id){goToRecord(wizardData._quickRecord);return;}
+    if(bulkActive&&(step==='identifyConfirm'||step==='manualBasic')){returnToBatch();return;}
+    if(step==='identify')setBulkActive(null);
     const previous = {
       quickSearch: 'choice',
       quickConfirm: 'quickSearch',
@@ -127,11 +141,11 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
           {step === 'choice' && (
             <AddFlowChoice
               {...sharedProps}
-              onQuickAdd={() => setStep('quickSearch')}
-              onManualAdd={() => setStep('manualBasic')}
-              onScanUPC={() => { setStep('identify'); saveStepData({ _identifyInitialMode: 'upc' }); }}
-              onBulkIdentify={() => {setStep('identify');saveStepData({_identifyInitialMode:'bulk'});}}
-              onPhotoIdentify={() => { setStep('identify'); saveStepData({ _identifyInitialMode: 'photo' }); }}
+              onQuickAdd={() => {setBulkActive(null);setWizardData({});setSearchResult(null);setStep('quickSearch');}}
+              onManualAdd={() => {setBulkActive(null);setWizardData({});setSearchResult(null);setStep('manualBasic');}}
+              onScanUPC={() => { setBulkActive(null);setStep('identify'); setWizardData({ _identifyInitialMode: 'upc' }); }}
+              onBulkIdentify={() => {setBulkActive(null);setStep('identify');setWizardData({_identifyInitialMode:'bulk'});}}
+              onPhotoIdentify={() => {setBulkActive(null); setStep('identify'); setWizardData({ _identifyInitialMode: 'photo' }); }}
             />
           )}
 
@@ -151,7 +165,7 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
             <AddFlowIdentify
               {...sharedProps}
               initialMode={wizardData._identifyInitialMode || 'selector'}
-              bulkRows={bulkRows} onBulkRows={setBulkRows} onBulkActive={setBulkActive}
+              bulkRows={bulkRows} onBulkRows={setBulkRows} bulkGroups={bulkGroups} onBulkGroups={setBulkGroups} onBulkActive={id=>{setBulkActive(id);if(id)saveStepData({_identifyInitialMode:'bulk'});}}
               onBack={goBack}
               onManual={() => setStep('manualBasic')}
               onSelected={(candidate, identifyResult) => {
@@ -181,7 +195,7 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
               {...sharedProps}
               onBack={goBack}
               result={searchResult}
-              onSearchAgain={() => setStep('identify')}
+              onSearchAgain={() => bulkActive?returnToBatch():setStep('identify')}
               onManual={() => setStep('manualBasic')}
               onCreated={(record) => {
                 const nextInventory = getInventoryStepName(itemType, 'quick');
@@ -266,7 +280,8 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
             />
           )}
 
-          {step === 'inventoryQuick' && (
+          {step === 'inventoryQuick' && (<>
+            {wizardData._quickRecord?.id&&<p role="status" className="px-6 pt-4 text-sm text-emerald-300">Your record is already saved. Continue to add inventory details, or go back to finish without additional details.</p>}
             <InventoryStep
               moduleType={itemType}
               stepLabel="Inventory — Step 3 of 4"
@@ -276,7 +291,7 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
                 saveStepData(inventoryData);
                 setStep(itemType === 'pipe' ? 'manualImages' : 'imagesQuick');
               }}
-            />
+            /></>
           )}
 
           {step === 'inventoryManual' && (

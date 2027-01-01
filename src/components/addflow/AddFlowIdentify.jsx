@@ -650,7 +650,7 @@ export default function AddFlowIdentify(props) {
   return <AddFlowIdentifyContent {...props} />;
 }
 
-function AddFlowIdentifyContent({ itemType, typeLabel, onBack, onManual, onSelected, bulkRows, onBulkRows, onBulkActive, initialMode = 'selector' }) {
+function AddFlowIdentifyContent({ itemType, typeLabel, onBack, onManual, onSelected, bulkRows, onBulkRows, bulkGroups, onBulkGroups, onBulkActive, initialMode = 'selector' }) {
   const { t } = useTranslation();
   const MAX_QUICK_SEARCH_RESULTS = 5;
   const [subMode, setSubMode] = useState(initialMode); // 'selector' | 'upc' | 'photo' | 'results'
@@ -660,6 +660,7 @@ function AddFlowIdentifyContent({ itemType, typeLabel, onBack, onManual, onSelec
   const [quickSearchQuery, setQuickSearchQuery] = useState('');
   const [quickSearchAttempted, setQuickSearchAttempted] = useState(false);
   const searchRequest = useRef(0);
+  const fromBulk = useRef(false);
   useEffect(() => () => { searchRequest.current += 1; }, []);
 
   const handleResult = (result) => {
@@ -693,7 +694,7 @@ function AddFlowIdentifyContent({ itemType, typeLabel, onBack, onManual, onSelec
     searchRequest.current += 1;
     setSearchingQuickSearch(false);
     // If we came from a direct-launch mode (upc/photo), go all the way back
-    if (initialMode === 'bulk' && subMode === 'results') setSubMode('bulk');
+    if (subMode === 'results' && fromBulk.current) {fromBulk.current=false;onBulkActive?.(null);setSubMode('bulk');}
     else if (initialMode !== 'selector') onBack();
     else setSubMode('selector');
   };
@@ -740,7 +741,7 @@ function AddFlowIdentifyContent({ itemType, typeLabel, onBack, onManual, onSelec
     );
   }
 
-  if (subMode === 'bulk') return <BulkPhotoReview itemType={itemType} rows={bulkRows} onRows={onBulkRows} onResult={(result,id)=>{onBulkActive?.(id);handleResult(result);}} onBack={backToSelector} />;
+  if (subMode === 'bulk') return <BulkPhotoReview itemType={itemType} groups={bulkGroups} onGroups={onBulkGroups} rows={bulkRows} onRows={onBulkRows} onResult={(result,id)=>{fromBulk.current=true;onBulkActive?.(id);handleResult(result);}} onManual={id=>{onBulkActive?.(id);onManual?.();}} onBack={backToSelector} />;
 
   if (subMode === 'photo') {
     return (
