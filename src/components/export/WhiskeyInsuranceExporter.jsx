@@ -1,3 +1,4 @@
+import { downloadBlob, escapeCsvCell } from '@/lib/reports/browserDownload';
 import React, { useState } from 'react';
 import jsPDF from 'jspdf';
 import { Shield, FileSpreadsheet } from 'lucide-react';
@@ -5,10 +6,6 @@ import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { useCurrency } from '@/lib/currency/useCurrency';
 import { getBottleUnitValue } from '@/lib/collection/whiskeySelectors';
-
-function escapeCsvCell(cell) {
-  return `"${String(cell ?? '').replace(/"/g, '""')}"`;
-}
 
 function exportDateStamp() {
   return new Date().toISOString().slice(0, 10);
@@ -92,13 +89,7 @@ export default function WhiskeyInsuranceExporter({ user, bottles = [], inventory
       .join('\n');
 
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `whiskeykeeper-insurance-inventory-${exportDateStamp()}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(link.href);
+    downloadBlob(blob, `whiskeykeeper-insurance-inventory-${exportDateStamp()}.csv`);
   };
 
   const exportInsurancePdf = async () => {

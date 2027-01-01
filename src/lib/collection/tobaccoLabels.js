@@ -1,3 +1,4 @@
+import { downloadBlob } from '../reports/browserDownload';
 /**
  * Local, print-only labels. The model deliberately carries no internal IDs,
  * owner details, storage notes, links, or blend-wide quantity estimates.
@@ -167,13 +168,5 @@ export function printTobaccoLabels(html, doc = document) {
 }
 
 export function downloadTobaccoLabels(html, doc = document) {
-  const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-  const link = doc.createElement('a');
-  link.href = url;
-  link.download = 'collectionkeeper-labels.html';
-  doc.body.appendChild(link);
-  try { link.click(); } finally {
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }
+  downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), 'collectionkeeper-labels.html', doc);
 }

@@ -1,3 +1,4 @@
+import { downloadBlob, escapeCsvCell } from '@/lib/reports/browserDownload';
 import React, { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { FileText, FileSpreadsheet } from "lucide-react";
@@ -154,16 +155,11 @@ export default function TobaccoExporter() {
 
     const csvContent = [
       headers.join(','),
-      ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      ...rows.map(row => row.map(escapeCsvCell).join(','))
     ].join('\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `tobacco-collection-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
+    downloadBlob(blob, `tobacco-collection-${new Date().toISOString().split('T')[0]}.csv`);
   };
 
   // ─── PDF ──────────────────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { downloadBlob, escapeCsvCell } from './browserDownload';
 /**
  * Flat CSV export for the collection report.
  * One file, one Section column, so Excel opens every report in a single sheet.
@@ -53,21 +54,14 @@ export function buildCollectionReportCsv(report) {
   });
 
   return rows
-    .map((row) => row.map((cell) => `"${String(typeof cell === "string" && /^[=+@\-\t\r]/.test(cell) ? `\u0027${cell}` : cell ?? "").replace(/"/g, '""')}"`).join(","))
+    .map((row) => row.map(escapeCsvCell).join(','))
     .join("\r\n");
 }
 
 export function downloadCsvFile(csv, filename) {
   // BOM keeps accented names readable in Excel.
   const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
-  const url = window.URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  window.URL.revokeObjectURL(url);
+  downloadBlob(blob, filename);
 }
 
 export function collectionReportFilename(extension) {

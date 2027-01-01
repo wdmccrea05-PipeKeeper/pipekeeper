@@ -10,6 +10,7 @@
 
 import { jsPDF } from "jspdf";
 import { downloadCsvFile } from "./collectionReportCsv";
+import { escapeCsvCell } from "./browserDownload";
 import { toNumber } from "./reportModel";
 
 const PAGE = { width: 210, height: 297, margin: 14 };
@@ -38,11 +39,7 @@ function formatCell(value, column) {
   return String(value);
 }
 
-function csvCell(value) {
-  const text = String(value ?? "");
-  const guarded = /^[=+@\-\t\r]/.test(text) ? `'${text}` : text;
-  return `"${guarded.replace(/"/g, '""')}"`;
-}
+
 
 export function buildReportCsv(result) {
   const rows = [];
@@ -55,7 +52,7 @@ export function buildReportCsv(result) {
 
   if (result.empty) {
     rows.push(["Result", result.empty]);
-    return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+    return rows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
   }
 
   if (result.kpis.length > 0) {
@@ -97,7 +94,7 @@ export function buildReportCsv(result) {
     result.disclosures.forEach((text) => rows.push([text]));
   }
 
-  return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+  return rows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
 }
 
 export function downloadReportCsv(result) {

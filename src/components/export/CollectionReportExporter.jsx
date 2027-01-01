@@ -1,3 +1,4 @@
+import { downloadBlob } from '@/lib/reports/browserDownload';
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -303,14 +304,7 @@ export default function CollectionReportExporter({ user }) {
 
   const downloadCSV = (csv, filename) => {
     const blob = new Blob([csv], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    window.URL.revokeObjectURL(url);
-    document.body.removeChild(a);
+    downloadBlob(blob, filename);
     toast.success(t("reports.csvDownloaded"));
   };
 

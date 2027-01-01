@@ -1,3 +1,4 @@
+import { downloadBlob, escapeCsvCell } from '@/lib/reports/browserDownload';
 import React, { useState } from 'react';
 import jsPDF from 'jspdf';
 import { Shield, FileSpreadsheet } from 'lucide-react';
@@ -10,10 +11,6 @@ import {
   getCigarRemainingValue,
   getCigarUnitValue,
 } from '@/components/cigars/cigarReports';
-
-function escapeCsvCell(cell) {
-  return `"${String(cell ?? '').replace(/"/g, '""')}"`;
-}
 
 function formatDate(value) {
   const d = value ? new Date(value) : null;
@@ -99,13 +96,7 @@ export default function CigarInsuranceExporter({ user, cigars = [], humidors = [
       .join('\n');
 
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `cigarkeeper-insurance-inventory-${exportDateStamp()}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(link.href);
+    downloadBlob(blob, `cigarkeeper-insurance-inventory-${exportDateStamp()}.csv`);
   };
 
   const exportInsurancePdf = async () => {
