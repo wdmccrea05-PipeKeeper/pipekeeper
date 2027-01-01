@@ -1,3 +1,4 @@
+import { pipeEditionEvidence } from '../valuation/pipeEditionEvidence';
 import {prepareCatalogAudit,advanceCatalogAudit} from './catalogAuditIntent';
 // Catalog-only review for owned records. No paid research, inference, or writes during scans.
 import { lookupCommercialReferenceName, schemaSafeModelFields } from '@/components/identify/referenceLookup';
@@ -77,7 +78,13 @@ export function buildCatalogProposal(kind, record, matches) {
   const possible = comparisons.filter(c=>['exact','confirmVariant'].includes(c.identity));
   if (possible.length !== 1) return {status:comparisons.some(c=>c.identity==='ambiguous')?'ambiguous':'identityMismatch'};
   const c = possible[0];
-  const rows = allowedRows(kind,c);
+  const rows = allowedRows(kind,c).filter(row=>{
+    if(kind!=='pipe'||row.key!=='production_count')return true;
+    const count=row.proposed;
+    if(record.production_classification==='standard'||pipeEditionEvidence(record).count===1)return false;
+    if(record.production_classification==='limited'&&count===1)return false;
+    return !(Number(record.edition_number)>count);
+  });
   const observations = c.rows.filter(row=>['missing','different'].includes(row.status) && !rows.includes(row));
   if (!rows.length && !observations.length) return {status:'current'};
   return {status:'review', proposal:{

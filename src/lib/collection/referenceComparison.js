@@ -207,7 +207,7 @@ export function canReviewOwnedRecord(record, email, userId) {
 function recordSignature(kind, record) {
   const maker = MAKER_FIELDS[kind];
   return JSON.stringify([record?.id, ownerKey(record?.created_by), record?.created_by_id ?? null, record?.updated_date ?? null,
-    record?.name, record?.[maker], ...(REFERENCE_FIELDS[kind] || []).map(spec => readSaved(record, spec) ?? null)]);
+    record?.name, record?.[maker], ...(kind==='pipe'?[record?.production_classification,record?.edition_number,record?.one_of_a_kind,record?.is_one_of_a_kind,record?.commissioned,record?.unique,record?.production_type]:[]), ...(REFERENCE_FIELDS[kind] || []).map(spec => readSaved(record, spec) ?? null)]);
 }
 
 export function referenceReviewKey(kind, record) {

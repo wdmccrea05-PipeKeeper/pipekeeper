@@ -180,3 +180,13 @@ it('persists recovery evidence before mutation and leaves verified intent on aud
  expect(api.entities.CatalogAuditIntent.create.mock.invocationCallOrder[0]).toBeLessThan(api.entities.TobaccoBlend.updateMany.mock.invocationCallOrder[0]);
  expect(api.entities.CollectionActivity.create).toHaveBeenCalledWith(expect.objectContaining({recovery_id:'intent'}));
 });
+
+it('keeps conflicting production counts as observations rather than writable corrections',()=>{
+ const pipe=record({name:'Pipe of the Year',maker:'Brigham',edition_size:null});
+ const ref=match({name:pipe.name,maker:'Brigham',production_count:125},'numbered edition');
+ for(const fields of [{production_classification:'standard'},{production_classification:'unique'},{edition_number:126}]){
+  const p=buildCatalogProposal('pipe',{...pipe,...fields},[ref]).proposal;
+  expect(p.rows.some(r=>r.key==='production_count')).toBe(false);
+  expect(p.observations.some(r=>r.key==='production_count')).toBe(true);
+ }
+});
