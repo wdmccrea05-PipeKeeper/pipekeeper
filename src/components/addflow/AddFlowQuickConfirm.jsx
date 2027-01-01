@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Loader2, PenLine, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
+import {readOwnedStorageRecords} from '@/lib/collection/storageScope';
+import {reviewIntakeDuplicates} from '@/components/identify/intakeDuplicateReview';
 import { barcodesMatch } from '@/platform/productNormalization';
 import { useCurrentUser } from '@/components/hooks/useCurrentUser';
 
@@ -229,7 +231,8 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
   const [saving, setSaving] = useState(false);
   const [duplicates, setDuplicates] = useState(null); // null = not checked yet
   const [checkingDups, setCheckingDups] = useState(false);
-  const { user } = useCurrentUser();
+  const { user, authAccount } = useCurrentUser();
+  const createLock=useRef(false);
 
   const resolveCreatedBy = async (cleanData) => {
     if (cleanData.created_by) return;
@@ -248,6 +251,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
   };
 
   const handleCreate = async () => {
+    if(createLock.current)return;createLock.current=true;
     setSaving(true);
     try {
       // Duplicate check on first attempt (only when a barcode code is present)
@@ -262,6 +266,17 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
         }
       }
 
+      if(duplicates===null && result?._fromIdentify && !(result?.barcode||result?.upc||result?.ean)){
+        setCheckingDups(true);
+        const me=await base44.auth.me();
+        if(!authAccount?.id||me?.id!==authAccount.id||me?.email!==authAccount.email)throw Error('Account changed');
+        const rows=await readOwnedStorageRecords(base44.entities[ENTITIES[itemType]],me);
+        const current=await base44.auth.me();
+        if(current?.id!==me.id||current?.email!==me.email)throw Error('Account changed');
+        const found=reviewIntakeDuplicates(itemType,result,rows).filter(r=>r.status!=='differentVariant');
+        setDuplicates(found);
+        if(found.length)return;
+      }
       const data = buildRecord(itemType, result);
       const cleanData = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
 
@@ -277,10 +292,12 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
     } finally {
       setSaving(false);
       setCheckingDups(false);
+      createLock.current=false;
     }
   };
 
   const handleCreateAnyway = async () => {
+    if(createLock.current)return;createLock.current=true;
     setDuplicates([]); // bypass duplicate gate
     setSaving(true);
     try {
@@ -294,7 +311,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
       console.error('[AddFlowQuickConfirm] create-anyway failed:', e, 'payload:', buildRecord(itemType, result));
       toast.error(e?.message || 'Failed to create record', { duration: 6000 });
     } finally {
-      setSaving(false);
+      setSaving(false);createLock.current=false;
     }
   };
 
@@ -374,13 +391,13 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
                 </p>
                 <p className="text-xs mt-0.5" style={{ color: 'rgba(224,216,200,0.6)' }}>
                   {duplicates.length === 1
-                    ? `"${duplicates[0].name}" already has this barcode.`
-                    : `${duplicates.length} existing records share this barcode. "Use Existing" will open the first match.`}
+                    ? `"${duplicates[0].name}" may match this item.`
+                    : `${duplicates.length} existing records may match this item. Review before adding another.`}
                 </p>
               </div>
             </div>
             <div className="flex gap-2">
-              <Button
+              {!duplicates.some(r=>r.status)&&<Button
                 size="sm"
                 className="flex-1 h-9 text-xs"
                 onClick={() => onCreated(duplicates[0])}
@@ -388,7 +405,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
               >
                 <ArrowRight className="w-3 h-3 mr-1" />
                 {duplicates.length > 1 ? 'Use First Match' : 'Use Existing'}
-              </Button>
+              </Button>}
               <Button
                 size="sm"
                 variant="outline"
