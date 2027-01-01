@@ -24,7 +24,7 @@ vi.mock('@/api/base44Client', () => ({
   },
 }));
 
-vi.mock('@/components/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user: { email: 'user@example.com' }, isLoading: false }) }));
+vi.mock('@/components/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user: { id:'u',email: 'user@example.com' }, authAccount:{id:'u',email:'user@example.com'}, isLoading: false }) }));
 
 vi.mock('sonner', () => ({
   toast: {
@@ -36,7 +36,7 @@ vi.mock('sonner', () => ({
 describe('AddFlowQuickConfirm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    meMock.mockResolvedValue({ email: 'user@example.com' });
+    meMock.mockResolvedValue({ id:'u',email: 'user@example.com' });
     createMock.mockResolvedValue({ id: 'pipe-1', name: 'Test Pipe' });
   });
 
@@ -66,4 +66,13 @@ describe('AddFlowQuickConfirm', () => {
       })
     );
   });
+});
+
+it('blocks creation when the authenticated account changes',async()=>{
+ meMock.mockResolvedValue({id:'other',email:'other@example.com'});
+ createMock.mockClear();errorMock.mockClear();
+ render(<QueryClientProvider client={new QueryClient()}><AddFlowQuickConfirm itemType="pipe" typeLabel="Pipe" result={{name:'Test Pipe'}} onCreated={vi.fn()}/></QueryClientProvider>);
+ fireEvent.click(screen.getByRole('button',{name:/add to collection/i}));
+ await waitFor(()=>expect(errorMock).toHaveBeenCalled());
+ expect(createMock).not.toHaveBeenCalled();
 });
