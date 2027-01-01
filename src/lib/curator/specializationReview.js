@@ -22,7 +22,7 @@ const FAMILY_LABELS={english:'English',balkan:'English/Balkan',vaper:'Virginia/P
 
 /** Use the canonical pairing classification without using pairing scores. */
 export function familyOf(blend = {}) {
-  const family=normalizeTobaccoForPairing(blend).family;
+  const family=normalizeTobaccoForPairing(blend).blendFamily;
   return Object.hasOwn(FAMILY_LABELS,family)?FAMILY_LABELS[family]:null;
 }
 
