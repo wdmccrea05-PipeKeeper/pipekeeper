@@ -13,7 +13,7 @@ export function validatePipeEdition(number,size,unique=false) {
 /** Recorded production scarcity is distinct from the maker's ongoing activity. */
 export function pipeEditionEvidence(pipe={}) {
   const classification=pipe.production_classification;
-  if(classification==='standard')return {limited:false,count:null,number:null,designation:null,reason:'',rarityFloor:0,difficulty:null};
+  if(classification==='standard')return {explicitStandard:true,limited:false,count:null,number:null,designation:null,reason:'',rarityFloor:0,difficulty:null};
   if(classification==='unique')return {limited:true,count:1,number:1,designation:'1 of 1',reason:'Documented unique production (1 of 1)',rarityFloor:100,difficulty:'very_hard'};
   const raw=pipe.edition_size;
   const numeric=Number(raw);
@@ -33,6 +33,18 @@ export function pipeEditionEvidence(pipe={}) {
   const reason=count?'Documented production run: '+count+' pieces'+(designation?' ('+designation+')':''):limited?'Recorded limited edition; total production not documented':'';
   // Fixed production != verified market availability; conservative ordinal floors.
   return {limited,count,number,designation,reason,rarityFloor:count===1?100:count<=0||!count? (limited?65:0):count<=50?85:count<=250?78:count<=1000?70:65,difficulty:!limited?null:count&&count<=50?'very_hard':'hard'};
+}
+
+// Present recorded scarcity consistently across insurance, estate and collection reports.
+export function formatProductionScarcity(evidence) {
+ if(!evidence)return '—';
+ if(evidence.count===1)return 'Unique (1 of 1)';
+ if(evidence.limited)return 'Limited: '+(evidence.designation|| (evidence.count ? evidence.count+' pieces' : 'run unknown'));
+ return evidence.explicitStandard?'Standard production':'No documented limited run';
+}
+
+export function formatReplacementDifficulty(evidence,difficulty) {
+ return evidence?.count===1?'Irreplaceable':difficulty?.label||'—';
 }
 
 export function pipeProductionCategory(pipe) {

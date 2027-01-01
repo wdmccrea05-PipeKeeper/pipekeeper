@@ -240,7 +240,8 @@ export function createReportPdf(result) {
         y+=h;
       };
       ensure(33);tableHeader();
-      for(const [index,row] of table.rows.slice(0,TABLE_LIMIT).entries()){
+      const exportRows=table.fullPdf?table.rows:table.rows.slice(0,TABLE_LIMIT);
+      for(const [index,row] of exportRows.entries()){
         font(8,false,INK);
         const cells=columns.map((col,i)=>wrap(formatCell(row[col.key],col)||"-",widths[i]-3));
         const count=Math.max(...cells.map(cell=>cell.length),1);
@@ -263,7 +264,7 @@ export function createReportPdf(result) {
           if(offset<count){nextPage();tableHeader(true);}
         }
       }
-      if(table.rows.length>TABLE_LIMIT)paragraph("Showing "+TABLE_LIMIT+" of "+table.rows.length+" rows. CSV includes all rows in this report table.",{size:8,color:MUTED});
+      if(!table.fullPdf&&table.rows.length>TABLE_LIMIT)paragraph("Showing "+TABLE_LIMIT+" of "+table.rows.length+" rows. CSV includes all rows in this report table.",{size:8,color:MUTED});
       if(table.note)paragraph(table.note,{size:8,color:MUTED});
       y+=3;
     }

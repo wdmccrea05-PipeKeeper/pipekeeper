@@ -28,6 +28,7 @@ import {
   total,
 } from "./reportModel";
 import { usageByItem } from "./reportUsage";
+import { formatProductionScarcity, formatReplacementDifficulty } from "@/lib/valuation/pipeEditionEvidence";
 
 const VALUE_DISCLOSURE =
   "Value figures are the collector's own recorded costs and estimates. They are not market prices, and an estimate is never shown as a verified valuation.";
@@ -542,94 +543,98 @@ const insurance = {
   order: 16,
   group: "Value",
   title: "Insurance and Estate Documentation",
-  description: "Recorded cost, documented appraisals and owner estimates side by side, with the evidence behind each figure.",
+  description: "Recorded cost, appraisals, owner estimates, and replacement difficulty, with the evidence behind each figure.",
   compute(ctx) {
     const items = ctx.items;
     if (items.length === 0) return { empty: "No records match the current filters." };
 
-    const valuations = listOf(ctx.sources.valuations);
     const byRecord = new Map();
-    valuations.forEach((entry) => {
+    listOf(ctx.sources.valuations).forEach((entry) => {
       const key = `${entry?.record_entity}:${entry?.record_id}`;
       const list = byRecord.get(key) || [];
       list.push(entry);
       byRecord.set(key, list);
     });
-
-    const entityModule = { Pipe: "pipe", TobaccoBlend: "tobacco", Bottle: "whiskey", Cigar: "cigar", Wine: "wine" };
+    const entityModule = { pipe: "Pipe", tobacco: "TobaccoBlend", whiskey: "Bottle", cigar: "Cigar", wine: "Wine" };
     const rows = items.map((item) => {
-      const entries = byRecord.get(`${Object.keys(entityModule).find((key) => entityModule[key] === item.module)}:${item.id}`) || [];
-      const appraisals = entries.filter((entry) => entry.kind === "appraisal");
-      const estimates = entries.filter((entry) => entry.kind === "user_estimate" || entry.kind === "replacement_value");
-      const latestAppraisal = appraisals.sort((a, b) => String(b.valuation_date).localeCompare(String(a.valuation_date)))[0];
-      const latestEstimate = estimates.sort((a, b) => String(b.valuation_date).localeCompare(String(a.valuation_date)))[0];
+      const entries = [...(byRecord.get(`${entityModule[item.module]}:${item.id}`) || [])]
+        .sort((a,b)=>String(b.valuation_date||"").localeCompare(String(a.valuation_date||"")));
+      const latestAppraisal = entries.find(entry=>entry.kind==="appraisal"&&entry.source_type!=="ai_estimate");
+      const latestEstimate = entries.find(entry=>entry.kind==="user_estimate");
+      const replacement = entries.find(entry=>entry.kind==="replacement_value");
+      const appraisalDocuments = listOf(latestAppraisal?.documents).length;
+      const scarce = Boolean(item.productionScarcity?.limited);
+      const unique = item.productionScarcity?.count===1;
+      const estimate = latestEstimate ? baseAmount(latestEstimate,ctx.currency) : (item.value || null);
+      const appraisal = baseAmount(latestAppraisal,ctx.currency);
+      const evidence = latestAppraisal ? appraisalDocuments ? "Appraisal with attachment" : "Appraisal, no attachment" :
+        latestEstimate ? latestEstimate.source_type==="ai_estimate"?"AI-derived estimate":"Owner estimate" :
+        replacement ? "Replacement estimate" : item.value > 0 ? "Recorded value field" : item.cost>0 ? "Recorded cost only" : "No figure";
       return {
         ...recordRow(item),
         cost: item.cost,
-        estimate: latestEstimate ? baseAmount(latestEstimate,ctx.currency) : (item.value || null),
-        appraisal: baseAmount(latestAppraisal,ctx.currency),
-        evidence: latestAppraisal ? "Documented appraisal" : latestEstimate ? "Owner estimate" : item.value > 0 ? "Recorded value field" : "No figure",
-        confidence: latestAppraisal?.confidence || latestEstimate?.confidence || "unknown",
-        documents: item.documents.length,
+        estimate,
+        replacement: baseAmount(replacement,ctx.currency),
+        appraisal,
+        evidence,
+        confidence: latestAppraisal?.confidence || (latestEstimate?.source_type==="ai_estimate"?"low":latestEstimate?.confidence) || "unknown",
+        documents: item.documents.length+entries.reduce((sum,entry)=>sum+listOf(entry.documents).length,0),
+        appraisalDocuments,
+        hasAppraisal: Boolean(latestAppraisal),
+        scarce,
+        unique,
+        scarcity: formatProductionScarcity(item.productionScarcity),
+        difficulty: formatReplacementDifficulty(item.productionScarcity,item.replacementDifficulty),
+        scarcityReason: item.productionScarcity?.reason || "",
+        replacementReason: item.replacementDifficulty?.reason || "",
+        photos: item.photos.length,
+        nextStep: !latestAppraisal ? "Review valuation evidence" : !appraisalDocuments ? "Attach appraisal evidence" :
+          scarce && !item.photos.length ? "Document edition and photographs" : "Review recorded evidence",
       };
     });
-
-    const withAny = rows.filter((row) => row.cost > 0 || row.estimate > 0 || row.appraisal > 0);
-    const appraised = rows.filter((row) => row.appraisal > 0);
-
+    const withAny = rows.filter(row=>row.cost>0||row.estimate>0||row.appraisal>0||row.replacement>0);
+    const appraised = rows.filter(row=>row.hasAppraisal);
+    const scarce = rows.filter(row=>row.scarce);
+    const undocumented = scarce.filter(row=>!row.appraisalDocuments);
     return {
       kpis: [
         { label: "Records with a figure", value: withAny.length, sub: `${percent(withAny.length, items.length)}% of the filter` },
-        { label: "Total recorded cost", value: formatCurrency(total(rows, (row) => row.cost), ctx.currency) },
-        { label: "Total owner estimate", value: formatCurrency(total(rows, (row) => row.estimate), ctx.currency) },
-        { label: "Documented appraisals", value: appraised.length, sub: formatCurrency(total(rows, (row) => row.appraisal), ctx.currency) },
-        { label: "No figure at all", value: items.length - withAny.length },
+        { label: "Total recorded cost", value: formatCurrency(total(rows,row=>row.cost),ctx.currency) },
+        { label: "Recorded estimates", value: formatCurrency(total(rows,row=>row.estimate),ctx.currency), sub:"Includes legacy recorded value fields; not appraisals" },
+        { label: "Appraisals with attachments", value: appraised.filter(row=>row.appraisalDocuments).length, sub:`${appraised.length} appraisal records` },
+        { label: "No figure at all", value: items.length-withAny.length },
+        ...(scarce.length?[{ label:"Limited or unique pipes",value:scarce.length,sub:`${scarce.filter(row=>row.unique).length} unique; ${undocumented.length} without appraisal attachments` }]:[]),
       ],
       charts: [
-        {
-          id: "evidence",
-          type: "pie",
-          title: "Evidence behind each figure",
-          data: countBy(rows, (row) => row.evidence).map((row) => ({ name: row.name, value: row.value })),
-        },
-        {
-          id: "by-module",
-          type: "bar",
-          title: "Recorded cost by module",
-          data: Object.entries(MODULE_LABELS).map(([module, label]) => ({
-            name: label,
-            value: round(total(items.filter((item) => item.module === module), (item) => item.cost), 2),
-          })).filter((row) => row.value > 0),
-        },
+        { id:"evidence",type:"pie",title:"Evidence behind each figure",data:countBy(rows,row=>row.evidence).map(row=>({name:row.name,value:row.value})) },
+        { id:"by-module",type:"bar",title:"Recorded cost by module",data:Object.entries(MODULE_LABELS).map(([module,label])=>({name:label,value:round(total(items.filter(item=>item.module===module),item=>item.cost),2)})).filter(row=>row.value>0) },
       ],
       tables: [
+        ...(scarce.length ? [{
+          id:"scarcity", title:"Scarce and unique pipes — documentation priorities", fullPdf:true,
+          columns:[{key:"name",label:"Record"},{key:"scarcity",label:"Production scarcity"},{key:"difficulty",label:"Replacement difficulty"},{key:"scarcityReason",label:"Recorded edition evidence"},{key:"nextStep",label:"Next documentation step"}],
+          rows:[...scarce].sort((a,b)=>Number(b.unique)-Number(a.unique)||Number(!b.appraisalDocuments)-Number(!a.appraisalDocuments)||a.name.localeCompare(b.name)),
+          note:"Recorded scarcity is not verified market availability. An equivalent commission cannot replace an identical unique pipe. No value or coverage is inferred from scarcity.",
+        }] : []),
         {
-          id: "schedule",
-          title: "Documentation schedule",
-          columns: [
-            { key: "name", label: "Record" },
-            { key: "moduleLabel", label: "Module" },
-            { key: "cost", label: "Recorded cost", align: "right", format: "currency" },
-            { key: "estimate", label: "Owner estimate", align: "right", format: "currency" },
-            { key: "appraisal", label: "Appraisal", align: "right", format: "currency" },
-            { key: "evidence", label: "Evidence" },
-            { key: "confidence", label: "Confidence" },
-            { key: "documents", label: "Documents", align: "right", format: "number" },
+          id:"schedule",title:"Documentation schedule",fullPdf:true,
+          columns:[
+            {key:"name",label:"Record"},{key:"moduleLabel",label:"Module"},
+            {key:"cost",label:"Recorded cost",align:"right",format:"currency"},
+            {key:"estimate",label:"Recorded estimate",align:"right",format:"currency"},
+            {key:"replacement",label:"Replacement estimate",align:"right",format:"currency"},
+            {key:"appraisal",label:"Appraisal",align:"right",format:"currency"},
+            {key:"evidence",label:"Evidence"},{key:"confidence",label:"Confidence"},{key:"documents",label:"Attachments",align:"right",format:"number"},
           ],
           rows,
-          note: "An appraisal column is only filled where a documented appraisal exists. Estimates are never presented as appraisals.",
+          note:"Appraisals are recorded separately from estimates. An attached document is not independent verification. Unconvertible amounts remain blank.",
         },
       ],
-      insights: [
-        {
-          title: "Evidence coverage",
-          text: `${appraised.length} records carry a documented appraisal; ${rows.filter((row) => row.evidence === "Owner estimate").length} carry only an owner estimate.`,
-        },
+      insights:[
+        {title:"Evidence coverage",text:`${appraised.length} records carry a non-AI appraisal entry; ${appraised.filter(row=>row.appraisalDocuments).length} have an attached supporting document. ${rows.filter(row=>row.evidence==="Owner estimate").length} carry an owner estimate without an appraisal.`},
+        ...(scarce.length?[{title:"Replacement risk",text:`${scarce.length} pipes have recorded limited production, including ${scarce.filter(row=>row.unique).length} unique pieces. ${undocumented.length} have no appraisal attachment. Prioritize their edition marks, provenance, photographs and valuation evidence.`}]:[]),
       ],
-      disclosures: [
-        VALUE_DISCLOSURE,
-        "This schedule supports your own insurance or estate records. It is not an appraisal and not a statement of market value.",
-      ],
+      disclosures:[VALUE_DISCLOSURE,"This schedule supports your own insurance or estate records. It is not an appraisal, a statement of market value or a coverage determination."],
     };
   },
 };

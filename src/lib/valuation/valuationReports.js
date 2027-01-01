@@ -10,6 +10,7 @@
  * Pure functions only.
  */
 
+import { formatProductionScarcity, formatReplacementDifficulty } from './pipeEditionEvidence.js';
 import {
   VALUATION_DISCLOSURE,
   AI_DISCLOSURE,
@@ -76,8 +77,7 @@ function moduleLabel(item) {
 }
 
 function scarcityLabel(item) {
-  const e=item.productionScarcity;
-  return e?.count===1?'Unique (1 of 1)':e?.limited?'Limited: '+(e.designation||e.count||'run unknown'):e?'No documented limited run':'—';
+  return formatProductionScarcity(item.productionScarcity);
 }
 
 function dateOnly(value) {
@@ -140,7 +140,7 @@ export function buildValuationReport(reportId, input = {}) {
 
     case 'insurance_inventory': {
       const rows = rowsForItems(items, valuations, rates, (item, entries, headline) => {
-        const appraisal = entries.find((entry) => entry.kind === 'appraisal');
+        const appraisal = entries.find((entry) => entry.kind === 'appraisal' && !entry.aiDerived);
         const replacement = entries.find((entry) => entry.kind === 'replacement_value');
         return {
           item: label(item),
@@ -148,7 +148,7 @@ export function buildValuationReport(reportId, input = {}) {
           identifier: [item.serialNumber, item.batchNumber].filter(Boolean).join(' / ') || '—',
           storage: item.storageLocationName || 'Not recorded',
           scarcity: scarcityLabel(item),
-          difficulty: item.productionScarcity?.count===1?'Irreplaceable':item.replacementDifficulty?.label||'—',
+          difficulty: formatReplacementDifficulty(item.productionScarcity,item.replacementDifficulty),
           unique: item.productionScarcity?.count===1,
           limited: Boolean(item.productionScarcity?.limited),
 
@@ -157,6 +157,8 @@ export function buildValuationReport(reportId, input = {}) {
           appraiser: appraisal?.appraiser || '—',
           replacement: replacement ? replacement.amountBase : null,
           documents: entries.reduce((sum, entry) => sum + entry.documentCount, 0),
+          appraisalDocuments: appraisal?.documentCount||0,
+          review: !appraisal ? 'Review valuation evidence' : !appraisal.documentCount ? 'Attach appraisal evidence' : item.productionScarcity?.limited && !item.photos?.length ? 'Document edition and photographs' : 'Review recorded evidence',
           status: appraisal && appraisal.documentCount > 0 ? 'Appraisal on file' : appraisal ? 'Appraisal, no document' : 'No appraisal',
         };
       });
@@ -171,15 +173,19 @@ export function buildValuationReport(reportId, input = {}) {
           { key: 'difficulty', label: 'Replacement difficulty', width: 2.2 },
           { key: 'appraisal', label: 'Appraised value', width: 1.8, align: 'right', format: 'currency' },
           { key: 'appraisalDate', label: 'Appraisal date', width: 1.7 },
+          { key: 'replacement', label: 'Replacement estimate', width: 2.1, align: 'right', format: 'currency' },
+          { key: 'appraiser', label: 'Appraiser', width: 2.1 },
           { key: 'status', label: 'Status', width: 2.2 },
+          { key: 'review', label: 'Next documentation step', width: 2.9 },
         ],
         rows,
         totals: [
           { label: 'Unique pipes (identical replacement impossible)', value: rows.filter(row=>row.unique).length },
           { label: 'Other limited-production pipes', value: rows.filter(row=>row.limited&&!row.unique).length },
-          { label: 'Records with a documented appraisal', value: `${summary.appraisedRecords} of ${summary.items}` },
+          { label: 'Records with an appraisal on record', value: `${rows.filter(row=>row.status!=='No appraisal').length} of ${rows.length}` },
           { label: 'Records with a replacement value recorded', value: summary.replacementRecords },
-          { label: 'Records with an appraisal and a supporting document', value: summary.insuranceReady },
+          { label: 'Records with an appraisal and a supporting document', value: rows.filter(row=>row.appraisalDocuments>0).length },
+          { label: 'Scarce pipes missing appraisal evidence', value: rows.filter(row=>row.limited&&!row.appraisalDocuments).length },
           { label: 'Total documented or estimated value', value: summary.estimatedValue, format: 'currency' },
         ],
         disclosures: [...base.disclosures,'Production scarcity is based on recorded evidence, not verified market availability. An equivalent commission cannot replace an identical unique pipe. Scarcity is not an insured amount or coverage determination.'],
@@ -435,7 +441,8 @@ export function buildReportCsv(model = {}) {
   const columns = model.columns || [];
   const escape = (value) => {
     if (value === null || value === undefined) return '';
-    const text = String(value);
+    const raw = String(value);
+    const text = typeof value === 'string' && /^[\s]*[=+@\-\t\r]/.test(raw) ? "'"+raw : raw;
     return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
 

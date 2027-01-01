@@ -114,9 +114,11 @@ export function enrichReport(id, body, ctx) {
       break;
     }
     case "insurance": {
-      const noFigure=table("schedule").filter(r=>!r.cost&&!r.estimate&&!r.appraisal).length;
+      const noFigure=table("schedule").filter(r=>!r.cost&&!r.estimate&&!r.appraisal&&!r.replacement).length;
       const noDocs=table("schedule").filter(r=>!r.documents).length;
       finding("Evidence gaps",noFigure+" records have no recorded monetary figure and "+noDocs+" lack attached documents. Figures and evidence should be reviewed separately.");
+      const scarceGaps=table("scarcity").filter(r=>!r.appraisalDocuments||!r.photos).length;
+      if(scarceGaps) action("Protect irreplaceable records", "Review the "+scarceGaps+" limited or unique pipes missing an appraisal attachment or photograph. Preserve edition marks and provenance; scarcity alone is not a valuation.");
       if(noFigure||noDocs) action("Prioritize evidence gaps","Check the schedule for missing figures or documents and attach existing records where available; do not treat estimates as appraisals.");
       break;
     }

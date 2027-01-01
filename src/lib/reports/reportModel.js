@@ -8,6 +8,8 @@
  */
 
 import { currentSpecializations } from "@/lib/collection/specialization";
+import { pipeEditionEvidence } from "@/lib/valuation/pipeEditionEvidence";
+import { computePipeDifficulty } from "@/lib/valuation/replacementDifficulty";
 import { catalogBlendQuantity } from "@/lib/collection/catalogPairingScope";
 
 export const MODULE_KEYS = Object.freeze(["pipe", "tobacco", "whiskey", "cigar", "wine"]);
@@ -216,6 +218,8 @@ export function buildReportItems({
       condition: String(record?.condition || "Unknown"),
       tags: listOf(record?.tags),
       specialization: currentSpecializations(record),
+      productionScarcity: pipeEditionEvidence(record),
+      replacementDifficulty: computePipeDifficulty(record),
     });
   });
 
