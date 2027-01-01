@@ -1,0 +1,59 @@
+{
+  "name": "PrivateLabel",
+  "type": "object",
+  "description": "Owner-only revocable locator for printed collection labels; never public sharing.",
+  "properties": {
+    "token": {
+      "type": "string"
+    },
+    "record_kind": {
+      "type": "string",
+      "enum": [
+        "pipe",
+        "blend",
+        "cigar",
+        "bottle",
+        "wine"
+      ]
+    },
+    "record_id": {
+      "type": "string"
+    },
+    "owner_id": {
+      "type": "string"
+    },
+    "created_by": {
+      "type": "string"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "token",
+    "record_kind",
+    "record_id",
+    "owner_id",
+    "created_by",
+    "is_active"
+  ],
+  "rls": {
+    "read": {
+      "created_by": "{{user.email}}",
+      "owner_id": "{{user.id}}"
+    },
+    "create": {
+      "created_by": "{{user.email}}",
+      "owner_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by": "{{user.email}}",
+      "owner_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by": "{{user.email}}",
+      "owner_id": "{{user.id}}"
+    }
+  }
+}

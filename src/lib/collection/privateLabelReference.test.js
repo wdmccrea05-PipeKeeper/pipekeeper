@@ -1,21 +1,34 @@
 import {it,expect,vi} from 'vitest';
-import {encodePrivateLabel,parsePrivateLabel,resolvePrivateLabel} from './privateLabelReference.js';
+import {encodePrivateLabel,parsePrivateLabel,resolvePrivateLabel,createPrivateLabel,revokePrivateLabel} from './privateLabelReference.js';
 const user={id:'u',email:'u@example.com'};
-it('encodes only a versioned locator and rejects arbitrary URLs and unknown types',()=>{
- expect(encodePrivateLabel('pipe','abc-123')).toBe('ck:v1:pipe:abc-123');
- expect(parsePrivateLabel('ck:v1:pipe:abc-123')).toEqual({kind:'pipe',id:'abc-123'});
- for(const input of ['https://example.com','ck:v1:__proto__:a','ck:v1:pipe:../a','ck:v2:pipe:a'])expect(parsePrivateLabel(input)).toBeNull();
+const token='a'.repeat(48);
+function fixture(){
+ const rows=[];
+ const filter=async(q,s,l,skip)=>skip?[]:rows.filter(r=>Object.entries(q).every(([k,v])=>r[k]===v));
+ const labels={filter:vi.fn(filter),create:vi.fn(async(d)=>{const row={id:'label',...d};rows.push(row);return row;}),updateMany:vi.fn(async(q,p)=>{const row=rows.find(r=>Object.entries(q).every(([k,v])=>r[k]===v));if(row)Object.assign(row,p.$set);return {success:true,updated:row?1:0,has_more:false};})};
+ const pipe={filter:vi.fn(async(q,s,l,skip)=>skip?[]:q.created_by_id==='u'&&q.id==='record'?[{id:'record',created_by_id:'u'}]:[])};
+ return {rows,labels,api:{auth:{me:vi.fn(async()=>user)},entities:{PrivateLabel:labels,Pipe:pipe}}};
+}
+it('accepts only opaque v2 references, never raw IDs or URLs',()=>{
+ expect(parsePrivateLabel(encodePrivateLabel(token))).toEqual({token});
+ for(const v of ['ck:v1:pipe:record','https://example.com','ck:v2:record','ck:v2:'+token+'x'])expect(parsePrivateLabel(v)).toBeNull();
 });
-it('resolves only owned records for the current authenticated account',async()=>{
- const filter=vi.fn(async(q,s,l,skip)=>skip?[]:q.created_by_id==='u'?[{id:'a',created_by_id:'u'}]:[]);
- const api={auth:{me:vi.fn(async()=>user)},entities:{Pipe:{filter}}};
- expect(await resolvePrivateLabel(api,user,'ck:v1:pipe:a')).toBe('/PipeDetail?id=a');
+it('creates, resolves and revokes an owner-only reference',async()=>{
+ const {api,rows}=fixture();
+ const code=await createPrivateLabel(api,user,'pipe','record');
+ expect(code).not.toContain('record');
+ expect(await resolvePrivateLabel(api,user,code)).toBe('/PipeDetail?id=record');
+ await revokePrivateLabel(api,user,code);
+ expect(rows[0].is_active).toBe(false);
+ await expect(resolvePrivateLabel(api,user,code)).rejects.toThrow('Label unavailable');
+});
+it('rejects foreign and missing references and refuses creation for unowned records',async()=>{
+ const {api,labels}=fixture();
+ await expect(resolvePrivateLabel(api,user,encodePrivateLabel(token))).rejects.toThrow('Label unavailable');
+ await expect(createPrivateLabel(api,user,'pipe','foreign')).rejects.toThrow();
+ expect(labels.create).not.toHaveBeenCalled();
+ const code=await createPrivateLabel(api,user,'pipe','record');
  api.auth.me.mockResolvedValue({id:'other',email:'other@example.com'});
- await expect(resolvePrivateLabel(api,user,'ck:v1:pipe:a')).rejects.toThrow('Label unavailable');
-});
-it('does not resolve missing or foreign records or disclose their existence',async()=>{
- const api={auth:{me:vi.fn(async()=>user)},entities:{Pipe:{filter:vi.fn(async()=>[])}}};
- await expect(resolvePrivateLabel(api,user,'ck:v1:pipe:a')).rejects.toThrow('Label unavailable');
- api.entities.Pipe.filter.mockResolvedValue([{id:'a',created_by_id:'other'}]);
- await expect(resolvePrivateLabel(api,user,'ck:v1:pipe:a')).rejects.toThrow('Label unavailable');
+ await expect(resolvePrivateLabel(api,user,code)).rejects.toThrow('Label unavailable');
+ await expect(revokePrivateLabel(api,user,code)).rejects.toThrow('Label unavailable');
 });
