@@ -168,9 +168,11 @@ describe('Certification — Phase 4: Known Truth Validation', () => {
       label: 'Haunted Bookshop',
       expectedDominant: 'General Purpose',
       check: (ranked) => {
-        const general = ranked.findIndex((r) => r.pipe._archetype === 'General Purpose Pipe');
-        const english = ranked.findIndex((r) => r.pipe._archetype === 'English Dedicated');
-        return general <= english;
+        // Match the standalone known-truth test: equal compatibility scores pass.
+        // Array position is not evidence of a compatibility difference.
+        const general = ranked.find((r) => r.pipe._archetype === 'General Purpose Pipe');
+        const english = ranked.find((r) => r.pipe._archetype === 'English Dedicated');
+        return Boolean(general && english && Number.isFinite(general.result.finalScore) && Number.isFinite(english.result.finalScore) && general.result.finalScore >= english.result.finalScore);
       },
     },
   ];
