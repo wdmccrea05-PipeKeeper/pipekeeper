@@ -11,9 +11,13 @@ import {printTobaccoLabels,downloadTobaccoLabels} from '@/lib/collection/tobacco
 const TYPES={pipe:['pipekeeper','Pipe'],blend:['pipekeeper','Tobacco blend'],cigar:['cigarkeeper','Cigar'],bottle:['whiskeykeeper','Whiskey'],wine:['winekeeper','Wine']};
 export default function CrossModulePrivateLabels(){
  const {authAccount:user}=useCurrentUser();
+ if(!user?.id||!user.email)return null;
+ return <EnabledPrivateLabels user={user}/>;
+}
+function EnabledPrivateLabels({user}){
  const {enabledModuleKeys,isLoading}=useEnabledModules();
  const kinds=Object.keys(TYPES).filter(kind=>enabledModuleKeys?.includes(TYPES[kind][0]));
- if(isLoading||!user?.id||!user.email||!kinds.length)return null;
+ if(isLoading||!kinds.length)return null;
  return <PrivateLabelSheetSession key={JSON.stringify([user.id,user.email,kinds])} user={user} kinds={kinds}/>;
 }
 
