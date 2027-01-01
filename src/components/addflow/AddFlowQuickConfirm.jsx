@@ -1,4 +1,6 @@
 import React, { useState, useRef } from 'react';
+import PipeProductionIntake from './PipeProductionIntake';
+import {initialPipeProductionDraft,pipeProductionPayload} from '@/lib/valuation/pipeProductionIntake';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, PenLine, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { base44 } from '@/api/base44Client';
@@ -220,6 +222,7 @@ function getSubtitle(itemType, result) {
 }
 
 export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBack, onSearchAgain, onManual, onCreated }) {
+  const [production,setProduction]=useState(()=>initialPipeProductionDraft(result,{verifiedReferenceOnly:true}));
   const [saving, setSaving] = useState(false);
   const [duplicates, setDuplicates] = useState(null); // null = not checked yet
   const [checkingDups, setCheckingDups] = useState(false);
@@ -259,7 +262,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
         setDuplicates(found);
         if(found.length)return;
       }
-      const data = buildRecord(itemType, result);
+      const data = {...buildRecord(itemType, result),...(itemType==='pipe'?pipeProductionPayload(production):{})};
       const cleanData = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
 
       // Ensure created_by is set (required by Wine and other entities)
@@ -283,7 +286,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
     // Retain duplicate evidence if the explicit create attempt fails.
     setSaving(true);
     try {
-      const data = buildRecord(itemType, result);
+      const data = {...buildRecord(itemType, result),...(itemType==='pipe'?pipeProductionPayload(production):{})};
       const cleanData = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
       await resolveCreatedBy(cleanData);
       const record = await base44.entities[ENTITIES[itemType]].create(cleanData);
@@ -355,6 +358,8 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
             </p>
           )}
         </div>
+
+        {itemType==='pipe'&&<PipeProductionIntake draft={production} onChange={setProduction} disabled={saving||checkingDups} />}
 
         {/* Duplicate warning */}
         {hasDuplicates && (

@@ -224,7 +224,7 @@ export default function InventoryStep({
           </div>
         )}
 
-        {config.storageOptions?.length > 0 && (
+        {!showPipeFields && config.storageOptions?.length > 0 && (
           <div className="flex flex-col gap-2">
             <SectionLabel>Storage</SectionLabel>
             <ChoicePills

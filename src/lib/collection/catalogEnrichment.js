@@ -191,10 +191,18 @@ export async function commitCatalogProposal(api,account,proposal,{keys,confirmed
 // Only a date, result counts and the on/off choice persist locally; no owned
 // record data, names, source links, or draft patches in browser storage.
 export const CHECK_INTERVAL=7*24*60*60*1000;
-const storageKey=account=>account?.id?'ck:catalog-check:v1:'+account.id:null;
-const scopeKey=(account,kinds)=>{
+// The Base44 editor can open production and test data in the same origin with
+// the same account. Capture the environment at document load, before SPA routing
+// drops the query parameter. Keep the existing production preference keys.
+export function catalogCheckEnvironment(search=typeof window==='undefined'?'':window.location.search){
+  return new URLSearchParams(search).get('base44_data_env')==='dev'?'dev':'prod';
+}
+const CHECK_ENV=catalogCheckEnvironment();
+const envPrefix=environment=>environment==='dev'?'ck:catalog-check:dev:':'ck:catalog-check:';
+const storageKey=(account,environment)=>account?.id?envPrefix(environment)+'v1:'+account.id:null;
+const scopeKey=(account,kinds,environment)=>{
   if(!account?.id||!Array.isArray(kinds)||!kinds.length||kinds.some(kind=>!Object.hasOwn(CATALOG_KINDS,kind)))return null;
-  return 'ck:catalog-check:v2:'+account.id+':'+[...new Set(kinds)].sort().join(',');
+  return envPrefix(environment)+'v2:'+account.id+':'+[...new Set(kinds)].sort().join(',');
 };
 const timestamp=value=>Number.isFinite(value)&&value>0?value:0;
 const pendingCount=value=>Number.isInteger(value)&&value>=0?value:0;
@@ -203,20 +211,20 @@ function readCheck(storage,key){
 }
 // The opt-out remains account-wide. A completed scan applies only to the
 // enabled module scope that was actually checked, not newly enabled modules.
-export function loadCatalogCheck(storage,account,kinds=null){
-  const key=storageKey(account);
+export function loadCatalogCheck(storage,account,kinds=null,environment=CHECK_ENV){
+  const key=storageKey(account,environment);
   if(!key) return {enabled:false,lastRun:0,pending:0};
   const preference=readCheck(storage,key);
-  const scope=scopeKey(account,kinds);
+  const scope=scopeKey(account,kinds,environment);
   const value=scope?readCheck(storage,scope):preference;
   return {enabled:preference.enabled!==false,lastRun:timestamp(value.lastRun),pending:pendingCount(value.pending),
     ...(scope?{retryAfter:timestamp(value.retryAfter),invalidatedAt:timestamp(value.invalidatedAt)}:{})};
 }
-export function saveCatalogCheck(storage,account,state,kinds=null){
-  const key=storageKey(account);
+export function saveCatalogCheck(storage,account,state,kinds=null,environment=CHECK_ENV){
+  const key=storageKey(account,environment);
   if(!key)return;
   try {
-    const scope=scopeKey(account,kinds);
+    const scope=scopeKey(account,kinds,environment);
     const values={lastRun:timestamp(state.lastRun),pending:pendingCount(state.pending)};
     if(scope){
       // Legacy preference survives migration; don't copy its unspecific scan date.

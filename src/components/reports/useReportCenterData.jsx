@@ -12,7 +12,10 @@ const fetchAllEntities = (entity, owner, sort) => fetchAll(entity, owner, sort, 
 export default function useReportCenterData({ user, modules }) {
   const email = user?.email;
   const ready = Boolean(email);
-  const shared = { staleTime: 300_000 };
+  // A collector may save or edit an item in another module immediately after
+  // leaving Reports. A five-minute cached empty inventory must never be treated
+  // as current on re-entry (especially for insurance and estate exports).
+  const shared = { staleTime: 300_000, refetchOnMount: "always" };
   const owner = { created_by: email };
 
   const pipes = useQuery({
@@ -185,7 +188,7 @@ export default function useReportCenterData({ user, modules }) {
     locations: locations.data || [],
     valuations: valuations.data || [],
     collectionActivity: collectionActivity.data || [],
-    isLoading: queries.some((entry) => entry.isLoading),
+    isLoading: queries.some((entry) => entry.isLoading || entry.isFetching),
     isError: queries.some((entry) => entry.isError),
   };
 }

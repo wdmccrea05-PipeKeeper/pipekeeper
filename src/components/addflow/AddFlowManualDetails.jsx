@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import PipeProductionIntake from './PipeProductionIntake';
+import {initialPipeProductionDraft,pipeProductionPayload} from '@/lib/valuation/pipeProductionIntake';
+import {toast} from 'sonner';
 import { ArrowLeft, ChevronRight, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,10 +74,13 @@ export default function AddFlowManualDetails({ itemType, onBack, onNext, onClose
     style: data?.style || '',
   });
 
+  const [production,setProduction]=useState(()=>initialPipeProductionDraft(data));
   const set = (key, val) => setValues(prev => ({ ...prev, [key]: val }));
 
   const handleNext = () => {
-    const out = { ...values };
+    let scarcity={};
+    if(itemType==='pipe')try{scarcity=pipeProductionPayload(production);}catch(error){toast.error(error.message);return;}
+    const out = { ...values, ...(itemType==='pipe'?{production_classification:null,edition_number:null,edition_size:null,limited_run:null,one_of_a_kind:null}:{}), ...scarcity };
     if (out.flavor_notes_raw) {
       out.flavor_notes = out.flavor_notes_raw.split(',').map(s => s.trim()).filter(Boolean);
     }
@@ -141,6 +147,7 @@ export default function AddFlowManualDetails({ itemType, onBack, onNext, onClose
             <FieldRow label="Finish">
               <StyledSelect value={values.finish} onChange={v => set('finish', v)} options={FINISHES} placeholder="Select finish…" />
             </FieldRow>
+            <PipeProductionIntake draft={production} onChange={setProduction} />
             <FieldRow label="Condition">
               <StyledSelect value={values.condition} onChange={v => set('condition', v)} options={CONDITIONS} placeholder="Select condition…" />
             </FieldRow>

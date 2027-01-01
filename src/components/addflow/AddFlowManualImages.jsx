@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {initialPipeProductionDraft,pipeProductionPayload} from '@/lib/valuation/pipeProductionIntake';
 import { ArrowLeft, BookImage, Check, Globe, Image as ImageIcon, Loader2, Search, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -62,6 +63,7 @@ function buildBaseRecord(itemType, data) {
     return cleanObject({
       name: data.name,
       maker: data.maker,
+      ...pipeProductionPayload(initialPipeProductionDraft(data)),
       shape: data.shape,
       bowl_material: data.bowl_material,
       finish: data.finish,
