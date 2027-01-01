@@ -9,3 +9,7 @@ it('persists only pending identifiers, not field values or approval',()=>{
 it('does not write after an account change',async()=>{
  const create=vi.fn();await expect(persistCatalogSnapshot({auth:{me:async()=>({...user,id:'other'})},entities:{CatalogReviewSnapshot:{create}}},user,['pipe'],result)).rejects.toThrow();expect(create).not.toHaveBeenCalled();
 });
+it('rejects a save response with altered pending identifiers',async()=>{
+ const api={auth:{me:async()=>user},entities:{CatalogReviewSnapshot:{create:async draft=>({...draft,id:'s',record_ids:[]})}}};
+ await expect(persistCatalogSnapshot(api,user,['pipe'],result)).rejects.toThrow('Snapshot not verified');
+});

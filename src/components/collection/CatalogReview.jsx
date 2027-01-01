@@ -33,6 +33,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
   const [approved,setApproved]=useState(false);
   const [outcomes,setOutcomes]=useState(null);
   const [remotePending,setRemotePending]=useState(null);
+  const snapshotGeneration=useRef(0);
   const [check,setCheck]=useState(()=>loadCatalogCheck(storage(),account));
   const busyRef=useRef(false);
   const applyingRef=useRef(false);
@@ -41,7 +42,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
   const remember=next=>{saveCatalogCheck(storage(),account,next); if(isCurrent())setCheck(next);};
   const run=async (background=false)=>{
     if(busyRef.current)return;
-    busyRef.current=true;setBusy(true);setIssue('');setSelection({});setVariants({});setApproved(false);setOutcomes(null);
+    snapshotGeneration.current++;busyRef.current=true;setBusy(true);setIssue('');setSelection({});setVariants({});setApproved(false);setOutcomes(null);
     try{
       let next;
       if(background && automaticRuns.has(key)) next=await automaticRuns.get(key);
@@ -68,7 +69,8 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
     const due=()=>{
       if(auto&&schedule&&catalogCheckDue(loadCatalogCheck(storage(),account))&&!openRef.current&&!busyRef.current)void run(true);
     };
-    if(!target&&schedule&&base44.entities?.CatalogReviewSnapshot)void loadCatalogSnapshot(base44,account,kinds).then(snapshot=>{if(isCurrent()&&snapshot)setRemotePending(snapshot.record_ids.length);}).catch(()=>{});
+    const generation=snapshotGeneration.current;
+    if(!target&&schedule&&base44.entities?.CatalogReviewSnapshot)void loadCatalogSnapshot(base44,account,kinds).then(snapshot=>{if(isCurrent()&&snapshot&&generation===snapshotGeneration.current)setRemotePending(snapshot.record_ids.length);}).catch(()=>{});
     due();
     const timer=auto?setInterval(due,60*60*1000):null;
     return()=>{mounted.current=false;if(timer)clearInterval(timer);};
