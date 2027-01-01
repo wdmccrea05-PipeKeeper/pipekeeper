@@ -49,7 +49,7 @@ export default function CollectionReportExporter({ user }) {
     let csv = t("reports.pipeCollectionReportTitle") + "\n";
     csv += t("reports.generated") + `: ${formatDate(new Date(), 'short')}\n`;
     csv += t("reports.totalPipes") + `: ${pipes.length}\n\n`;
-    csv += `${t("common.name")},${t("pipesExtended.maker")},${t("pipesExtended.country")},${t("pipesExtended.shape")},${t("pipesExtended.bowlMaterial")},${t("pipesExtended.stemMaterial")},${t("pipesExtended.length")} (mm),${t("pipesExtended.weight")} (g),${t("pipesExtended.chamberVolume")},${t("pipesExtended.condition")},${t("reports.purchasePrice")},${t("reports.estimatedValue")},${t("reports.yearMade")},${t("common.notes")}\n`;
+    csv += [`${t("common.name")}`,`${t("pipesExtended.maker")}`,`${t("pipesExtended.country")}`,`${t("pipesExtended.shape")}`,`${t("pipesExtended.bowlMaterial")}`,`${t("pipesExtended.stemMaterial")}`,`${t("pipesExtended.length")} (mm)`,`${t("pipesExtended.weight")} (g)`,`${t("pipesExtended.chamberVolume")}`,`${t("pipesExtended.condition")}`,`${t("reports.purchasePrice")}`,`${t("reports.estimatedValue")}`,`${t("reports.yearMade")}`,`${t("common.notes")}`].map(escapeCsvCell).join(",") + "\n";
     
     pipes.forEach(p => {
       csv += [p.name,p.maker,p.country_of_origin,p.shape,p.bowl_material,p.stem_material,p.length_mm,p.weight_grams,p.chamber_volume,p.condition,p.purchase_price,p.estimated_value,p.year_made,p.notes].map(escapeCsvCell).join(',') + '\n';
@@ -92,7 +92,7 @@ export default function CollectionReportExporter({ user }) {
     let csv = t("reports.tobaccoCollectionReportTitle") + "\n";
     csv += t("reports.generated") + `: ${formatDate(new Date(), 'short')}\n`;
     csv += t("reports.totalBlends") + `: ${blends.length}\n\n`;
-    csv += `${t("common.name")},${t("tobaccoExtended.manufacturer")},${t("tobaccoExtended.blendType")},${t("tobaccoExtended.cut")},${t("tobaccoExtended.strength")},${t("tobaccoExtended.roomNote")},${t("tobaccoExtended.agingPotential")},${t("common.rating")},${t("reports.tinQuantity")},${t("reports.bulkQuantity")},${t("reports.pouchQuantity")},${t("reports.total")} (oz),${t("reports.cellared")} (oz),${t("common.notes")}\n`;
+    csv += [`${t("common.name")}`,`${t("tobaccoExtended.manufacturer")}`,`${t("tobaccoExtended.blendType")}`,`${t("tobaccoExtended.cut")}`,`${t("tobaccoExtended.strength")}`,`${t("tobaccoExtended.roomNote")}`,`${t("tobaccoExtended.agingPotential")}`,`${t("common.rating")}`,`${t("reports.tinQuantity")}`,`${t("reports.bulkQuantity")}`,`${t("reports.pouchQuantity")}`,`${t("reports.total")} (oz)`,`${t("reports.cellared")} (oz)`,`${t("common.notes")}`].map(escapeCsvCell).join(",") + "\n";
     
     blends.forEach(b => {
       const tinOz = b.tin_total_quantity_oz || 0;
@@ -142,8 +142,8 @@ export default function CollectionReportExporter({ user }) {
     let csv = t("reports.insuranceValuationReport") + "\n";
     csv += t("reports.generated") + `: ${formatDate(new Date(), 'short')}\n`;
     csv += [t("reports.owner"),user?.full_name || user?.email].map(escapeCsvCell).join(",") + "\n";
-    csv += t("reports.totalCollectionValue") + `: ${formatCurrency(totalValue)}\n\n`;
-    csv += `${t("reports.item")},${t("pipesExtended.maker")},${t("reports.year")},${t("pipesExtended.condition")},${t("reports.purchaseDate")},${t("reports.purchasePrice")},${t("reports.currentValue")},${t("common.description")}\n`;
+    csv += [t("reports.totalCollectionValue"), formatCurrency(totalValue)].map(escapeCsvCell).join(",") + "\n\n";
+    csv += [`${t("reports.item")}`,`${t("pipesExtended.maker")}`,`${t("reports.year")}`,`${t("pipesExtended.condition")}`,`${t("reports.purchaseDate")}`,`${t("reports.purchasePrice")}`,`${t("reports.currentValue")}`,`${t("common.description")}`].map(escapeCsvCell).join(",") + "\n";
     
     pipes.forEach(p => {
       csv += [p.name,p.maker,p.year_made,p.condition,p.purchase_date ? formatDate(new Date(p.purchase_date), 'short') : '',p.purchase_price,p.estimated_value,[p.shape,t('reports.pipe'),p.bowl_material,t('reports.bowl'),p.stem_material,t('reports.stem')].filter(Boolean).join(' ')].map(escapeCsvCell).join(',') + '\n';
@@ -250,12 +250,12 @@ export default function CollectionReportExporter({ user }) {
     csv += t("reports.generated") + `: ${formatDate(new Date(), 'short')}\n\n`;
     csv += t("reports.pipeCollectionSection") + "\n";
     csv += `${t("reports.totalPipes")},${pipes.length}\n`;
-    csv += `${t("reports.totalValue")},${formatCurrency(totalValue)}\n`;
-    csv += `${t("reports.avgValuePerPipe")},${pipes.length > 0 ? formatCurrency(Math.round(totalValue / pipes.length)) : formatCurrency(0)}\n\n`;
+    csv += [t("reports.totalValue"), formatCurrency(totalValue)].map(escapeCsvCell).join(",") + "\n";
+    csv += [t("reports.avgValuePerPipe"), pipes.length > 0 ? formatCurrency(Math.round(totalValue / pipes.length)) : formatCurrency(0)].map(escapeCsvCell).join(",") + "\n\n";
     
     csv += t("reports.tobaccoCollectionSection") + "\n";
     csv += `${t("reports.totalBlends")},${blends.length}\n`;
-    csv += `${t("reports.totalQuantity")},${formatWeight(totalOz, 'oz')}\n\n`;
+    csv += [t("reports.totalQuantity"), formatWeight(totalOz, "oz")].map(escapeCsvCell).join(",") + "\n\n";
     
     csv += t("reports.usageActivitySection") + "\n";
     csv += `${t("reports.totalSessions")},${logs.length}\n`;
@@ -316,41 +316,22 @@ export default function CollectionReportExporter({ user }) {
   const downloadPDF = () => {
     if (!pdfPreview) return;
     const printWindow = window.open('', '_blank');
-
-    // Guard against popup blockers
     if (!printWindow) {
       toast.error(t("reports.popupBlocked"));
       return;
     }
-
-    printWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${pdfPreview}</body></html>`);
-    printWindow.document.close();
-
-    // Wait for the window to load before printing
+    // Install before document.close; some browsers load/print synchronously.
+    // Never close the print window on a timer while the user is saving a PDF.
     printWindow.onload = () => {
+      printWindow.onafterprint = () => printWindow.close();
       printWindow.focus();
       printWindow.print();
-      printWindow.onafterprint = () => {
-        printWindow.close();
-      };
     };
-  };
-
-  const downloadPDFAsFile = () => {
-    if (!pdfPreview) return;
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error(t("reports.popupBlocked"));
-      return;
-    }
     printWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>body { font-family: Arial, sans-serif; margin: 0; padding: 20px; } @media print { body { margin: 0; padding: 0; } }</style></head><body>${pdfPreview}</body></html>`);
     printWindow.document.close();
-    printWindow.onload = () => {
-      printWindow.focus();
-      printWindow.print();
-      setTimeout(() => printWindow.close(), 100);
-    };
   };
+
+  const downloadPDFAsFile = downloadPDF;
 
   const handleReport = async (type, format) => {
     try {

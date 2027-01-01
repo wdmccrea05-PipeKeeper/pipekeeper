@@ -61,3 +61,43 @@ export function usageReportRow(log: any) {
     Notes: log.notes || ''
   };
 }
+
+/** The injected PDF document keeps rendering independently testable. */
+export function renderUsageReportPdf(doc: any, logs: any[], startDate: string, endDate: string) {
+    let y = 24;
+    const pageHeader = () => {
+      doc.setFontSize(10);
+      doc.text('CollectionKeeper — Smoking Log Report', 14, 12);
+      doc.setFontSize(8);
+      doc.text(startDate + ' to ' + endDate + ' (UTC dates) | ' + logs.length + ' records', 14, 18);
+    };
+    const nextPage = () => { doc.addPage(); pageHeader(); y = 24; };
+    const paragraph = (value: string, bold = false) => {
+      doc.setFont('helvetica', bold ? 'bold' : 'normal');
+      doc.setFontSize(9);
+      for (const line of doc.splitTextToSize(value, 182)) {
+        if (y > 272) nextPage();
+        doc.setFont('helvetica', bold ? 'bold' : 'normal');
+        doc.setFontSize(9);
+        doc.text(line, 14, y);
+        y += 4.5;
+      }
+    };
+    pageHeader();
+    for (const log of logs) {
+      const row = usageReportRow(log);
+      if (y > 250) nextPage();
+      paragraph(row.Date + ' | ' + row.Pipe + ' | ' + row.Tobacco, true);
+      // The PDF and workbook use the same data projection and do not omit long notes.
+      for (const [label, value] of Object.entries(row)) {
+        if (['Date','Pipe','Tobacco'].includes(label) || value === '' || value == null) continue;
+        paragraph(label + ': ' + String(value));
+      }
+      y += 4;
+    }
+    for (let page = 1; page <= doc.getNumberOfPages(); page++) {
+      doc.setPage(page); doc.setFontSize(8);
+      doc.text('Page ' + page + ' of ' + doc.getNumberOfPages(), 196, 286, {align:'right'});
+    }
+
+}
