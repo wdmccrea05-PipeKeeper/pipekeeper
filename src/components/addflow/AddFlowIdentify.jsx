@@ -1,3 +1,4 @@
+import BulkPhotoReview from './BulkPhotoReview';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -28,7 +29,7 @@ import { validateIdentifyImages } from '@/components/identify/imageLookup';
 
 // ── Sub-mode selector ─────────────────────────────────────────────────────────
 
-function ModeSelector({ onSelectUPC, onSelectPhoto, onManual, onBack, typeLabel }) {
+function ModeSelector({ onSelectUPC, onSelectPhoto, onSelectBulk, onManual, onBack, typeLabel }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col">
@@ -53,6 +54,7 @@ function ModeSelector({ onSelectUPC, onSelectPhoto, onManual, onBack, typeLabel 
       <div className="mx-6" style={{ height: 1, background: 'rgba(180,140,75,0.12)' }} />
 
       <div className="px-6 py-6 flex flex-col gap-4">
+        <Button variant="outline" onClick={onSelectBulk}>{t('addFlowIdentify.bulkPhoto', 'Identify multiple items')}</Button>
         {/* UPC option */}
         <button
           onClick={onSelectUPC}
@@ -717,6 +719,7 @@ function AddFlowIdentifyContent({ itemType, typeLabel, onBack, onManual, onSelec
           typeLabel={typeLabel}
           onSelectUPC={() => setSubMode('upc')}
           onSelectPhoto={() => setSubMode('photo')}
+          onSelectBulk={() => setSubMode('bulk')}
           onManual={onManual}
           onBack={onBack}
         />
@@ -735,6 +738,8 @@ function AddFlowIdentifyContent({ itemType, typeLabel, onBack, onManual, onSelec
       />
     );
   }
+
+  if (subMode === 'bulk') return <BulkPhotoReview itemType={itemType} onResult={handleResult} onBack={backToSelector} />;
 
   if (subMode === 'photo') {
     return (
