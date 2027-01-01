@@ -190,3 +190,23 @@ it('keeps conflicting production counts as observations rather than writable cor
   expect(p.observations.some(r=>r.key==='production_count')).toBe(true);
  }
 });
+
+it('remembers the opt-out globally but tracks successful scans by enabled scope',()=>{
+ const cache=new Map(),store={getItem:key=>cache.get(key),setItem:(key,value)=>cache.set(key,value)};
+ saveCatalogCheck(store,user,{enabled:true,lastRun:1000,pending:1});
+ expect(loadCatalogCheck(store,user,['pipe','blend']).lastRun).toBe(0);
+ saveCatalogCheck(store,user,{enabled:true,lastRun:2000,pending:2},['pipe','blend']);
+ expect(loadCatalogCheck(store,user,['blend','pipe'])).toMatchObject({lastRun:2000,pending:2});
+ expect(loadCatalogCheck(store,user,['pipe','blend','wine'])).toMatchObject({lastRun:0,pending:0});
+ saveCatalogCheck(store,user,{enabled:false,lastRun:0,pending:0},['pipe','blend','wine']);
+ expect(loadCatalogCheck(store,user,['pipe','blend'])).toMatchObject({enabled:false,lastRun:2000});
+});
+it('backs off transient automatic scan failures for one hour without delaying an expired backoff',()=>{
+ const cache=new Map(),store={getItem:key=>cache.get(key),setItem:(key,value)=>cache.set(key,value)};
+ saveCatalogCheck(store,user,{enabled:true,lastRun:0,pending:2,retryAfter:3601000,invalidatedAt:1000},['wine']);
+ const state=loadCatalogCheck(store,user,['wine']);
+ expect(catalogCheckDue(state,1000)).toBe(false);
+ expect(catalogCheckDue(state,3601000)).toBe(true);
+ expect(catalogCheckDue(state,0)).toBe(true);
+ expect(state.invalidatedAt).toBe(1000);
+});

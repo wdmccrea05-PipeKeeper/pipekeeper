@@ -9,7 +9,7 @@ export async function runCatalogRefresh(sources,{adapters,store,now=Date.now(),m
    const adapter=Object.hasOwn(adapters,job.id)?adapters[job.id]:null;
    if(typeof adapter!=='function')throw Error('Adapter unavailable');
    const batch=await adapter({cursor:job.cursor,limit:job.maxRecords});
-   if(!Array.isArray(batch?.records)||batch.records.length>job.maxRecords||typeof batch.nextCursor!=='string'||!batch.nextCursor||batch.nextCursor.length>2048)throw Error('Invalid batch');
+   if(!Array.isArray(batch?.records)||batch.records.length>job.maxRecords||typeof batch.nextCursor!=='string'||!batch.nextCursor||batch.nextCursor.length>2048||(batch.records.length&&batch.nextCursor===job.cursor))throw Error('Invalid batch');
    const ids=new Set();
    for(const row of batch.records){
     if(!row||typeof row.sourceId!=='string'||!row.sourceId||ids.has(row.sourceId)||row.sourceId.length>256)throw Error('Invalid source identity');

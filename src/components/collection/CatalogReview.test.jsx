@@ -77,7 +77,7 @@ describe('catalog review workflow',()=>{
  it('runs weekly checks from collection homes without saving or opening a modal',async()=>{
   render(<CollectionCatalogReview auto/>);
   await waitFor(()=>expect(mocks.scan).toHaveBeenCalledTimes(1));
-  await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith(expect.anything(),mocks.auth,expect.objectContaining({pending:1,lastRun:1000})));
+  await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith(expect.anything(),mocks.auth,expect.objectContaining({pending:1,lastRun:1000}),['pipe','blend','wine']));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(mocks.commit).not.toHaveBeenCalled();
  });

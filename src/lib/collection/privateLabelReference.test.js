@@ -40,3 +40,16 @@ it('lists only active references for the selected owned record',async()=>{
  await revokePrivateLabel(api,user,code);
  expect(await listPrivateLabels(api,user,'pipe','record')).toEqual([]);
 });
+
+it('lists only active labels joined to owned records across the requested enabled kinds',async()=>{
+ const {listOwnedPrivateLabelSheetItems}=await import('./privateLabelReference.js');
+ const label=(kind,recordId,t,extra={})=>({id:t,token:t.repeat(48),owner_id:user.id,created_by:user.email,record_kind:kind,record_id:recordId,is_active:true,...extra});
+ const rows=[label('pipe','p','a'),label('wine','w','b'),label('wine','foreign','c'),label('wine','deleted','d'),label('wine','w','e',{is_active:false}),label('cigar','c','f'),label('wine','w','9',{owner_id:'other'}),label('pipe','p','0'),label('wine','w','0',{id:'duplicate'})];
+ const filter=records=>vi.fn(async(q,s,l,skip)=>skip?[]:records.filter(r=>Object.entries(q).every(([k,v])=>v?.$in?v.$in.includes(r[k]):r[k]===v)));
+ const api={auth:{me:vi.fn(async()=>user)},entities:{PrivateLabel:{filter:filter(rows)},Pipe:{filter:filter([{id:'p',created_by_id:user.id,name:'My pipe'}])},Wine:{filter:filter([{id:'w',created_by_id:user.id,name:'My wine'},{id:'foreign',created_by_id:'other',name:'Other wine'}])}}};
+ const result=await listOwnedPrivateLabelSheetItems(api,user,['pipe','wine']);
+ expect(result.map(({reference,kind,name})=>({reference,kind,name}))).toEqual([{reference:encodePrivateLabel('a'.repeat(48)),kind:'pipe',name:'My pipe'},{reference:encodePrivateLabel('b'.repeat(48)),kind:'wine',name:'My wine'}]);
+ expect(api.entities.Wine.filter.mock.calls.flatMap(([q])=>q.id?.$in||[])).not.toContain('c');
+ api.auth.me.mockResolvedValue({id:'other',email:'other@example.com'});
+ await expect(listOwnedPrivateLabelSheetItems(api,user,['pipe','wine'])).rejects.toThrow();
+});
