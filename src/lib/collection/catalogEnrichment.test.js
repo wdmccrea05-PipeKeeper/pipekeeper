@@ -92,6 +92,11 @@ describe('catalog-first enrichment',()=>{
     expect(JSON.stringify(look.mock.calls)).not.toContain('Private');
     Object.values(CATALOG_KINDS).forEach(({entity})=>{expect(api.entities[entity].filter).toHaveBeenCalled();expect(api.entities[entity].updateMany).not.toHaveBeenCalled();});
   });
+  it('rejects ambiguous targeted scans before reading any collection',async()=>{
+    const {api}=fakeApi({TobaccoBlend:[record()]});
+    await expect(scanCatalog(api,user,{target:'b'})).rejects.toThrow('Target requires exactly one catalog kind');
+    expect(api.entities.TobaccoBlend.filter).not.toHaveBeenCalled();
+  });
   it('scans more than the default page size',async()=>{
     const {api}=fakeApi({TobaccoBlend:Array.from({length:205},(_,i)=>record({id:'b'+i}))});
     const lookupFn=vi.fn(async()=>[match()]);
