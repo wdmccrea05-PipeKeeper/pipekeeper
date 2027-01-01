@@ -1,3 +1,4 @@
+import { validatePipeEdition, pipeEditionEvidence } from '@/lib/valuation/pipeEditionEvidence';
 import React, { useState, useMemo } from 'react';
 // NOTE: This component is intentionally large (~900 lines). Each FormSection is a
 // collapsible accordion section. Future refactor: split each section into a sub-component.
@@ -48,6 +49,10 @@ const FILTER_TYPES = ["None", "6mm", "9mm", "Stinger", "Other"];
 export default function PipeForm({ pipe, onSave, onCancel, isLoading }) {
   const { t } = useTranslation();
   const [formData, setFormData] = useState(() => normalizePipeFormData(pipe));
+  const [scarcity,setScarcity]=useState(()=>pipe?.one_of_a_kind||pipe?.is_one_of_a_kind||pipeEditionEvidence(pipe||{}).count===1?'unique':pipeEditionEvidence(pipe||{}).limited?'limited':'standard');
+  const [scarcityTouched,setScarcityTouched]=useState(false);
+  const [editionNumber,setEditionNumber]=useState(String(pipe?.edition_number??''));
+  const [editionSize,setEditionSize]=useState(String(pipe?.edition_size??pipeEditionEvidence(pipe||{}).count??''));
   const [hasInterchangeableBowls, setHasInterchangeableBowls] = useState(
     pipe?.interchangeable_bowls?.length > 0 || false
   );
@@ -335,6 +340,10 @@ export default function PipeForm({ pipe, onSave, onCancel, isLoading }) {
         ? buildPipeDirtyUpdate(cleanedData, originalPipe)
         : preparePipeData(cleanedData);
 
+      if(scarcityTouched||!originalPipe){
+        Object.assign(payload,validatePipeEdition(scarcity==='limited'?editionNumber:'',scarcity==='limited'?editionSize:'',scarcity==='unique'),{limited_run:scarcity!=='standard',one_of_a_kind:scarcity==='unique'});
+      }
+
       // F.1 — Empty dirty payload guard: nothing actually changed
       if (originalPipe && Object.keys(payload).length === 0) {
         toast.info('No changes to save.');
@@ -594,6 +603,22 @@ export default function PipeForm({ pipe, onSave, onCancel, isLoading }) {
             onChange={(e) => handleChange('purchase_date', e.target.value)}
           />
           </FieldWithInfo>
+          <div className="space-y-2">
+            <Label>{t('fields.productionClassification','Production classification')}</Label>
+            <Select value={scarcity} onValueChange={v=>{setScarcity(v);setScarcityTouched(true);setEditionNumber('');setEditionSize('');}}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="standard">{t('fields.standardProduction','Standard production')}</SelectItem>
+                <SelectItem value="limited">{t('fields.limitedEdition','Limited edition / numbered production')}</SelectItem>
+                <SelectItem value="unique">{t('fields.uniqueProduction','One-of-a-kind / unique commission')}</SelectItem>
+              </SelectContent>
+            </Select>
+            {scarcity==='unique'&&<p className="text-sm">1 of 1</p>}
+            {scarcity==='limited'&&<div className="grid grid-cols-2 gap-2">
+              <div><Label htmlFor="pipe-edition-number">{t('fields.editionNumber','Individual edition number')}</Label><Input id="pipe-edition-number" type="number" min="1" step="1" value={editionNumber} onChange={e=>{setEditionNumber(e.target.value);setScarcityTouched(true);}} /></div>
+              <div><Label htmlFor="pipe-edition-size">{t('fields.editionSize','Total edition size')}</Label><Input id="pipe-edition-size" type="number" min="1" step="1" value={editionSize} onChange={e=>{setEditionSize(e.target.value);setScarcityTouched(true);}} /></div>
+            </div>}
+          </div>
           <FieldWithInfo 
             label={t("pipesExtended.stamping")} 
             helpText={t("pipesExtended.stampingHelp")}
