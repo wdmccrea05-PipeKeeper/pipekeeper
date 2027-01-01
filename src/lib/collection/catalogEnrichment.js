@@ -143,10 +143,13 @@ export async function commitCatalogProposal(api,account,proposal,{keys,confirmed
   if (!rows.length || rows.length!==selected.size) throw new Error('Invalid selection');
   const patch=Object.fromEntries(rows.map(row=>[WRITE_FIELDS[proposal.kind][row.key],row.proposed]));
   // Re-check after reference lookup so a concurrent edit during that lookup cannot
-  // be overwritten. Base44 update is a patch, not an atomic compare-and-swap.
+  // be overwritten. Single-ID conditional update also checks revision at write time.
   const latest=await requireOwnedStorageRecord(entity,account,proposal.recordId);
   if (!isCurrent() || !sameAccount(account,await api.auth.me()) || referenceReviewKey(proposal.kind,latest)!==proposal.signature || queryFor(proposal.kind,latest)!==query) throw new Error('Record changed');
-  await entity.update(proposal.recordId,patch);
+  if (typeof latest.updated_date !== 'string' || !latest.updated_date.trim()) throw new Error('Record revision unavailable');
+  const ownerCondition=latest.created_by_id ? {created_by_id:latest.created_by_id} : {created_by:latest.created_by,created_by_id:{$in:[null,'']}};
+  const saved=await entity.updateMany({id:proposal.recordId,updated_date:latest.updated_date,...ownerCondition},{$set:patch});
+  if (saved?.success!==true || saved.updated!==1 || saved.has_more) throw new Error('Record changed or save could not be verified');
   const updated=await requireOwnedStorageRecord(entity,account,proposal.recordId);
   if (!Object.entries(patch).every(([key,value])=>JSON.stringify(updated[key])===JSON.stringify(value))) throw new Error('Save could not be verified');
   let auditSaved=true;
