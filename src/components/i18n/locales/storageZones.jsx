@@ -140,4 +140,5 @@ const management=Object.fromEntries(Object.entries({
  ja:['保管場所の管理','場所の名前','容量（任意）','場所を作成','アイテムを選択','割り当てを保存','保存を確認できません。再試行前に更新してください。'],
  'zh-Hans':['管理存储','位置名称','容量（可选）','创建位置','选择物品','保存分配','无法验证保存。重试前请刷新。']
 }).map(([locale,values])=>[locale,Object.fromEntries(managementKeys.map((key,i)=>[key,values[i]]))]));
-export const storageZoneTranslations = Object.fromEntries(Object.entries(translations).map(([locale, value]) => [locale, {storageZones:{...value.storageZones, ...management[locale] || management.en,pipes:pipeUnits[locale] || pipeUnits[locale.split('-')[0]] || 'pipes'}}]));
+const saveLocation={en:"Save location",es:"Guardar ubicación",fr:"Enregistrer le lieu",de:"Lagerort speichern",it:"Salva posizione","pt-BR":"Salvar local",nl:"Locatie opslaan",pl:"Zapisz miejsce",ja:"場所を保存","zh-Hans":"保存位置"};
+export const storageZoneTranslations = Object.fromEntries(Object.entries(translations).map(([locale, value]) => [locale, {storageZones:{...value.storageZones,saveLocation:saveLocation[locale], ...management[locale] || management.en,pipes:pipeUnits[locale] || pipeUnits[locale.split('-')[0]] || 'pipes'}}]));

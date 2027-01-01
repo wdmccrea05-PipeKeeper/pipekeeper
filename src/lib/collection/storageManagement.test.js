@@ -35,3 +35,15 @@ describe('storage management',()=>{
   expect(pipe.updateMany).not.toHaveBeenCalled();
  });
 });
+
+it('edits only module-specific owned locations using the captured revision',async()=>{
+ const {api,storage,location}=fixture();
+ const {editOwnedLocation}=await import('./storageManagement.js');
+ location.updated_date='v1';location.name='Old';
+ storage.updateMany=vi.fn(async()=>{location.name='New';location.capacity_count=5;return {success:true,updated:1,has_more:false};});
+ await editOwnedLocation(api,user,'pipes','l','New','5','v1');
+ expect(storage.updateMany).toHaveBeenCalledWith({id:'l',created_by:user.email,module:'pipes',updated_date:'v1'},{$set:{name:'New',capacity_count:5}});
+ location.module='shared';
+ await expect(editOwnedLocation(api,user,'pipes','l','Other','','v1')).rejects.toThrow();
+ expect(storage.updateMany).toHaveBeenCalledTimes(1);
+});

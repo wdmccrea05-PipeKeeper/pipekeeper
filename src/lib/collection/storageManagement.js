@@ -41,3 +41,20 @@ export async function assignOwnedLocation(api,user,module,recordId,locationId,ex
   if((saved.storage_location_id||null)!==(locationId||null))throw Error('Assignment could not be verified');
   return saved;
 }
+
+export async function editOwnedLocation(api,user,module,id,name,capacity,revision){
+  const draft=storageLocationDraft(module,name,capacity);
+  await assertAccount(api,user);
+  const entity=api.entities.StorageLocation;
+  const row=await requireOwnedStorageRecord(entity,user,id,'email');
+  // Shared locations affect other modules; edit only module-specific locations here.
+  if(row.module!==module||!revision||row.updated_date!==revision)throw Error('Location changed or is shared');
+  const patch={name:draft.name,capacity_count:draft.capacity_count??null};
+  await assertAccount(api,user);
+  const result=await entity.updateMany({id,created_by:row.created_by,module,updated_date:revision},{$set:patch});
+  if(result?.success!==true||result.updated!==1||result.has_more)throw Error('Location save could not be verified');
+  await assertAccount(api,user);
+  const saved=await requireOwnedStorageRecord(entity,user,id,'email');
+  if(saved.name!==patch.name||(saved.capacity_count??null)!==patch.capacity_count)throw Error('Location save could not be verified');
+  return saved;
+}
