@@ -121,6 +121,13 @@ describe('catalog-first enrichment',()=>{
     await expect(commitCatalogProposal(c,user,p,options)).rejects.toThrow();
     for(const api of [a,b,c])expect(api.entities.TobaccoBlend.updateMany).not.toHaveBeenCalled();
   });
+  it('rejects a concurrent write at the conditional save boundary without recording success',async()=>{
+    const {api,rows}=fakeApi({TobaccoBlend:[record()]});
+    api.entities.TobaccoBlend.updateMany.mockImplementationOnce(async()=>{rows.TobaccoBlend[0].updated_date='concurrent';return {success:true,updated:0,has_more:false};});
+    await expect(commitCatalogProposal(api,user,getProposal(),{keys:['blend_type'],confirmed:true,lookupFn:async()=>[match()]})).rejects.toThrow('Record changed');
+    expect(rows.TobaccoBlend[0].blend_type).toBe('Virginia');
+    expect(api.entities.CollectionActivity.create).not.toHaveBeenCalled();
+  });
   it('reports audit failure without falsely declaring a verified record save failed',async()=>{
     const {api}=fakeApi({TobaccoBlend:[record()]});
     api.entities.CollectionActivity.create.mockRejectedValue(Error('log failed'));
