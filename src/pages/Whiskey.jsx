@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
+import InfinityHistoryButton from "@/components/whiskey/InfinityHistoryButton";
 import WhiskeyStorageZonesButton from "@/components/whiskey/WhiskeyStorageZonesButton";
 import WhiskeyKeeperModuleNav from "@/components/modules/WhiskeyKeeperModuleNav";
 import { useCurrentUser } from "@/components/hooks/useCurrentUser";
@@ -384,6 +385,7 @@ function WhiskeyInner() {
 
         <div className="flex flex-wrap gap-2">
           <WhiskeyStorageZonesButton key={authAccount?.id} user={authAccount} />
+          <InfinityHistoryButton key={'infinity-'+authAccount?.id} user={authAccount} />
           <WhiskeyCollectionFilter
             value={collectionFilter}
             onChange={setCollectionFilter}
