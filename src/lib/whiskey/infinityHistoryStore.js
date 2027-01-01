@@ -1,12 +1,12 @@
 import {requireOwnedStorageRecord} from '../collection/storageScope';
 async function check(api,user){const me=await api.auth.me();if(!user?.id||!user.email||me?.id!==user.id||me?.email!==user.email)throw Error('Account changed');}
 function nameOf(value){const name=typeof value==='string'?value.trim():'';if(!name||name.length>120)throw Error('Invalid name');return name;}
-function volumeOf(value){if(value===''||value==null)return null;const n=Number(value);if(!Number.isFinite(n)||n<=0||n>100000)throw Error('Invalid volume');return n;}
+function volumeOf(value){if(value===''||value==null)return null;if(typeof value!=='number'&&(typeof value!=='string'||!/^\d+(?:\.\d+)?$/.test(value.trim())))throw Error('Invalid volume');const n=Number(value);if(!Number.isFinite(n)||n<=0||n>100000)throw Error('Invalid volume');return n;}
 export async function createInfinityHistory(api,user,name,capacity){
- const draft={name:nameOf(name),capacity_ml:volumeOf(capacity),components:[],created_by:user.email};
+ const volume=volumeOf(capacity);const draft={name:nameOf(name),...(volume===null?{}:{capacity_ml:volume}),components:[],created_by:user.email};
  await check(api,user);const row=await api.entities.InfinityBottle.create(draft);await check(api,user);
  const saved=await requireOwnedStorageRecord(api.entities.InfinityBottle,user,row.id,'email');
- if(saved.name!==draft.name)throw Error('Save not verified');return saved;
+ if(saved.name!==draft.name||(volume!==null&&saved.capacity_ml!==volume)||!Array.isArray(saved.components)||saved.components.length)throw Error('Save not verified');return saved;
 }
 export async function appendInfinityHistory(api,user,id,revision,component){
  const entry={id:globalThis.crypto.randomUUID(),component_name:nameOf(component.name),volume_ml:volumeOf(component.volume)??0,added_at:component.date};

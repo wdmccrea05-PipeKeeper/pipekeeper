@@ -11,9 +11,12 @@ export function compareValuationEvidence(entries){
  const result=new Map();
  for(const rows of groups.values()){
   rows.sort((a,b)=>Date.parse(a.valuationDate)-Date.parse(b.valuationDate));
+  const dates=new Map();
+  for(const row of rows){const day=new Date(row.valuationDate).toISOString().slice(0,10);dates.set(day,(dates.get(day)||0)+1);}
   for(let i=1;i<rows.length;i++){
    const current=rows[i],previous=rows[i-1];
-   if(Date.parse(current.valuationDate)<=Date.parse(previous.valuationDate))continue;
+   const day=e=>new Date(e.valuationDate).toISOString().slice(0,10);
+   if(day(current)===day(previous)||dates.get(day(current))!==1||dates.get(day(previous))!==1)continue;
    const difference=current.amount-previous.amount;
    result.set(current.id,{difference,percent:previous.amount>0?difference/previous.amount*100:null,previousDate:previous.valuationDate,currency:current.currency});
   }
