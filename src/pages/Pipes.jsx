@@ -16,6 +16,7 @@ import PipeKeeperModuleNav from "@/components/modules/PipeKeeperModuleNav";
 import PipeCard from "@/components/pipes/PipeCard";
 import PipeListItem from "@/components/pipes/PipeListItem";
 import PipeForm from "@/components/pipes/PipeForm";
+import PipeStorageZonesButton from "@/components/pipes/PipeStorageZonesButton";
 import PipeExporter from "@/components/export/PipeExporter";
 import CollectorGridView from "@/components/ui/CollectorGridView";
 import PipeShapeIcon from "@/components/pipes/PipeShapeIcon";
@@ -60,7 +61,7 @@ export default function PipesPage() {
 
   const queryClient = useQueryClient();
 
-  const { user, isTrial } = useCurrentUser();
+  const { user, isTrial, authAccount } = useCurrentUser();
   const hasPipekeeperPro = hasModuleProAccess(user, 'pipekeeper');
   const navigate = useNavigate();
 
@@ -237,6 +238,7 @@ export default function PipesPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <PipeExporter />
+            <PipeStorageZonesButton key={authAccount?.id} user={authAccount} />
 
             <Button 
               onClick={async () => {

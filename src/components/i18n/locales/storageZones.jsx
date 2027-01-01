@@ -3,7 +3,7 @@ const keys = ['title','description','wineTitle','wineDescription','positionLabel
   'quantityUnknown','noAssigned','unnamedRecord','showMore','overCapacity','loadError','deleteWarning','deleteBlocked',
   'deleteCheckFailed','positionNeedsHumidor'];
 const pack = values => ({ storageZones: Object.fromEntries(keys.map((key, i) => [key, values[i]])) });
-export const storageZoneTranslations = {
+const translations = {
   en: pack([
     'Storage zones','Grouped by recorded locations. This is not a measured layout or a map of empty slots.',
     'Wine storage','Find your bottles by their saved cellar or rack labels.',
@@ -125,3 +125,6 @@ export const storageZoneTranslations = {
     '请先分配保湿箱，再编辑位置。如果已在其他页面更改，请先刷新。',
   ]),
 };
+
+const pipeUnits = {en:'pipes',es:'pipas',fr:'pipes',de:'Pfeifen',it:'pipe',pt:'cachimbos',nl:'pijpen',pl:'fajki',ja:'パイプ',zh:'烟斗'};
+export const storageZoneTranslations = Object.fromEntries(Object.entries(translations).map(([locale, value]) => [locale, {storageZones:{...value.storageZones,pipes:pipeUnits[locale] || pipeUnits[locale.split('-')[0]] || 'pipes'}}]));
