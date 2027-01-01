@@ -15,10 +15,14 @@ function WineStorageZonesContent({ user }) {
   const query = useQuery({
     queryKey: ['owned-wine-storage-zones', user.id, user.email],
     queryFn: async () => {
+      const current=await base44.auth.me();
+      if(current?.id!==user.id||current?.email!==user.email)throw Error('Account changed');
       const [wines, locations] = await Promise.all([
         readOwnedStorageRecords(base44.entities.Wine, user),
         readOwnedStorageRecords(base44.entities.StorageLocation, user, { ownerMode: 'email' }),
       ]);
+      const after=await base44.auth.me();
+      if(after?.id!==user.id||after?.email!==user.email)throw Error('Account changed');
       return {model:buildWineZones(wines, locations),records:wines,locations};
     },
     refetchOnMount: 'always',

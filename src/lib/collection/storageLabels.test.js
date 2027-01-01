@@ -125,7 +125,7 @@ test('print integration is opt-in on fresh owner-scoped maps, local only, and se
   assert.match(grid, /allowLabels && showLabels && <StorageZoneLabels/);
   assert.match(wineMap, /readOwnedStorageRecords\(base44.entities.Wine, user\)/);
   assert.match(wineMap, /query.isError/);
-  assert.match(wineMap, /<StorageZoneGrid model=\{query.data\} detailPath="\/WineDetail" allowLabels/);
+  assert.match(wineMap, /<StorageZoneGrid model=\{query.data.model\} detailPath="\/WineDetail" allowLabels/);
   assert.match(cigarMap, /readOwnedStorageRecords\(base44.entities.Cigar, user/);
   assert.match(cigarMap, /<StorageZoneGrid model=\{model\} detailPath="\/CigarDetail" allowLabels/);
   assert.match(editor, /const \[selectedKeys, setSelectedKeys\] = useState\(\[\]\)/);

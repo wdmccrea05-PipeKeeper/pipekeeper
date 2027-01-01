@@ -8,7 +8,7 @@ import {createOwnedLocation,assignOwnedLocation} from '@/lib/collection/storageM
 export default function StorageAssignment({user,module,records,locations,onSaved}){
  const {t}=useTranslation();
  const [name,setName]=useState(''),[capacity,setCapacity]=useState('');
- const [recordId,setRecordId]=useState(''),[locationId,setLocationId]=useState('');
+ const [recordId,setRecordId]=useState(''),[locationId,setLocationId]=useState(''),[revision,setRevision]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(false);
  const lock=useRef(false);
  const eligible=records.filter(r=>!r.is_archived&&(!r.lifecycle_status||r.lifecycle_status==='active'));
@@ -30,7 +30,7 @@ export default function StorageAssignment({user,module,records,locations,onSaved
   </div>
   <div className="space-y-2">
    <label className="block text-sm">{t('storageZones.chooseRecord')}
-    <select className="block w-full rounded border bg-background p-2" disabled={busy} value={recordId} onChange={e=>{const id=e.target.value;setRecordId(id);const row=eligible.find(r=>r.id===id);setLocationId(targets.some(l=>l.id===row?.storage_location_id)?row.storage_location_id:'');}}>
+    <select className="block w-full rounded border bg-background p-2" disabled={busy} value={recordId} onChange={e=>{const id=e.target.value;setRecordId(id);const row=eligible.find(r=>r.id===id);setRevision(row?.updated_date||'');setLocationId(targets.some(l=>l.id===row?.storage_location_id)?row.storage_location_id:'');}}>
      <option value="">{t('storageZones.chooseRecord')}</option>{eligible.map(r=><option key={r.id} value={r.id}>{r.name||t('storageZones.unnamedRecord')}</option>)}
     </select>
    </label>
@@ -39,7 +39,7 @@ export default function StorageAssignment({user,module,records,locations,onSaved
      <option value="">{t('storageZones.unassigned')}</option>{targets.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
     </select>
    </label>
-   <Button type="button" disabled={busy||!selected?.updated_date||(selected.storage_location_id||'')===locationId} onClick={()=>save(()=>assignOwnedLocation(base44,user,module,selected.id,locationId,selected.updated_date))}>{t('storageZones.saveAssignment')}</Button>
+   <Button type="button" disabled={busy||!revision||selected?.updated_date!==revision||(selected.storage_location_id||'')===locationId} onClick={()=>save(()=>assignOwnedLocation(base44,user,module,selected.id,locationId,revision))}>{t('storageZones.saveAssignment')}</Button>
   </div>
   {error&&<p role="alert" className="text-sm">{t('storageZones.saveError')}</p>}
  </details>;
