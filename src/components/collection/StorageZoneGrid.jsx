@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/components/i18n/safeTranslation';
 import StorageZoneLabels from './StorageZoneLabels';
+import {buildStoragePositionMap} from '@/lib/collection/storagePositionMap';
 import {storageOccupancy} from '@/lib/collection/storageOccupancy';
 import PrivateLabelPanel from './PrivateLabelPanel';
 
@@ -46,10 +47,16 @@ function StorageZoneCard({ zone, unitLabel, detailPath, t }) {
   );
 }
 
+function PositionBranch({node,t,unitLabel,detailPath}){
+ return <div className="space-y-2 min-w-0">{node.children.map(child=><details key={JSON.stringify([child.type,child.label])} className="rounded border p-2"><summary className="cursor-pointer break-words">{t('storageZones.positionLabel',{type:t('storageZones.'+child.type),value:child.label})}</summary><div className="mt-2"><PositionBranch node={child} t={t} unitLabel={unitLabel} detailPath={detailPath}/></div></details>)}{node.zones.map(zone=><StorageZoneCard key={zone.key} zone={zone} t={t} unitLabel={unitLabel} detailPath={detailPath}/>)}</div>;
+}
+
 export default function StorageZoneGrid({ model, detailPath, allowLabels = false, parentName = '' }) {
   const { t } = useTranslation();
   const unitLabel = t('storageZones.' + model.unit);
   const [showLabels, setShowLabels] = useState(false);
+  const [showPositions,setShowPositions]=useState(false);
+  const hasPositions=model.groups.some(g=>g.kind==='position');
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -66,7 +73,8 @@ export default function StorageZoneGrid({ model, detailPath, allowLabels = false
       </p>
       {model.unknown > 0 && <p className="text-sm text-muted-foreground">{t('storageZones.unknownQuantity', { count: model.unknown })}</p>}
       {model.capacity !== null && model.units > model.capacity && <p role="status" className="text-sm font-medium text-foreground">{t('storageZones.overCapacity')}</p>}
-      {model.groups.length ? <div className="grid gap-2 sm:grid-cols-2">
+      {hasPositions&&<Button type="button" variant="outline" aria-pressed={showPositions} onClick={()=>setShowPositions(v=>!v)}>{showPositions?'Show zone list':'Show documented position map'}</Button>}
+      {hasPositions&&showPositions?<PositionBranch node={buildStoragePositionMap(model.groups)} t={t} unitLabel={unitLabel} detailPath={detailPath}/>:model.groups.length ? <div className="grid gap-2 sm:grid-cols-2">
         {model.groups.map(zone => <StorageZoneCard key={zone.key} zone={zone} unitLabel={unitLabel} detailPath={detailPath} t={t} />)}
       </div> : <p className="text-sm text-muted-foreground">{t('storageZones.noAssigned')}</p>}
     </section>

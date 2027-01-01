@@ -5,7 +5,7 @@ export function compareValuationEvidence(entries){
  for(const e of entries||[]){
   if(!e.recordId||!e.recordEntity||!e.kind||!e.currency||!Number.isFinite(e.amount)||e.amount<0||!e.valuationDate||!Number.isFinite(Date.parse(e.valuationDate)))continue;
   if(!['appraisal','user_estimate','replacement_value','reference_valuation'].includes(e.kind))continue;
-  const key=JSON.stringify([e.recordEntity,e.recordId,e.kind,e.currency]);
+  const key=JSON.stringify([e.recordEntity,e.recordId,e.kind,e.currency,e.sourceType||'unknown',e.methodology||'unknown']);
   if(!groups.has(key))groups.set(key,[]);groups.get(key).push(e);
  }
  const result=new Map();

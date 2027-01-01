@@ -9,3 +9,7 @@ it('does not calculate percentage from zero or compare same-day entries',()=>{
  const rows=[{...base,id:'a',amount:0,valuationDate:'2025-01-01'},{...base,id:'b',amount:50,valuationDate:'2026-01-01'},{...base,id:'c',amount:60,valuationDate:'2026-01-01'}];
  const result=compareValuationEvidence(rows);expect(result.get('b').percent).toBeNull();expect(result.has('c')).toBe(false);
 });
+it('does not mix AI estimates and independent evidence or different methodologies',()=>{
+ const rows=[{...base,id:'a',amount:100,valuationDate:'2025-01-01',sourceType:'manual',methodology:'replacement'},{...base,id:'b',amount:125,valuationDate:'2026-01-01',sourceType:'ai_estimate',methodology:'replacement'},{...base,id:'c',amount:130,valuationDate:'2026-02-01',sourceType:'manual',methodology:'market'}];
+ expect(compareValuationEvidence(rows).size).toBe(0);
+});
