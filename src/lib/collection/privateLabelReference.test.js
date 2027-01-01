@@ -53,3 +53,15 @@ it('lists only active labels joined to owned records across the requested enable
  api.auth.me.mockResolvedValue({id:'other',email:'other@example.com'});
  await expect(listOwnedPrivateLabelSheetItems(api,user,['pipe','wine'])).rejects.toThrow();
 });
+
+it('requires the platform creator and correctly namespaced custom owner for every label operation',async()=>{
+ const {default:raw}=await import('../../../base44/entities/PrivateLabel.jsonc?raw');
+ const {rls}=JSON.parse(raw);
+ for(const op of ['read','create','update','delete']){
+  expect(rls[op]).toEqual({$and:[
+   {created_by_id:'{{user.id}}'},
+   {created_by:'{{user.email}}'},
+   {'data.owner_id':'{{user.id}}'},
+  ]});
+ }
+});
