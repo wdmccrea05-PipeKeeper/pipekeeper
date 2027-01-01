@@ -1,3 +1,4 @@
+import { downloadBlob, reportResponseBlob, PDF_MIME, XLSX_MIME } from '@/lib/reports/browserDownload';
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,7 +34,8 @@ export default function SmokingLogReportExporter({ user }) {
     try {
       const response = await base44.functions.invoke('generateSmokingLogPDF', {
         startDate,
-        endDate
+        endDate,
+        response_format: 'base64'
       });
       
       if (response.status === 400 && response.data?.error) {
@@ -46,15 +48,7 @@ export default function SmokingLogReportExporter({ user }) {
         return;
       }
       
-      const blob = new Blob([response.data], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `usage-log-${startDate}-to-${endDate}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      a.remove();
+      downloadBlob(reportResponseBlob(response.data, PDF_MIME), `usage-log-${startDate}-to-${endDate}.pdf`);
       toast.success(t("usageLogReport.pdfDownloaded"));
     } catch (error) {
       console.error('[SmokingLogExport] PDF generation error:', error);
@@ -70,7 +64,8 @@ export default function SmokingLogReportExporter({ user }) {
     try {
       const response = await base44.functions.invoke('generateSmokingLogExcel', {
         startDate,
-        endDate
+        endDate,
+        response_format: 'base64'
       });
       
       if (response.status === 400 && response.data?.error) {
@@ -83,15 +78,7 @@ export default function SmokingLogReportExporter({ user }) {
         return;
       }
       
-      const blob = new Blob([response.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `usage-log-${startDate}-to-${endDate}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      a.remove();
+      downloadBlob(reportResponseBlob(response.data, XLSX_MIME), `usage-log-${startDate}-to-${endDate}.xlsx`);
       toast.success(t("usageLogReport.excelDownloaded"));
     } catch (error) {
       console.error('[SmokingLogExport] Excel generation error:', error);

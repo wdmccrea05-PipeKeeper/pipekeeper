@@ -1,3 +1,4 @@
+import { downloadBlob, reportResponseBlob, PDF_MIME, XLSX_MIME } from '@/lib/reports/browserDownload';
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,11 +8,6 @@ import { useEntitlements } from "@/components/hooks/useEntitlements";
 import UpgradePrompt from "@/components/subscription/UpgradePrompt";
 import { useTranslation } from "@/components/i18n/safeTranslation";
 import { toast } from "sonner";
-
-function decodeReportBytes(base64) {
-  if (typeof base64 !== 'string' || !base64) throw new Error('Report contains no data');
-  return Uint8Array.from(atob(base64), char => char.charCodeAt(0));
-}
 
 export default function AgingReportExporter({ user }) {
   const entitlements = useEntitlements();
@@ -41,15 +37,7 @@ export default function AgingReportExporter({ user }) {
         endDate,
         response_format: 'base64',
       });
-      const blob = new Blob([decodeReportBytes(response.data?.base64)], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `aging-report-${startDate}-to-${endDate}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      a.remove();
+      downloadBlob(reportResponseBlob(response.data, PDF_MIME), `aging-report-${startDate}-to-${endDate}.pdf`);
     } catch (error) {
       console.error('PDF export failed:', error);
       toast.error(t("agingReport.failedPdf"));
@@ -66,15 +54,7 @@ export default function AgingReportExporter({ user }) {
         endDate,
         response_format: 'base64',
       });
-      const blob = new Blob([decodeReportBytes(response.data?.base64)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `aging-report-${startDate}-to-${endDate}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      a.remove();
+      downloadBlob(reportResponseBlob(response.data, XLSX_MIME), `aging-report-${startDate}-to-${endDate}.xlsx`);
     } catch (error) {
       console.error('Excel export failed:', error);
       toast.error(t("agingReport.failedExcel"));

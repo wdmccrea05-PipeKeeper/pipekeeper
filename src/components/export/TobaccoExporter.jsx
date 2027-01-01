@@ -154,11 +154,11 @@ export default function TobaccoExporter() {
     });
 
     const csvContent = [
-      headers.join(','),
+      headers.map(escapeCsvCell).join(','),
       ...rows.map(row => row.map(escapeCsvCell).join(','))
     ].join('\n');
 
-    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
     downloadBlob(blob, `tobacco-collection-${new Date().toISOString().split('T')[0]}.csv`);
   };
 

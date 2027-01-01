@@ -1,3 +1,6 @@
+import { encodeReportBytes } from '../../shared/encodeReportBytes.ts';
+import { requireEntitlement } from '../../shared/requireEntitlement.ts';
+import { readUsageReportLogs, usageReportRange, usageReportRow } from '../../shared/usageReportData.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import * as XLSX from 'npm:xlsx@0.18.5';
 
@@ -10,63 +13,16 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Check for premium access (basic entitlement check)
-    const isActiveStatus = (s) => {
-      const status = String(s?.status || '').toLowerCase();
-      return status === 'active' || status === 'trialing' || status === 'trial';
-    };
-
-    let hasPremium = false;
-    
-    try {
-      const subs = await base44.entities.Subscription.filter({ user_id: user.id });
-      if (Array.isArray(subs) && subs.some(isActiveStatus)) {
-        hasPremium = true;
-      }
-    } catch {}
-    
-    if (!hasPremium && user?.email) {
-      try {
-        const emailSubs = await base44.entities.Subscription.filter({ 
-          provider: 'stripe', 
-          user_email: user.email.toLowerCase() 
-        });
-        if (Array.isArray(emailSubs) && emailSubs.some(isActiveStatus)) {
-          hasPremium = true;
-        }
-      } catch {}
+    if (String(user.role || '').toLowerCase() !== 'admin') {
+      const gate = await requireEntitlement(req, 'EXPORT_REPORTS');
+      if (!gate.ok) return Response.json({ error: gate.error || 'Export access required' }, { status: gate.status || 403 });
     }
 
-    if (!hasPremium) {
-      return Response.json({ error: 'Premium subscription required for exports' }, { status: 403 });
-    }
-
-    const payload = await req.json();
-    const { startDate, endDate } = payload;
-
-    const smokingLogs = await base44.entities.SmokingLog.filter({ created_by: user.email });
-    
-    if (!smokingLogs || smokingLogs.length === 0) {
-      return Response.json({ 
-        error: 'No smoking log entries available to export. Please log some sessions first.' 
-      }, { status: 400 });
-    }
-    
-    const filteredLogs = smokingLogs.filter(log => {
-      try {
-        const logDate = new Date(log.date);
-        if (isNaN(logDate.getTime())) return false;
-        return logDate >= new Date(startDate) && logDate <= new Date(endDate);
-      } catch {
-        return false;
-      }
-    }).sort((a, b) => {
-      try {
-        return new Date(b.date).getTime() - new Date(a.date).getTime();
-      } catch {
-        return 0;
-      }
-    });
+    const payload = await req.json().catch(() => ({}));
+    const { startDate, endDate } = payload || {};
+    const range = usageReportRange(startDate, endDate);
+    if (!range) return Response.json({ error: 'Valid start and end dates are required' }, { status: 400 });
+    const filteredLogs = await readUsageReportLogs(base44.entities.SmokingLog, {id:user.id,email:user.email}, range);
 
     if (filteredLogs.length === 0) {
       return Response.json({ 
@@ -74,31 +30,7 @@ Deno.serve(async (req) => {
       }, { status: 400 });
     }
 
-    const rows = filteredLogs.map(log => {
-      let dateStr = 'Invalid Date';
-      try {
-        const parsed = new Date(log.date);
-        if (!isNaN(parsed.getTime())) {
-          dateStr = parsed.toLocaleDateString();
-        }
-      } catch {
-        // use fallback
-      }
-      
-      return {
-        Date: dateStr,
-        Pipe: log.pipe_name || 'Unknown',
-        Tobacco: log.blend_name || 'Unknown',
-        Bowls: log.bowls_used || log.bowls_smoked || 1,
-        'Duration (min)': log.duration_minutes ?? '',
-        'Session rating': log.session_rating ?? '',
-        'Recorded quantity (g)': log.recorded_quantity_grams ?? '',
-        Condition: log.condition_observation || '',
-        'Residual aroma': log.residual_aroma_observation || '',
-        Location: log.session_location || '',
-        Notes: log.notes || ''
-      };
-    });
+    const rows = filteredLogs.map(usageReportRow);
 
     const worksheet = XLSX.utils.json_to_sheet(rows);
     const workbook = XLSX.utils.book_new();
@@ -114,6 +46,7 @@ Deno.serve(async (req) => {
     ];
 
     const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+    if (payload.response_format === 'base64') return Response.json({ base64: encodeReportBytes(excelBuffer), mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     return new Response(new Uint8Array(excelBuffer), {
       status: 200,
       headers: {

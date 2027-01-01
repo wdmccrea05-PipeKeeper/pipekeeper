@@ -70,7 +70,7 @@ export default function WhiskeyExporter() {
     ]);
 
     const csvContent = [
-      headers.join(','),
+      headers.map(escapeCsvCell).join(','),
       ...rows.map(row => row.map(escapeCsvCell).join(','))
     ].join('\n');
 
@@ -98,7 +98,7 @@ export default function WhiskeyExporter() {
     ]);
 
     const csvContent = [
-      headers.join(','),
+      headers.map(escapeCsvCell).join(','),
       ...rows.map(row => row.map(escapeCsvCell).join(','))
     ].join('\n');
 
