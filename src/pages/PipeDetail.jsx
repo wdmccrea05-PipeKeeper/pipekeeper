@@ -363,7 +363,7 @@ function EditPipeValuationModal({ pipe, onClose, onSaved }) {
     maker_status: pipe?.maker_status || '',
     production_type: pipe?.production_type || '',
     artisan_tier: pipe?.artisan_tier || '',
-    is_limited_run: !!(pipe?.limited_run || pipe?.is_limited_run),
+    is_limited_run: !!(pipe?.limited_run || pipe?.is_limited_run || pipe?.edition_size),
     edition_size: String(pipe?.edition_size || ''),
     edition_number: String(pipe?.edition_number || ''),
     one_of_a_kind: !!(pipe?.one_of_a_kind || pipe?.is_one_of_a_kind),
@@ -448,26 +448,28 @@ function EditPipeValuationModal({ pipe, onClose, onSaved }) {
               </SelectContent>
             </Select>
           </div>
-          <div className="flex items-center gap-3">
-            <label className="flex items-center gap-2 text-sm text-[#E0D8C8] cursor-pointer">
-              <input type="checkbox" checked={form.one_of_a_kind} onChange={e => setForm(p => ({ ...p, one_of_a_kind: e.target.checked }))} className="rounded" />
-              <span>{t('fields.oneOfAKind')}</span>
-            </label>
-          </div>
-          <div className="flex items-center gap-3">
-            <label className="flex items-center gap-2 text-sm text-[#E0D8C8] cursor-pointer">
-              <input type="checkbox" checked={form.is_limited_run} onChange={e => setForm(p => ({ ...p, is_limited_run: e.target.checked }))} className="rounded" />
-              <span>{t('fields.limitedRun')}</span>
-            </label>
-          </div>
           <div>
-            <label htmlFor="edition-number" className="text-xs text-[#D8C7A6] block mb-1">Individual edition number (e.g. 16)</label>
+            <label className="text-xs text-[#D8C7A6] block mb-1">{t('fields.productionClassification','Production classification')}</label>
+            <Select value={form.one_of_a_kind?'unique':form.is_limited_run?'limited':'standard'} onValueChange={v=>setForm(p=>({...p,one_of_a_kind:v==='unique',is_limited_run:v==='limited',edition_number:v==='unique'?'1':v==='standard'?'':p.one_of_a_kind?'':p.edition_number,edition_size:v==='unique'?'1':v==='standard'?'':p.one_of_a_kind?'':p.edition_size}))}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="standard">{t('fields.standardProduction','Standard production')}</SelectItem>
+                <SelectItem value="limited">{t('fields.limitedEdition','Limited edition / numbered production')}</SelectItem>
+                <SelectItem value="unique">{t('fields.uniqueProduction','One-of-a-kind / unique commission')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {form.one_of_a_kind && <p className="text-sm text-[#D8C7A6]">1 of 1</p>}
+          {form.is_limited_run && !form.one_of_a_kind && <>
+          <div>
+            <label htmlFor="edition-number" className="text-xs text-[#D8C7A6] block mb-1">{t('fields.editionNumber','Individual edition number')}</label>
             <Input id="edition-number" type="number" min="1" step="1" value={form.edition_number} onChange={e=>setForm(p=>({...p,edition_number:e.target.value}))} />
           </div>
           <div>
-            <label htmlFor="edition-size" className="text-xs text-[#D8C7A6] block mb-1">Documented edition size (total pieces)</label>
-            <Input id="edition-size" type="number" min="1" step="1" value={form.edition_size} onChange={e=>setForm(p=>({...p,edition_size:e.target.value}))} className="bg-[rgba(255,255,255,0.05)] border-[rgba(180,140,75,0.2)] text-[#F5F1E7]" />
+            <label htmlFor="edition-size" className="text-xs text-[#D8C7A6] block mb-1">{t('fields.editionSize','Documented edition size (total pieces)')}</label>
+            <Input id="edition-size" type="number" min="1" step="1" value={form.edition_size} onChange={e=>setForm(p=>({...p,edition_size:e.target.value}))} />
           </div>
+          </>}
           <div>
             <label className="text-xs text-[#D8C7A6] block mb-1">{t('fields.provenanceNotes')}</label>
             <Input type="text" value={form.provenance_notes} onChange={e => setForm(p => ({ ...p, provenance_notes: e.target.value }))} className="bg-[rgba(255,255,255,0.05)] border-[rgba(180,140,75,0.2)] text-[#F5F1E7]" placeholder="e.g. original box, dated receipt…" />
