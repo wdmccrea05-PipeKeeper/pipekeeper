@@ -1,6 +1,6 @@
 const keys=['title','launcher','description','periodic','periodicDetails','lastCheck','checkNow','selectAll','failed','summary','partial','noChanges','observations','approval','apply','outcome','auditWarning','retry','recheck'];
 const pack=values=>({catalogReview:Object.fromEntries(keys.map((k,i)=>[k,values[i]]))});
-export const catalogReviewTranslations={
+const translations={
 en:pack([
 'Catalog data check','Check saved records against the verified catalog, then approve corrections.',
 'The app uses saved product identifiers to find documented differences. No AI credits are used, and nothing changes without your approval.',
@@ -24,3 +24,12 @@ pl:pack(['Sprawdź dane katalogowe','Porównaj rekordy z katalogiem i zatwierdź
 ja:pack(['カタログデータの確認','記録を確認済みカタログと比較し、修正を承認します。','保存済みの製品識別情報を使って資料と比較します。AIクレジットは使わず、承認なしに変更しません。','アプリを開く際に週1回確認','コレクションのホームを開くとこの端末で確認します。製品名とメーカーのみ送信し、メモ、アカウント、購入情報は送信しません。','前回の完了日:','今すぐ確認','確認済みの一致をすべて選択','確認を完了できませんでした。再試行してください。','{checked}件確認、{pending}件に修正候補。資料なし{miss}件、識別確認{identity}件、スキップ{skipped}件。','{count}件のカタログ確認に失敗しました。資料なしと確定していません。','適用できる修正はありません。','その他の資料上の相違（{count}件）— 参考のみ','選択した情報、製品、版を確認しました。この修正のみ保存します。','{records}件に{count}件の修正を適用','保存確認済み: {saved}件。未確認・失敗: {failed}件。','変更は確認済みですが、履歴{count}件を保存できませんでした。','再試行する前に更新して記録を確認してください。','残りの相違を確認するには再チェックしてください。']),
 'zh-Hans':pack(['目录数据检查','对照已验证目录检查记录并批准更正。','应用使用已保存的产品标识比较资料，不消耗AI额度，未经批准不会更改。','打开应用时每周检查','访问收藏主页时在本设备检查。仅发送产品名称和制造商，不发送备注、账户或购买信息。','上次完成检查：','立即检查','选择所有已确认匹配','检查未完成，请重试。','已检查{checked}条记录；{pending}条有更正。{miss}条无参考；{identity}条需核实身份；跳过{skipped}条。','{count}条记录无法查询目录，不能确认无匹配。','没有可应用的更正。','其他资料差异（{count}项）— 仅供参考','已核实所选资料、产品和版本。仅保存这些更正。','将{count}项更正应用于{records}条记录','已验证保存：{saved}条。未验证或失败：{failed}条。','更改已验证，但{count}条历史记录未保存。','重试前请刷新并检查这些记录。','再次检查以查看剩余差异。'])
 };
+
+const recovery={
+ en:['Audit history check','Check whether verified corrections already have a recorded activity entry. Missing entries remain unresolved.','Check audit history','Audit history could not be checked.','Recorded: {recorded}; missing: {missing}; conflicts: {conflict}; failed: {failed}.'],
+ it:['Controllo cronologia','Verifica se le correzioni confermate hanno una voce nella cronologia. Le voci mancanti restano irrisolte.','Controlla cronologia','Impossibile controllare la cronologia.','Registrate: {recorded}; mancanti: {missing}; conflitti: {conflict}; errori: {failed}.'],
+ es:['Comprobar historial','Comprueba si las correcciones verificadas tienen una entrada. Las entradas ausentes quedan pendientes.','Comprobar historial','No se pudo comprobar el historial.','Registradas: {recorded}; ausentes: {missing}; conflictos: {conflict}; errores: {failed}.'],
+ fr:['Vérifier l’historique','Vérifie les entrées des corrections confirmées. Les entrées manquantes restent en attente.','Vérifier','Impossible de vérifier l’historique.','Enregistrées : {recorded} ; manquantes : {missing} ; conflits : {conflict} ; échecs : {failed}.'],
+ de:['Verlauf prüfen','Prüft Einträge zu bestätigten Korrekturen. Fehlende Einträge bleiben offen.','Verlauf prüfen','Verlauf konnte nicht geprüft werden.','Erfasst: {recorded}; fehlend: {missing}; Konflikte: {conflict}; Fehler: {failed}.']
+};
+export const catalogReviewTranslations=Object.fromEntries(Object.entries(translations).map(([lang,value])=>[lang,{...value,catalogRecovery:Object.fromEntries(['title','description','check','failed','result'].map((key,i)=>[key,(recovery[lang]||recovery.en)[i]]))}]));
