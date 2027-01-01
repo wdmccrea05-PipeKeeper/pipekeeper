@@ -51,6 +51,21 @@ describe('catalog review workflow',()=>{
   expect(mocks.scan.mock.calls[0][2].kinds).toEqual(['pipe','blend','wine']);
   expect(mocks.commit).not.toHaveBeenCalled();
  });
+ it('refreshes remaining fields after partial approval without carrying approval forward',async()=>{
+  const p=proposal();
+  const extra={key:'cut',current:'Flake',proposed:'Ribbon'};
+  mocks.scan.mockResolvedValueOnce(result([{...p,rows:[...p.rows,extra]}])).mockResolvedValueOnce(result([{...p,signature:'new',rows:[extra]}]));
+  render(<CollectionCatalogReview/>);
+  fireEvent.click(screen.getByRole('button',{name:'Catalog data check'}));
+  await screen.findByText('Virginia');
+  fireEvent.click(screen.getByRole('checkbox',{name:/Blend type/}));
+  fireEvent.click(screen.getByRole('checkbox',{name:/I reviewed/}));
+  fireEvent.click(screen.getByRole('button',{name:/Apply 1 corrections/}));
+  await waitFor(()=>expect(mocks.scan).toHaveBeenCalledTimes(2));
+  await waitFor(()=>expect(screen.queryByText('Virginia')).toBeNull());
+  expect(screen.getByText('Flake')).toBeTruthy();
+  expect(mocks.commit).toHaveBeenCalledTimes(1);
+ });
  it('runs weekly checks from collection homes without saving or opening a modal',async()=>{
   render(<CollectionCatalogReview auto/>);
   await waitFor(()=>expect(mocks.scan).toHaveBeenCalledTimes(1));
