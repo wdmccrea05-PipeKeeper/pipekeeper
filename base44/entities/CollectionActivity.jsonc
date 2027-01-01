@@ -3,6 +3,7 @@
   "type": "object",
   "description": "Append-only record-level activity and change history for any collection record across every module. One row per change, written by the app and by the collection record functions. Records are never edited or deleted except by an administrator.",
   "properties": {
+    "recovery_id": {"type":"string","description":"Correlation ID for catalogue audit intent"},
     "record_entity": {
       "type": "string",
       "enum": [

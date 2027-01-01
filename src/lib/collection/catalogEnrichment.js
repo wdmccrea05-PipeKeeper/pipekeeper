@@ -1,3 +1,4 @@
+import {prepareCatalogAudit,advanceCatalogAudit} from './catalogAuditIntent';
 // Catalog-only review for owned records. No paid research, inference, or writes during scans.
 import { lookupCommercialReferenceName, schemaSafeModelFields } from '@/components/identify/referenceLookup';
 import { compareReference, initialReferenceQuery, referenceReviewKey } from './referenceComparison';
@@ -153,15 +154,22 @@ export async function commitCatalogProposal(api,account,proposal,{keys,confirmed
   if (!isCurrent() || !sameAccount(account,await api.auth.me()) || referenceReviewKey(proposal.kind,latest)!==proposal.signature || queryFor(proposal.kind,latest)!==query) throw new Error('Record changed');
   if (typeof latest.updated_date !== 'string' || !latest.updated_date.trim()) throw new Error('Record revision unavailable');
   const ownerCondition=latest.created_by_id ? {created_by_id:latest.created_by_id} : {created_by:latest.created_by,created_by_id:{$in:[null,'']}};
+  const auditEvidence={source:outcome.proposal.reference.sourceName,url:outcome.proposal.reference.sourceUrl,verifiedAt:outcome.proposal.reference.verifiedAt,referenceId:outcome.proposal.reference.id};
+  const changes=rows.map(row=>({field:WRITE_FIELDS[proposal.kind][row.key],before:row.current??null,after:row.proposed}));
+  const intent=api.entities.CatalogAuditIntent?await prepareCatalogAudit(api,account,{kind:proposal.kind,recordId:proposal.recordId,revision:latest.updated_date,changes,reference:auditEvidence}):null;
+  if(!isCurrent()||!sameAccount(account,await api.auth.me()))throw Error('Account changed');
   const saved=await entity.updateMany({id:proposal.recordId,updated_date:latest.updated_date,...ownerCondition},{$set:patch});
   if (saved?.success!==true || saved.updated!==1 || saved.has_more) throw new Error('Record changed or save could not be verified');
   const updated=await requireOwnedStorageRecord(entity,account,proposal.recordId);
   if (!Object.entries(patch).every(([key,value])=>JSON.stringify(updated[key])===JSON.stringify(value))) throw new Error('Save could not be verified');
   let auditSaved=true;
+  let recoveryVerified=false;
+  if(intent)try{await advanceCatalogAudit(api,account,intent.id,'prepared','verified',updated.updated_date);recoveryVerified=true;}catch{/* prepared intent remains for manual review */}
   try {
     if(!isCurrent() || !sameAccount(account,await api.auth.me())) throw new Error('Account changed before audit');
     await api.entities.CollectionActivity.create({
       record_entity:cfg.entity, record_id:proposal.recordId, record_name:latest.name,
+      ...(intent?{recovery_id:intent.id}:{}),
       module_key:cfg.module, event_type:'updated', summary:'Verified catalog corrections approved',
       detail:JSON.stringify({source:outcome.proposal.reference.sourceName,url:outcome.proposal.reference.sourceUrl,
         verifiedAt:outcome.proposal.reference.verifiedAt,referenceId:outcome.proposal.reference.id,
@@ -169,6 +177,7 @@ export async function commitCatalogProposal(api,account,proposal,{keys,confirmed
       changed_fields:Object.keys(patch), actor_email:account.email,occurred_at:new Date().toISOString(),
     });
   } catch { auditSaved=false; }
+  if(auditSaved&&recoveryVerified)try{await advanceCatalogAudit(api,account,intent.id,'verified','recorded');}catch{/* existing audit can be reconciled by recovery ID */}
   return {updated,auditSaved,fields:rows.length};
 }
 
