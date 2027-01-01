@@ -499,3 +499,11 @@ describe('mobile and layout safety', () => {
     expect(ledger).toContain('break-words');
   });
 });
+it('includes documented production scarcity in insurance schedules without inventing values',()=>{
+ const items=buildValuationItems({pipes:[{id:'b',name:'Brigham',edition_number:16,edition_size:125},{id:'m',name:'Maple Leaf',one_of_a_kind:true}]});
+ const model=buildValuationReport('insurance_inventory',{items,valuations:[]});
+ expect(model.rows[0]).toMatchObject({scarcity:'Limited: 16 of 125',difficulty:'Hard',appraisal:null});
+ expect(model.rows[1]).toMatchObject({scarcity:'Unique (1 of 1)',difficulty:'Irreplaceable',replacement:null});
+ expect(model.columns.map(c=>c.key)).toContain('scarcity');
+ expect(model.columns.map(c=>c.key)).toContain('difficulty');
+});

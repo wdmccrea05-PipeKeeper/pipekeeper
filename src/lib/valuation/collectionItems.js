@@ -1,3 +1,5 @@
+import { pipeEditionEvidence } from './pipeEditionEvidence.js';
+import { computePipeDifficulty } from './replacementDifficulty.js';
 /**
  * src/lib/valuation/collectionItems.js
  *
@@ -51,6 +53,8 @@ function mapRecord(record, source, locationNames, valuedRecordIds) {
     provenanceNotes: record.provenance_notes || '',
     condition: record.condition || '',
     conditionNotes: record.condition_notes || '',
+    productionScarcity: source.entity==='Pipe'?pipeEditionEvidence(record):null,
+    replacementDifficulty: source.entity==='Pipe'?computePipeDifficulty(record):null,
     serialNumber: record.serial_number || '',
     batchNumber: record.batch_number || '',
     productionDate: record.production_date || '',
