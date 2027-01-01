@@ -23,6 +23,8 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/jpg',
   'image/png',
   'image/webp',
+  'image/heic',
+  'image/heif',
   'image/gif',
   'image/avif',
   'image/bmp',

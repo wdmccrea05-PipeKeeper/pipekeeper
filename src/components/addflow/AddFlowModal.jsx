@@ -38,6 +38,7 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
   const [bulkRows,setBulkRows]=useState([]);
   const [bulkGroups,setBulkGroups]=useState([]);
   const [bulkActive,setBulkActive]=useState(null);
+  const selectedBulkFiles=bulkGroups.find(group=>group.id===bulkActive)?.files || [];
 
   useEffect(() => {
     if (!open) return;
@@ -195,6 +196,7 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
               {...sharedProps}
               onBack={goBack}
               result={searchResult}
+              bulkPhotos={selectedBulkFiles}
               onSearchAgain={() => bulkActive?returnToBatch():setStep('identify')}
               onManual={() => setStep('manualBasic')}
               onCreated={(record) => {
@@ -206,6 +208,7 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
                 saveStepData({
                   _quickRecord: { id: record.id, name: record.name },
                   ...searchResult,
+                  photos:record.photos, photo:record.photo, logo:record.logo,
                 });
                 setStep(nextInventory);
               }}
@@ -319,6 +322,7 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
           {step === 'manualImages' && (
             <AddFlowManualImages
               {...sharedProps}
+              bulkPhotos={selectedBulkFiles}
               data={wizardData}
               onBack={goBack}
               onCreated={goToRecord}

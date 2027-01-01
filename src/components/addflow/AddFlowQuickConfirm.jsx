@@ -1,4 +1,6 @@
 import React, { useState, useRef } from 'react';
+import BulkPhotoAttachments from './BulkPhotoAttachments';
+import {initialBulkPhotoSelection,uploadBulkPhotoAttachments} from './bulkPhotoAttachments';
 import PipeProductionIntake from './PipeProductionIntake';
 import {initialPipeProductionDraft,pipeProductionPayload} from '@/lib/valuation/pipeProductionIntake';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, PenLine, RotateCcw } from 'lucide-react';
@@ -222,7 +224,7 @@ function getSubtitle(itemType, result) {
   return '';
 }
 
-export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBack, onSearchAgain, onManual, onCreated }) {
+export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBack, onSearchAgain, onManual, onCreated, bulkPhotos=[] }) {
   const {t}=useTranslation();
   const [production,setProduction]=useState(()=>initialPipeProductionDraft(result,{verifiedReferenceOnly:true}));
   const [saving, setSaving] = useState(false);
@@ -230,6 +232,8 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
   const [checkingDups, setCheckingDups] = useState(false);
   const { authAccount } = useCurrentUser();
   const createLock=useRef(false);
+  const [selectedPhotos,setSelectedPhotos]=useState(()=>initialBulkPhotoSelection(bulkPhotos,itemType));
+  const uploadCache=useRef(new Map());
 
   const resolveCreatedBy = async (cleanData) => {
     const me=await base44.auth.me();
@@ -271,7 +275,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
 
       // Ensure created_by is set (required by Wine and other entities)
       await resolveCreatedBy(cleanData);
-
+      Object.assign(cleanData,await uploadBulkPhotoAttachments(itemType,selectedPhotos,{name:cleanData.name,cache:uploadCache.current,verifyOwner:()=>resolveCreatedBy(cleanData)}));
       const record = await base44.entities[ENTITIES[itemType]].create(cleanData);
       toast.success(`${typeLabel} added!`);
       onCreated(record);
@@ -294,6 +298,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
       const data = {...buildRecord(itemType, result),...(itemType==='pipe'?pipeProductionPayload(production):{})};
       const cleanData = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
       await resolveCreatedBy(cleanData);
+      Object.assign(cleanData,await uploadBulkPhotoAttachments(itemType,selectedPhotos,{name:cleanData.name,cache:uploadCache.current,verifyOwner:()=>resolveCreatedBy(cleanData)}));
       const record = await base44.entities[ENTITIES[itemType]].create(cleanData);
       toast.success(`${typeLabel} added!`);
       onCreated(record);
@@ -315,6 +320,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
       <div className="flex items-center gap-3 px-6 pt-6 pb-5">
         <button
           onClick={onBack}
+          disabled={saving||checkingDups}
           className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors flex-shrink-0"
           style={{ color: 'rgba(224,216,200,0.6)' }}
         >
@@ -405,6 +411,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
           </div>
         )}
 
+        {bulkPhotos.length>0&&<BulkPhotoAttachments files={bulkPhotos} kind={itemType} selected={selectedPhotos} onChange={setSelectedPhotos} disabled={saving||checkingDups}/>}
         {/* Primary action */}
         {!hasDuplicates && (
           <Button

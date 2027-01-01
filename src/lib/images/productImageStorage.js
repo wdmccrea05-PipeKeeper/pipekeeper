@@ -21,6 +21,8 @@ const MIME_TO_EXT = {
   'image/jpg':     '.jpg',
   'image/png':     '.png',
   'image/webp':    '.webp',
+  'image/heic':    '.heic',
+  'image/heif':    '.heif',
   'image/gif':     '.gif',
   'image/avif':    '.avif',
   'image/svg+xml': '.svg',

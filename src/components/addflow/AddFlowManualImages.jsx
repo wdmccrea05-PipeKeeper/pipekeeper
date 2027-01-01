@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import BulkPhotoAttachments from './BulkPhotoAttachments';
+import {initialBulkPhotoSelection,uploadBulkPhotoAttachments,photosWithPrimary} from './bulkPhotoAttachments';
 import {pipeProductionPayload} from '@/lib/valuation/pipeProductionIntake';
 import { ArrowLeft, BookImage, Check, Globe, Image as ImageIcon, Loader2, Search, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -56,6 +58,7 @@ function buildBaseRecord(itemType, data) {
       flavor_notes: Array.isArray(data.flavor_notes) && data.flavor_notes.length ? data.flavor_notes : undefined,
       notes: data.notes,
       logo: data.logo,
+      photo: data.photo, photos: data.photos,
     });
   }
 
@@ -82,7 +85,7 @@ function buildBaseRecord(itemType, data) {
       age: data.age ? Number(data.age) : undefined,
       abv: data.abv ? Number(data.abv) : undefined,
       notes: data.notes,
-      photo: data.photo,
+      photo: data.photo, photos: data.photos,
     });
   }
 
@@ -865,7 +868,7 @@ async function createCellarLogsForBlend(blendId, data, blendName) {
   }
 }
 
-export default function AddFlowManualImages({ itemType, typeLabel, data, onBack, onCreated }) {
+export default function AddFlowManualImages({ itemType, typeLabel, data, onBack, onCreated, bulkPhotos=[] }) {
   const [imageUrl, setImageUrl] = useState(
     itemType === 'blend' ? data.logo || '' : (itemType === 'pipe' || itemType === 'cigar' || itemType === 'wine') ? data.photos?.[0] || '' : data.photo || ''
   );
@@ -878,6 +881,9 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
   // Pipe-specific: whether the uploaded image is a reusable reference
   const [pipeIsReference, setPipeIsReference] = useState(false);
   const fileRef = useRef(null);
+  const [selectedPhotos,setSelectedPhotos]=useState(()=>initialBulkPhotoSelection(bulkPhotos,itemType));
+  const uploadCache=useRef(new Map());
+  const saveLock=useRef(false);
 
   const imageLabel =
     itemType === 'blend'
@@ -914,6 +920,7 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
   };
 
   const handleSave = async () => {
+    if(saveLock.current||uploading)return;saveLock.current=true;
     setSaving(true);
 
     try {
@@ -923,16 +930,23 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
         finalData.stamping_photos = Array.isArray(finalData.stamping_photos) ? finalData.stamping_photos.filter(Boolean) : [];
       }
 
-      if (imageUrl) {
+      if (selectedPhotos.length) {
+        const owner=await base44.auth.me();
+        if(!owner?.id||!owner?.email)throw Error('Account changed');
+        Object.assign(finalData,await uploadBulkPhotoAttachments(itemType,selectedPhotos,{
+          name:data.name,cache:uploadCache.current,verifyOwner:async()=>{
+            const current=await base44.auth.me();
+            if(current?.id!==owner.id||current?.email!==owner.email)throw Error('Account changed');
+          }
+        }));
+      } else if (imageUrl) {
         if (itemType === 'blend') finalData.logo = imageUrl;
-        if (itemType === 'pipe') finalData.photos = [imageUrl];
         if (itemType === 'bottle') finalData.photo = imageUrl;
-        if (itemType === 'cigar') finalData.photos = [imageUrl];
-        if (itemType === 'wine') finalData.photos = [imageUrl];
+        finalData.photos=photosWithPrimary(finalData.photos,imageUrl,itemType);
       }
 
       // Persist image source metadata when the user selected from suggestions
-      const imageMetaPayload = imageMeta ? cleanObject({
+      const imageMetaPayload = imageMeta && !selectedPhotos.length ? cleanObject({
         image_source_domain:    imageMeta.image_source_domain,
         image_source_type:      imageMeta.image_source_type,
         image_confidence:       imageMeta.image_confidence,
@@ -950,9 +964,9 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
         const updateData = cleanObject({
           ...bottleSafeInventory,
           ...imageMetaPayload,
-          ...(itemType === 'blend' ? { logo: finalData.logo } : {}),
+          ...(itemType === 'blend' ? { logo: finalData.logo, photo: finalData.photo, photos:finalData.photos } : {}),
           ...(itemType === 'pipe' ? { photos: finalData.photos, stamping_photos: finalData.stamping_photos } : {}),
-          ...(itemType === 'bottle' ? { photo: finalData.photo } : {}),
+          ...(itemType === 'bottle' ? { photo: finalData.photo,photos:finalData.photos } : {}),
           ...(itemType === 'cigar' ? { photos: finalData.photos } : {}),
           ...(itemType === 'wine' ? { photos: finalData.photos } : {}),
         });
@@ -962,8 +976,8 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
         // Blend labels must live on TobaccoBlend.logo itself. Previously the
         // image could be uploaded/linked to the library while the blend record
         // remained unchanged, making the selection disappear after reload.
-        const persistedBlend = itemType === 'blend' && imageUrl
-          ? await persistBlendLabel(finalData._quickRecord.id, imageUrl)
+        const persistedBlend = itemType === 'blend' && finalData.logo
+          ? await persistBlendLabel(finalData._quickRecord.id, finalData.logo)
           : null;
 
         const refreshedRecord = persistedBlend || await base44.entities[ENTITIES[itemType]].get(finalData._quickRecord.id).catch((refreshError) => {
@@ -976,7 +990,7 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
         }
 
         // Async side-effects: library promotion + record link (non-blocking)
-        if (imageUrl && (itemType === 'bottle' || itemType === 'blend' || itemType === 'pipe' || itemType === 'wine')) {
+        if (imageUrl && imageMeta && !selectedPhotos.length && (itemType === 'bottle' || itemType === 'blend' || itemType === 'pipe' || itemType === 'wine')) {
           const isUserUpload  = !imageMeta?._isInternalMatch;
           const libraryImageId = imageMeta?._libraryImageId || null;
 
@@ -1027,8 +1041,8 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
 
       // Verify the canonical blend record owns the selected label image.
       // This covers both device uploads and selections from the label library.
-      const persistedCreated = itemType === 'blend' && imageUrl
-        ? await persistBlendLabel(created.id, imageUrl)
+      const persistedCreated = itemType === 'blend' && finalData.logo
+        ? await persistBlendLabel(created.id, finalData.logo)
         : created;
 
       if (itemType === 'blend') {
@@ -1036,7 +1050,7 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
       }
 
       // Async side-effects: library promotion + record link (non-blocking)
-      if (imageUrl && created?.id && (itemType === 'bottle' || itemType === 'blend' || itemType === 'pipe' || itemType === 'wine')) {
+      if (imageUrl && imageMeta && !selectedPhotos.length && created?.id && (itemType === 'bottle' || itemType === 'blend' || itemType === 'pipe' || itemType === 'wine')) {
         const isUserUpload   = !imageMeta?._isInternalMatch;
         const libraryImageId = imageMeta?._libraryImageId || null;
 
@@ -1068,7 +1082,7 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
     } catch (error) {
       toast.error(error?.message || 'Failed to save');
     } finally {
-      setSaving(false);
+      setSaving(false);saveLock.current=false;
     }
   };
 
@@ -1077,6 +1091,7 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
       <div className="flex items-center gap-3 px-6 pt-6 pb-5">
         <button
           onClick={onBack}
+          disabled={saving||uploading}
           className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors flex-shrink-0"
           style={{ color: 'rgba(224,216,200,0.6)' }}
         >
@@ -1099,6 +1114,8 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
           Add a photo now, or skip and add one later from the record.
         </p>
 
+        {bulkPhotos.length>0&&<BulkPhotoAttachments files={bulkPhotos} kind={itemType} selected={selectedPhotos} onChange={setSelectedPhotos} disabled={saving||uploading}/>}
+        {!selectedPhotos.length&&<>
         {imageUrl ? (
           <div
             className="relative rounded-2xl overflow-hidden"
@@ -1231,6 +1248,7 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
             )}
           </>
         )}
+        </>}
       </div>
 
       {/* Sticky save footer */}
@@ -1240,7 +1258,7 @@ export default function AddFlowManualImages({ itemType, typeLabel, data, onBack,
       >
         <Button
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving||uploading}
           className="w-full"
           style={{
             background: 'linear-gradient(135deg, rgba(163,92,92,1), rgba(140,74,74,1))',

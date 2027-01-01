@@ -1,4 +1,4 @@
-const keys=["bulkTitle","bulkDescription","addPhotos","review","retryItem","retryItemLabel","manual","remove","cancel","cancelled","connection","limits","itemPhotos","statusReview","statusMissing","statusFailed","statusReady","identifyNew","retryUnresolved","qrTitle","qrDescription","allTypes","noLabels","more","saveSheet","clear","searchName","findName","filterTypes","qrError","loadLabels","refreshLabels","verifying","selected","position","printSelected","printLabels","saveLabels","openRecord","pipe","blend","cigar","bottle","wine"];
+const keys=["bulkTitle","bulkDescription","addPhotos","review","retryItem","retryItemLabel","manual","remove","cancel","cancelled","connection","limits","itemPhotos","statusReview","statusMissing","statusFailed","statusReady","identifyNew","retryUnresolved","qrTitle","qrDescription","allTypes","noLabels","more","saveSheet","clear","searchName","findName","filterTypes","qrError","loadLabels","refreshLabels","verifying","selected","position","printSelected","printLabels","saveLabels","openRecord","pipe","blend","cigar","bottle","wine","keepPhotos","keepPhotosDescription"];
 const pack=values=>({intakeQr:Object.fromEntries(keys.map((key,i)=>[key,values[i]]))});
 const locales={
   "en": [
@@ -45,7 +45,9 @@ const locales={
     "Tobacco blend",
     "Cigar",
     "Whiskey",
-    "Wine"
+    "Wine",
+    "Keep item photos",
+    "Choose up to {count} photos to attach to this record when you save. The first selected photo is the primary image."
   ],
   "es": [
     "Identificar varios artículos",
@@ -91,7 +93,9 @@ const locales={
     "Mezcla de tabaco",
     "Puro",
     "Whisky",
-    "Vino"
+    "Vino",
+    "Conservar fotos del artículo",
+    "Elige hasta {count} fotos para adjuntar al registro al guardarlo. La primera foto seleccionada será la principal."
   ],
   "fr": [
     "Identifier plusieurs objets",
@@ -137,7 +141,9 @@ const locales={
     "Mélange de tabac",
     "Cigare",
     "Whisky",
-    "Vin"
+    "Vin",
+    "Conserver les photos de l’objet",
+    "Choisissez jusqu’à {count} photos à joindre à cette fiche lors de l’enregistrement. La première photo sélectionnée sera l’image principale."
   ],
   "de": [
     "Mehrere Objekte identifizieren",
@@ -183,7 +189,9 @@ const locales={
     "Tabakmischung",
     "Zigarre",
     "Whisky",
-    "Wein"
+    "Wein",
+    "Objektfotos behalten",
+    "Wählen Sie bis zu {count} Fotos aus, die beim Speichern dem Eintrag hinzugefügt werden. Das erste ausgewählte Foto ist das Hauptbild."
   ],
   "it": [
     "Identifica più oggetti",
@@ -229,7 +237,9 @@ const locales={
     "Miscela di tabacco",
     "Sigaro",
     "Whisky",
-    "Vino"
+    "Vino",
+    "Conserva le foto dell’articolo",
+    "Scegli fino a {count} foto da allegare alla scheda quando salvi. La prima foto selezionata sarà l’immagine principale."
   ],
   "pt-BR": [
     "Identificar vários itens",
@@ -275,7 +285,9 @@ const locales={
     "Mistura de tabaco",
     "Charuto",
     "Uísque",
-    "Vinho"
+    "Vinho",
+    "Manter fotos do item",
+    "Escolha até {count} fotos para anexar ao registro ao salvar. A primeira foto selecionada será a imagem principal."
   ],
   "nl": [
     "Meerdere objecten identificeren",
@@ -321,7 +333,9 @@ const locales={
     "Tabaksmelange",
     "Sigaar",
     "Whisky",
-    "Wijn"
+    "Wijn",
+    "Foto’s van het item bewaren",
+    "Kies maximaal {count} foto’s om bij het opslaan aan dit record toe te voegen. De eerste geselecteerde foto is de hoofdfoto."
   ],
   "pl": [
     "Identyfikuj wiele przedmiotów",
@@ -367,7 +381,9 @@ const locales={
     "Mieszanka tytoniu",
     "Cygaro",
     "Whisky",
-    "Wino"
+    "Wino",
+    "Zachowaj zdjęcia przedmiotu",
+    "Wybierz maksymalnie {count} zdjęć do dołączenia do rekordu podczas zapisu. Pierwsze wybrane zdjęcie będzie zdjęciem głównym."
   ],
   "ja": [
     "複数の品物を識別",
@@ -413,7 +429,9 @@ const locales={
     "パイプたばこ",
     "葉巻",
     "ウイスキー",
-    "ワイン"
+    "ワイン",
+    "アイテム写真を保存",
+    "保存時にこのレコードに添付する写真を最大{count}枚選択してください。最初に選択した写真がメイン画像になります。"
   ],
   "zh-Hans": [
     "识别多个物品",
@@ -459,7 +477,9 @@ const locales={
     "烟草混合物",
     "雪茄",
     "威士忌",
-    "葡萄酒"
+    "葡萄酒",
+    "保留物品照片",
+    "选择最多 {count} 张照片，在保存时附加到此记录。第一张选中的照片将成为主图。"
   ]
 };
 export const intakeQrTranslations=Object.fromEntries(Object.entries(locales).map(([lang,values])=>[lang,pack(values)]));
