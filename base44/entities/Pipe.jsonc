@@ -455,6 +455,11 @@
       "type": "boolean",
       "description": "Image verified by user"
     },
+    "edition_number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Individual numbered piece within the documented production run"
+    },
     "edition_size": {
       "type": "integer",
       "minimum": 1,

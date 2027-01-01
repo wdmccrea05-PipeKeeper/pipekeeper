@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {pipeEditionEvidence} from '@/lib/valuation/pipeEditionEvidence';
+import {pipeEditionEvidence,validatePipeEdition} from '@/lib/valuation/pipeEditionEvidence';
 import {buildValuationSnapshot} from '@/components/valuation/valueEngine';
 import {computePipeDifficulty} from '@/lib/valuation/replacementDifficulty';
 import {buildValuationRecord} from '@/lib/valuation/valuationEngine';
@@ -22,4 +22,14 @@ describe('limited edition pipe appraisal',()=>{
    expect(pipeEditionEvidence(p)).toMatchObject({limited:true,count:null,difficulty:'hard'});
    expect(buildValuationSnapshot(p,'pipekeeper')).toMatchObject({currentValue:338,holdRecommendation:'preserve'});
  });
+});
+
+it('recognizes numbered editions and unique commissions without changing documented value',()=>{
+ const limited={...pipe,...validatePipeEdition('16','125')};
+ expect(pipeEditionEvidence(limited)).toMatchObject({number:16,count:125,designation:'16 of 125',rarityFloor:78});
+ const unique={...pipe,...validatePipeEdition('','',true),one_of_a_kind:true};
+ expect(pipeEditionEvidence(unique)).toMatchObject({number:1,count:1,designation:'1 of 1',rarityFloor:100,difficulty:'very_hard'});
+ expect(buildValuationSnapshot(unique,'pipekeeper').currentValue).toBe(338);
+ expect(()=>validatePipeEdition('126','125')).toThrow();
+ expect(()=>validatePipeEdition('1','125',true)).toThrow();
 });

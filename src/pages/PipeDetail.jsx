@@ -1,3 +1,4 @@
+import { validatePipeEdition } from '@/lib/valuation/pipeEditionEvidence';
 import RecordPhoto from '@/components/ui/RecordPhoto';
 import { MODULE_ASSETS } from '@/components/branding/moduleAssets';
 import { getHighlightPhotos } from '@/lib/images/getItemPhoto';
@@ -364,6 +365,7 @@ function EditPipeValuationModal({ pipe, onClose, onSaved }) {
     artisan_tier: pipe?.artisan_tier || '',
     is_limited_run: !!(pipe?.limited_run || pipe?.is_limited_run),
     edition_size: String(pipe?.edition_size || ''),
+    edition_number: String(pipe?.edition_number || ''),
     one_of_a_kind: !!(pipe?.one_of_a_kind || pipe?.is_one_of_a_kind),
     provenance_notes: pipe?.provenance_notes || '',
     replacement_difficulty_override: pipe?.replacement_difficulty_override || '',
@@ -379,8 +381,8 @@ function EditPipeValuationModal({ pipe, onClose, onSaved }) {
         maker_status: form.maker_status || null,
         production_type: form.production_type || null,
         artisan_tier: form.artisan_tier || null,
-        limited_run: form.is_limited_run || !!form.edition_size,
-        edition_size: form.edition_size ? Number(form.edition_size) : null,
+        limited_run: form.is_limited_run || !!form.edition_size || form.one_of_a_kind,
+        ...validatePipeEdition(form.edition_number,form.edition_size,form.one_of_a_kind),
         one_of_a_kind: form.one_of_a_kind,
         provenance_notes: form.provenance_notes || null,
         replacement_difficulty_override: form.replacement_difficulty_override || null,
@@ -457,6 +459,10 @@ function EditPipeValuationModal({ pipe, onClose, onSaved }) {
               <input type="checkbox" checked={form.is_limited_run} onChange={e => setForm(p => ({ ...p, is_limited_run: e.target.checked }))} className="rounded" />
               <span>{t('fields.limitedRun')}</span>
             </label>
+          </div>
+          <div>
+            <label htmlFor="edition-number" className="text-xs text-[#D8C7A6] block mb-1">Individual edition number (e.g. 16)</label>
+            <Input id="edition-number" type="number" min="1" step="1" value={form.edition_number} onChange={e=>setForm(p=>({...p,edition_number:e.target.value}))} />
           </div>
           <div>
             <label htmlFor="edition-size" className="text-xs text-[#D8C7A6] block mb-1">Documented edition size (total pieces)</label>
