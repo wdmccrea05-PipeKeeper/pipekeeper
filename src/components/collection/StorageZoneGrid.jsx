@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/components/i18n/safeTranslation';
 import StorageZoneLabels from './StorageZoneLabels';
+import PrivateLabelPanel from './PrivateLabelPanel';
 
 function StorageZoneCard({ zone, unitLabel, detailPath, t }) {
   const [visible, setVisible] = useState(20);
@@ -51,6 +52,7 @@ export default function StorageZoneGrid({ model, detailPath, allowLabels = false
           onClick={() => setShowLabels(value => !value)}>{t(showLabels ? 'storageLabels.close' : 'tobaccoLabels.title')}</Button>}
       </div>
       {allowLabels && showLabels && <StorageZoneLabels model={model} parentName={parentName} />}
+      {allowLabels && showLabels && <PrivateLabelPanel model={model} detailPath={detailPath} />}
       <p className="text-sm text-muted-foreground">{t('storageZones.description')}</p>
       <p className="text-sm text-foreground">
         {t('storageZones.documentedUnits', { count: model.units, unit: unitLabel })}
