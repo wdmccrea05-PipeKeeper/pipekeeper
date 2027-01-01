@@ -7,7 +7,8 @@ it('compares only the same record, evidence kind and original currency',()=>{
 });
 it('does not calculate percentage from zero or compare same-day entries',()=>{
  const rows=[{...base,id:'a',amount:0,valuationDate:'2025-01-01'},{...base,id:'b',amount:50,valuationDate:'2026-01-01'},{...base,id:'c',amount:60,valuationDate:'2026-01-01'}];
- const result=compareValuationEvidence(rows);expect(result.get('b').percent).toBeNull();expect(result.has('c')).toBe(false);
+ const result=compareValuationEvidence(rows);expect(result.has('b')).toBe(false);expect(result.has('c')).toBe(false);
+ const unambiguous=compareValuationEvidence(rows.slice(0,2));expect(unambiguous.get('b').percent).toBeNull();expect(unambiguous.get('b').difference).toBe(50);
 });
 it('does not mix AI estimates and independent evidence or different methodologies',()=>{
  const rows=[{...base,id:'a',amount:100,valuationDate:'2025-01-01',sourceType:'manual',methodology:'replacement'},{...base,id:'b',amount:125,valuationDate:'2026-01-01',sourceType:'ai_estimate',methodology:'replacement'},{...base,id:'c',amount:130,valuationDate:'2026-02-01',sourceType:'manual',methodology:'market'}];
