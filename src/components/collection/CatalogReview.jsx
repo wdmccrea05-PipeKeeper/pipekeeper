@@ -52,6 +52,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
       }
       if(!isCurrent())return;
       setResult(next);
+      if(!target&&schedule&&next.stats.errors)remember({...loadCatalogCheck(storage(),account),lastRun:0,pending:countPending(next)});
       if(!target&&schedule&&!next.stats.errors)remember({...loadCatalogCheck(storage(),account),lastRun:next.finishedAt,pending:countPending(next)});
     }catch{if(isCurrent()){setResult(null);setIssue('failed');}}
     finally{busyRef.current=false;if(isCurrent())setBusy(false);}
@@ -60,7 +61,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
     mounted.current=true;
     // Route entry and a subsequent weekly check while the same home stays open.
     const due=()=>{
-      if(auto&&catalogCheckDue(loadCatalogCheck(storage(),account))&&!openRef.current&&!busyRef.current)void run(true);
+      if(auto&&schedule&&catalogCheckDue(loadCatalogCheck(storage(),account))&&!openRef.current&&!busyRef.current)void run(true);
     };
     due();
     const timer=auto?setInterval(due,60*60*1000):null;
@@ -69,7 +70,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
   const toggleOpen=next=>{
     if(applyingRef.current && !next)return;
     openRef.current=next;setOpen(next);
-    if(next&&!result&&!busyRef.current)void run(false);
+    if(next&&!busyRef.current&&(!result||catalogCheckDue(loadCatalogCheck(storage(),account))))void run(false);
   };
   const proposals=result?.proposals || [];
   const chosen=proposals.filter(p=>selection[p.key]?.length);
