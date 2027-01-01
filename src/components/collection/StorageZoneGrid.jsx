@@ -23,7 +23,7 @@ function StorageZoneCard({ zone, unitLabel, detailPath, t }) {
         </span>
       {occupancy.percent!==null&&<span className="block mt-2">
           <span className="block h-2 rounded-full bg-muted overflow-hidden" role="meter" aria-label={t('storageZones.capacity',{count:zone.capacity})} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,occupancy.percent)}><span className={'block h-full '+(occupancy.status==='over'?'bg-destructive':'bg-primary')} style={{width:Math.min(100,occupancy.percent)+'%'}}/></span>
-          <span className="block text-xs text-muted-foreground">{Math.round(occupancy.percent)}%{occupancy.status==='partial'?' + ?':''}</span>
+          <span className="block text-xs text-muted-foreground">{Math.round(occupancy.percent)}%{zone.unknown>0?' + ?':''}</span>
         </span>}
       </summary>
       {zone.unknown > 0 && <p className="mb-2 text-xs text-muted-foreground">{t('storageZones.unknownQuantity', { count: zone.unknown })}</p>}
@@ -73,7 +73,7 @@ export default function StorageZoneGrid({ model, detailPath, allowLabels = false
       </p>
       {model.unknown > 0 && <p className="text-sm text-muted-foreground">{t('storageZones.unknownQuantity', { count: model.unknown })}</p>}
       {model.capacity !== null && model.units > model.capacity && <p role="status" className="text-sm font-medium text-foreground">{t('storageZones.overCapacity')}</p>}
-      {hasPositions&&<Button type="button" variant="outline" aria-pressed={showPositions} onClick={()=>setShowPositions(v=>!v)}>{showPositions?'Show zone list':'Show documented position map'}</Button>}
+      {hasPositions&&<Button type="button" variant="outline" aria-pressed={showPositions} onClick={()=>setShowPositions(v=>!v)}>{t(showPositions?'storageZones.showZoneList':'storageZones.showPositionMap')}</Button>}
       {hasPositions&&showPositions?<PositionBranch node={buildStoragePositionMap(model.groups)} t={t} unitLabel={unitLabel} detailPath={detailPath}/>:model.groups.length ? <div className="grid gap-2 sm:grid-cols-2">
         {model.groups.map(zone => <StorageZoneCard key={zone.key} zone={zone} unitLabel={unitLabel} detailPath={detailPath} t={t} />)}
       </div> : <p className="text-sm text-muted-foreground">{t('storageZones.noAssigned')}</p>}

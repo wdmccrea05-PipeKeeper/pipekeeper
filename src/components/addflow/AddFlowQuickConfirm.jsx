@@ -168,24 +168,16 @@ export function buildRecord(itemType, result) {
  * Check for existing records that share the same barcode/upc/ean as the
  * incoming result. Returns an array of likely duplicates (may be empty).
  */
-async function findDuplicatesByBarcode(itemType, result) {
+async function findDuplicatesByBarcode(itemType, result, account) {
   const entity = ENTITIES[itemType];
-  if (!entity) return [];
-
   const code = result.barcode || result.upc || result.ean;
-  if (!code) return [];
-
-  try {
-    const allRecords = await base44.entities[entity].list();
-    return allRecords.filter((r) => {
-      if (barcodesMatch(r.barcode, code)) return true;
-      if (barcodesMatch(r.upc, code)) return true;
-      if (barcodesMatch(r.ean, code)) return true;
-      return false;
-    });
-  } catch {
-    return [];
-  }
+  if (!entity || !code) return [];
+  const me=await base44.auth.me();
+  if(!account?.id||me?.id!==account.id||me?.email!==account.email)throw Error('Account changed');
+  const allRecords=await readOwnedStorageRecords(base44.entities[entity],account);
+  const current=await base44.auth.me();
+  if(current?.id!==account.id||current?.email!==account.email)throw Error('Account changed');
+  return allRecords.filter(r=>[r.barcode,r.upc,r.ean].some(value=>barcodesMatch(value,code)));
 }
 
 function MetaChip({ value }) {
@@ -231,23 +223,13 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
   const [saving, setSaving] = useState(false);
   const [duplicates, setDuplicates] = useState(null); // null = not checked yet
   const [checkingDups, setCheckingDups] = useState(false);
-  const { user, authAccount } = useCurrentUser();
+  const { authAccount } = useCurrentUser();
   const createLock=useRef(false);
 
   const resolveCreatedBy = async (cleanData) => {
-    if (cleanData.created_by) return;
-    // Prefer the already-fetched current user from the hook (no extra API call)
-    if (user?.email) {
-      cleanData.created_by = user.email;
-      return;
-    }
-    // Fallback: fetch the current user directly
-    try {
-      const me = await base44.auth.me();
-      if (me?.email) cleanData.created_by = me.email;
-    } catch {
-      // last resort — leave unset; create will fail with a clear validation error
-    }
+    const me=await base44.auth.me();
+    if(!authAccount?.id||me?.id!==authAccount.id||me?.email!==authAccount.email)throw Error('Account changed');
+    cleanData.created_by=me.email;
   };
 
   const handleCreate = async () => {
@@ -257,7 +239,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
       // Duplicate check on first attempt (only when a barcode code is present)
       if (duplicates === null && (result?.barcode || result?.upc || result?.ean)) {
         setCheckingDups(true);
-        const found = await findDuplicatesByBarcode(itemType, result);
+        const found = await findDuplicatesByBarcode(itemType, result, authAccount);
         setCheckingDups(false);
         setDuplicates(found);
         if (found.length > 0) {
@@ -287,7 +269,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
       toast.success(`${typeLabel} added!`);
       onCreated(record);
     } catch (e) {
-      console.error('[AddFlowQuickConfirm] create failed:', e, 'payload:', buildRecord(itemType, result));
+      console.error('[AddFlowQuickConfirm] create failed:', e);
       toast.error(e?.message || 'Failed to create record', { duration: 6000 });
     } finally {
       setSaving(false);
@@ -308,7 +290,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
       toast.success(`${typeLabel} added!`);
       onCreated(record);
     } catch (e) {
-      console.error('[AddFlowQuickConfirm] create-anyway failed:', e, 'payload:', buildRecord(itemType, result));
+      console.error('[AddFlowQuickConfirm] create-anyway failed:', e);
       toast.error(e?.message || 'Failed to create record', { duration: 6000 });
     } finally {
       setSaving(false);createLock.current=false;
