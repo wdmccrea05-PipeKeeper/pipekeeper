@@ -1,3 +1,4 @@
+import { readOwnedStorageRecords, requireOwnedStorageRecord } from '@/lib/collection/storageScope';
 import React, { useEffect, useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -49,13 +50,13 @@ export default function TobaccoCellarDocumentation({ blend, onUpdate }) {
 
   useEffect(() => {
     let cancelled = false;
-    if (!user?.email) return undefined;
-    base44.entities.StorageLocation
-      .filter({ created_by: user.email }, { sort: 'name', limit: 100 })
-      .then((page) => { if (!cancelled) setLocations(page?.items || []); })
+    setLocations([]);
+    if (!user?.email || !user?.id) return undefined;
+    readOwnedStorageRecords(base44.entities.StorageLocation,user,{sort:'name',ownerMode:'email'})
+      .then(async rows=>{const me=await base44.auth.me();if(!cancelled&&me?.id===user.id&&me?.email===user.email)setLocations(rows.filter(r=>['tobacco','shared'].includes(r.module)));})
       .catch(() => { if (!cancelled) setLocations([]); });
     return () => { cancelled = true; };
-  }, [user?.email]);
+  }, [user?.email,user?.id]);
 
   useEffect(() => {
     setRecipe(recipeSummary(blend?.blend_recipe).rows);
@@ -76,13 +77,30 @@ export default function TobaccoCellarDocumentation({ blend, onUpdate }) {
   const reconciliation = useMemo(() => reconcileBlendQuantities(blend), [blend]);
   const recipeState = recipeSummary(recipe);
 
+  const saveOwned = async patch => {
+    const check=async()=>{const me=await base44.auth.me();if(!user?.id||me?.id!==user.id||me?.email!==user.email)throw Error('Account changed');};
+    await check();
+    const entity=base44.entities.TobaccoBlend;
+    const current=await requireOwnedStorageRecord(entity,user,blend.id);
+    if(!blend.updated_date||current.updated_date!==blend.updated_date)throw Error('Record changed; reload before saving');
+    if(patch.storage_location_id&&patch.storage_location_id!==current.storage_location_id){
+      const location=await requireOwnedStorageRecord(base44.entities.StorageLocation,user,patch.storage_location_id,'email');
+      if(!['tobacco','shared'].includes(location.module))throw Error('Invalid tobacco storage location');
+    }
+    await check();
+    const owner=current.created_by_id?{created_by_id:user.id}:{created_by:user.email,created_by_id:{$in:[null,'']}};
+    const result=await entity.updateMany({id:blend.id,updated_date:current.updated_date,...owner},{$set:patch});
+    if(result?.success!==true||result.updated!==1||result.has_more)throw Error('Record changed or save not verified');
+    await check();
+    return requireOwnedStorageRecord(entity,user,blend.id);
+  };
   const save = async () => {
     setSaving(true);
     try {
       const patch = { ...draft, storage_location_id: draft.storage_location_id || null };
-      await base44.entities.TobaccoBlend.update(blend.id, patch);
+      const saved=await saveOwned(patch);
       if ((blend.storage_location_id || '') !== (patch.storage_location_id || '')) {
-        await base44.entities.CollectionActivity.create({
+        try { await base44.entities.CollectionActivity.create({
           record_entity: 'TobaccoBlend',
           record_id: blend.id,
           record_name: blend.name || 'Blend',
@@ -93,9 +111,9 @@ export default function TobaccoCellarDocumentation({ blend, onUpdate }) {
           changed_fields: ['storage_location_id'],
           actor_email: user?.email || blend.created_by || '',
           occurred_at: new Date().toISOString(),
-        });
+        }); } catch { toast.warning('Cellar saved; activity log could not be recorded'); }
       }
-      if (onUpdate) onUpdate(patch);
+      if (onUpdate) onUpdate(saved);
       toast.success('Cellar details saved');
     } catch (error) {
       toast.error(error?.message || 'Could not save cellar details.');
@@ -110,7 +128,7 @@ export default function TobaccoCellarDocumentation({ blend, onUpdate }) {
       const previous = recipeSummary(blend.blend_recipe).rows;
       const next = recipeState.rows;
       const history = Array.isArray(blend.recipe_history) ? blend.recipe_history : [];
-      await base44.entities.TobaccoBlend.update(blend.id, {
+      const saved=await saveOwned({
         blend_recipe: next,
         recipe_history: [...history, { recorded_at: new Date().toISOString(), note: '', recipe: next }],
       });
@@ -120,8 +138,8 @@ export default function TobaccoCellarDocumentation({ blend, onUpdate }) {
         nextRecipe: next,
         actorEmail: user?.email,
       });
-      if (activity) await base44.entities.CollectionActivity.create(activity);
-      if (onUpdate) onUpdate({ blend_recipe: next });
+      if (activity) try { await base44.entities.CollectionActivity.create(activity); } catch { toast.warning('Recipe saved; activity log could not be recorded'); }
+      if (onUpdate) onUpdate(saved);
       toast.success('Recipe saved');
     } catch (error) {
       toast.error(error?.message || 'Could not save the recipe.');

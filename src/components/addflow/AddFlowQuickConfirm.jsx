@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Loader2, PenLine, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, PenLine, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
@@ -233,7 +233,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
   };
 
   const handleCreate = async () => {
-    if(createLock.current)return;createLock.current=true;
+    if(createLock.current||duplicates?.length)return;createLock.current=true;
     setSaving(true);
     try {
       // Duplicate check on first attempt (only when a barcode code is present)
@@ -280,7 +280,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
 
   const handleCreateAnyway = async () => {
     if(createLock.current)return;createLock.current=true;
-    setDuplicates([]); // bypass duplicate gate
+    // Retain duplicate evidence if the explicit create attempt fails.
     setSaving(true);
     try {
       const data = buildRecord(itemType, result);
@@ -379,15 +379,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
               </div>
             </div>
             <div className="flex gap-2">
-              {!duplicates.some(r=>r.status)&&<Button
-                size="sm"
-                className="flex-1 h-9 text-xs"
-                onClick={() => onCreated(duplicates[0])}
-                style={{ background: 'rgba(180,140,75,0.22)', color: '#F5F1E7', border: '1px solid rgba(180,140,75,0.35)' }}
-              >
-                <ArrowRight className="w-3 h-3 mr-1" />
-                {duplicates.length > 1 ? 'Use First Match' : 'Use Existing'}
-              </Button>}
+              <Button size="sm" variant="outline" className="flex-1 h-9 text-xs" onClick={onBack} disabled={saving}>Review / go back</Button>
               <Button
                 size="sm"
                 variant="outline"
