@@ -1,3 +1,5 @@
+import { pipeEditionEvidence } from '../valuation/pipeEditionEvidence.js';
+import { computePipeDifficulty } from '../valuation/replacementDifficulty.js';
 /**
  * CANONICAL CURATOR CONTEXT BUILDER
  * 
@@ -56,7 +58,11 @@ export async function buildCuratorContextWithLogging(
   // Enforce: overwrite any data that leaked through from a disabled module.
   const enforcedContext = {
     ...context,
-    pipes: gateCheck.pipekeeper ? (context.pipes || []) : [],
+    pipes: gateCheck.pipekeeper ? (context.pipes || []).map(pipe=>{
+      const evidence=pipeEditionEvidence(pipe);
+      const difficulty=computePipeDifficulty(pipe);
+      return {...pipe,productionScarcity:{...evidence,replacementDifficulty:evidence.count===1?'Irreplaceable':difficulty.label,replacementScore:difficulty.score}};
+    }) : [],
     blends: gateCheck.tobacco ? (context.blends || []) : [],
     smokingLogs: gateCheck.pipekeeper ? (context.smokingLogs || []) : [],
     pairingMatrixPairings: gateCheck.pipekeeper ? (context.pairingMatrixPairings || []) : [],

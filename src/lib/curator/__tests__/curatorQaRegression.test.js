@@ -852,3 +852,12 @@ describe('valuation — canonical single-value priority and edge cases', () => {
     expect(Number.isFinite(snapshot.valuationSummaries.whiskey)).toBe(true);
   });
 });
+
+it('grounds Curator in documented pipe scarcity without leaking disabled module data',async()=>{
+ const build=async()=>({pipes:[{id:'p',edition_number:16,edition_size:125},{id:'u',one_of_a_kind:true}]});
+ const enabled=await buildCuratorContextWithLogging({email:'test@example.com'},build,{pipekeeper:true});
+ expect(enabled.pipes[0].productionScarcity).toMatchObject({designation:'16 of 125',replacementDifficulty:'Hard'});
+ expect(enabled.pipes[1].productionScarcity).toMatchObject({replacementDifficulty:'Irreplaceable',replacementScore:100});
+ const disabled=await buildCuratorContextWithLogging({email:'test@example.com'},build,{pipekeeper:false});
+ expect(disabled.pipes).toEqual([]);
+});
