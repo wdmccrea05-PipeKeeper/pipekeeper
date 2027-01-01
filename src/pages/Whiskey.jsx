@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
+import WhiskeyStorageZonesButton from "@/components/whiskey/WhiskeyStorageZonesButton";
 import WhiskeyKeeperModuleNav from "@/components/modules/WhiskeyKeeperModuleNav";
 import { useCurrentUser } from "@/components/hooks/useCurrentUser";
 import { resolveBottleUnitValue } from "@/components/whiskey/utils/bottleValue";
@@ -239,7 +240,7 @@ function BottleListRow({ bottle, onOpen, inventoryCount = 0 }) {
 function WhiskeyInner() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isLoading: userLoading } = useCurrentUser();
+  const { user, authAccount, isLoading: userLoading } = useCurrentUser();
   const { t } = useTranslation();
   const { formatFromBase } = useCurrency();
   const queryClient = useQueryClient();
@@ -382,6 +383,7 @@ function WhiskeyInner() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <WhiskeyStorageZonesButton key={authAccount?.id} user={authAccount} />
           <WhiskeyCollectionFilter
             value={collectionFilter}
             onChange={setCollectionFilter}

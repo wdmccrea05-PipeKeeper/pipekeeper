@@ -203,3 +203,14 @@ test('pipe storage counts active records and hides inaccessible or other-module 
   assert.equal(model.groups.find(g=>g.kind==='unavailable').records.length,1);
   assert.ok(!JSON.stringify(model).includes('Private wine'));
 });
+
+
+test('whiskey storage counts containers rather than fill volume and excludes archived records', async () => {
+  const {buildWhiskeyZones}=await import('./storageZones.js');
+  const model=buildWhiskeyZones([{id:'a',name:'Empty bottle',fill_level:'Empty',storage_location_id:'shared'},{id:'b',name:'Full bottle',fill_level:'Full',storage_location_id:'shared'},{id:'c',is_archived:true},{id:'d',name:'Unassigned'},{id:'e',name:'Wrong location',storage_location_id:'wine'}],[{id:'shared',module:'shared',name:'Cabinet',capacity_count:12},{id:'wine',module:'wine',name:'Private cellar'}]);
+  assert.equal(model.units,4);
+  assert.equal(model.groups.find(g=>g.key==='location:shared').units,2);
+  assert.equal(model.groups.find(g=>g.key==='location:shared').capacity,null);
+  assert.equal(model.groups.find(g=>g.kind==='unavailable').units,1);
+  assert.ok(!JSON.stringify(model).includes('Private cellar'));
+});

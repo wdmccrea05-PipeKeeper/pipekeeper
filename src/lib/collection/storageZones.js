@@ -115,3 +115,23 @@ export function buildPipeZones(pipes = [], locations = []) {
   }
   return groupsResult(groups,'pipes');
 }
+
+
+// A bottle record represents a physical container, not its liquid volume.
+// Empty active bottles remain identifiable until the collector archives them.
+export function buildWhiskeyZones(bottles = [], locations = []) {
+  const groups = new Map();
+  for (const location of locations) {
+    if (!location?.id || !['whiskey','shared'].includes(location.module)) continue;
+    const key = 'location:' + location.id;
+    groups.set(key, zone(key, 'location', {name:text(location.name),capacity:location.module==='whiskey'?count(location.capacity_count):null}));
+  }
+  for (const row of bottles) {
+    if (!active(row)) continue;
+    const assigned = 'location:' + row.storage_location_id;
+    const key = row.storage_location_id ? (groups.has(assigned)?assigned:'unavailable') : 'unassigned';
+    if (!groups.has(key)) groups.set(key,zone(key,key));
+    append(groups.get(key),row,1,'',[text(row.distillery),text(row.bottle_size)]);
+  }
+  return groupsResult(groups,'bottles');
+}
