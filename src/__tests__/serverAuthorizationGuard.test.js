@@ -45,7 +45,7 @@ const PREMIUM_FUNCTIONS = [
   'ingestProductImage',
 ];
 
-const REQUIRED_GUARD_CALLS = ['generateAgingReportExcel', 'generateAgingReportPDF'];
+const REQUIRED_GUARD_CALLS = ['generateAgingReportExcel', 'generateAgingReportPDF', 'generateSmokingLogExcel', 'generateSmokingLogPDF'];
 
 function readEntry(name) {
   const file = path.join(FUNCTIONS_DIR, name, 'entry.ts');

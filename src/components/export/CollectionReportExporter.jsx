@@ -1,4 +1,5 @@
-import { downloadBlob } from '@/lib/reports/browserDownload';
+import { escapeReportHtml, reportImageSource } from '@/lib/reports/reportMarkup';
+import { downloadBlob, escapeCsvCell } from '@/lib/reports/browserDownload';
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,6 @@ export default function CollectionReportExporter({ user }) {
   const [isExporting, setIsExporting] = useState(false);
   const [pdfPreview, setPdfPreview] = useState(null);
   const [previewTitle, setPreviewTitle] = useState("");
-  const MAX_REPORT_LOGS = 500;
 
   if (!entitlements.canUse("EXPORT_REPORTS")) {
     return (
@@ -44,7 +44,7 @@ export default function CollectionReportExporter({ user }) {
   // each fetch Pipe data independently. This is a known inefficiency — a shared fetch helper
   // should be introduced in a future refactor if multiple reports are generated per session.
   const generatePipeCSV = async () => {
-    const pipes = await fetchAllEntities(base44.entities.Pipe, { created_by: user?.email });
+    const pipes = await fetchAllEntities(base44.entities.Pipe, { created_by: user?.email }, 'id', 200, 200, undefined, { strict: true });
     
     let csv = t("reports.pipeCollectionReportTitle") + "\n";
     csv += t("reports.generated") + `: ${formatDate(new Date(), 'short')}\n`;
@@ -52,14 +52,14 @@ export default function CollectionReportExporter({ user }) {
     csv += `${t("common.name")},${t("pipesExtended.maker")},${t("pipesExtended.country")},${t("pipesExtended.shape")},${t("pipesExtended.bowlMaterial")},${t("pipesExtended.stemMaterial")},${t("pipesExtended.length")} (mm),${t("pipesExtended.weight")} (g),${t("pipesExtended.chamberVolume")},${t("pipesExtended.condition")},${t("reports.purchasePrice")},${t("reports.estimatedValue")},${t("reports.yearMade")},${t("common.notes")}\n`;
     
     pipes.forEach(p => {
-      csv += `"${p.name || ''}","${p.maker || ''}","${p.country_of_origin || ''}","${p.shape || ''}","${p.bowl_material || ''}","${p.stem_material || ''}",${p.length_mm || ''},${p.weight_grams || ''},"${p.chamber_volume || ''}","${p.condition || ''}",${p.purchase_price || ''},${p.estimated_value || ''},"${p.year_made || ''}","${(p.notes || '').replace(/"/g, '""')}"\n`;
+      csv += [p.name,p.maker,p.country_of_origin,p.shape,p.bowl_material,p.stem_material,p.length_mm,p.weight_grams,p.chamber_volume,p.condition,p.purchase_price,p.estimated_value,p.year_made,p.notes].map(escapeCsvCell).join(',') + '\n';
     });
 
     return { csv, filename: `Pipe-Collection-${new Date().toISOString().split('T')[0]}.csv` };
   };
 
   const generatePipePDF = async () => {
-    const pipes = await fetchAllEntities(base44.entities.Pipe, { created_by: user?.email });
+    const pipes = await fetchAllEntities(base44.entities.Pipe, { created_by: user?.email }, 'id', 200, 200, undefined, { strict: true });
     const totalValue = pipes.reduce((sum, p) => sum + (p.estimated_value || 0), 0);
 
     let html = `<div style="font-family: Arial, sans-serif; padding: 40px; color: #1a1a1a;">
@@ -71,12 +71,12 @@ export default function CollectionReportExporter({ user }) {
 
     pipes.forEach(p => {
       html += `<div style="margin-bottom: 30px; border-bottom: 1px solid #ccc; padding-bottom: 20px;">
-        <h3 style="color: #1a1a1a; margin-bottom: 10px; font-weight: bold; font-size: 16px;">${p.name || t("reports.unnamedPipe")}</h3>
+        <h3 style="color: #1a1a1a; margin-bottom: 10px; font-weight: bold; font-size: 16px;">${escapeReportHtml(p.name || t("reports.unnamedPipe"))}</h3>
         <table style="width: 100%; border-collapse: collapse;">
-          <tr><td style="padding: 8px; width: 150px; font-weight: 600; color: #1a1a1a;"><strong>${t("pipesExtended.maker")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${p.maker || '-'}</td></tr>
-          <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("pipesExtended.shape")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${p.shape || '-'}</td></tr>
-          <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("reports.materials")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${p.bowl_material || '-'} / ${p.stem_material || '-'}</td></tr>
-          <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("pipesExtended.condition")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${p.condition || '-'}</td></tr>
+          <tr><td style="padding: 8px; width: 150px; font-weight: 600; color: #1a1a1a;"><strong>${t("pipesExtended.maker")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${escapeReportHtml(p.maker || '-')}</td></tr>
+          <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("pipesExtended.shape")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${escapeReportHtml(p.shape || '-')}</td></tr>
+          <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("reports.materials")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${escapeReportHtml(p.bowl_material || '-')} / ${escapeReportHtml(p.stem_material || '-')}</td></tr>
+          <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("pipesExtended.condition")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${escapeReportHtml(p.condition || '-')}</td></tr>
           <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("common.value")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 600;">${formatCurrency(p.estimated_value || 0)}</td></tr>
         </table>
       </div>`;
@@ -87,7 +87,7 @@ export default function CollectionReportExporter({ user }) {
   };
 
   const generateTobaccoCSV = async () => {
-    const blends = await fetchAllEntities(base44.entities.TobaccoBlend, { created_by: user?.email });
+    const blends = await fetchAllEntities(base44.entities.TobaccoBlend, { created_by: user?.email }, 'id', 200, 200, undefined, { strict: true });
     
     let csv = t("reports.tobaccoCollectionReportTitle") + "\n";
     csv += t("reports.generated") + `: ${formatDate(new Date(), 'short')}\n`;
@@ -100,14 +100,14 @@ export default function CollectionReportExporter({ user }) {
       const pouchOz = b.pouch_total_quantity_oz || 0;
       const totalOz = calculateTotalOzFromBlend(b);
       const cellarOz = calculateCellaredOzFromBlend(b);
-      csv += `"${b.name || ''}","${b.manufacturer || ''}","${b.blend_type || ''}","${b.cut || ''}","${b.strength || ''}","${b.room_note || ''}","${b.aging_potential || ''}",${b.rating || ''},${tinOz.toFixed(1)},${bulkOz.toFixed(1)},${pouchOz.toFixed(1)},${totalOz.toFixed(1)},${cellarOz.toFixed(1)},"${(b.notes || '').replace(/"/g, '""')}"\n`;
+      csv += [b.name,b.manufacturer,b.blend_type,b.cut,b.strength,b.room_note,b.aging_potential,b.rating,tinOz.toFixed(1),bulkOz.toFixed(1),pouchOz.toFixed(1),totalOz.toFixed(1),cellarOz.toFixed(1),b.notes].map(escapeCsvCell).join(',') + '\n';
     });
 
     return { csv, filename: `Tobacco-Collection-${new Date().toISOString().split('T')[0]}.csv` };
   };
 
   const generateTobaccoPDF = async () => {
-    const blends = await fetchAllEntities(base44.entities.TobaccoBlend, { created_by: user?.email });
+    const blends = await fetchAllEntities(base44.entities.TobaccoBlend, { created_by: user?.email }, 'id', 200, 200, undefined, { strict: true });
 
     let html = `<div style="font-family: Arial, sans-serif; padding: 40px; color: #1a1a1a;">
       <h1 style="color: #0a0a0a; font-weight: bold; font-size: 28px;">${t("reports.tobaccoCollectionReportTitle")}</h1>
@@ -119,14 +119,14 @@ export default function CollectionReportExporter({ user }) {
       const totalOz = calculateTotalOzFromBlend(b);
       const cellaredOz = calculateCellaredOzFromBlend(b);
       html += `<div style="margin-bottom: 30px; border-bottom: 1px solid #ccc; padding-bottom: 20px;">
-        <h3 style="color: #1a1a1a; margin-bottom: 10px; font-weight: bold; font-size: 16px;">${b.name || t("reports.unnamedBlend")}</h3>
+        <h3 style="color: #1a1a1a; margin-bottom: 10px; font-weight: bold; font-size: 16px;">${escapeReportHtml(b.name || t("reports.unnamedBlend"))}</h3>
         <table style="width: 100%; border-collapse: collapse;">
-          <tr><td style="padding: 8px; width: 150px; font-weight: 600; color: #1a1a1a;"><strong>${t("tobaccoExtended.manufacturer")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${b.manufacturer || '-'}</td></tr>
-          <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("common.type")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${b.blend_type || '-'}</td></tr>
-          <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("tobaccoExtended.strength")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${b.strength || '-'}</td></tr>
+          <tr><td style="padding: 8px; width: 150px; font-weight: 600; color: #1a1a1a;"><strong>${t("tobaccoExtended.manufacturer")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${escapeReportHtml(b.manufacturer || '-')}</td></tr>
+          <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("common.type")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${escapeReportHtml(b.blend_type || '-')}</td></tr>
+          <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("tobaccoExtended.strength")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${escapeReportHtml(b.strength || '-')}</td></tr>
           <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("reports.totalQuantity")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${formatWeight(totalOz, 'oz')}</td></tr>
           <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("reports.cellared")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${formatWeight(cellaredOz, 'oz')}</td></tr>
-          <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("common.rating")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${b.rating || '-'} / 5</td></tr>
+          <tr><td style="padding: 8px; font-weight: 600; color: #1a1a1a;"><strong>${t("common.rating")}:</strong></td><td style="padding: 8px; color: #1a1a1a; font-weight: 500;">${escapeReportHtml(b.rating || '-')} / 5</td></tr>
         </table>
       </div>`;
     });
@@ -136,25 +136,25 @@ export default function CollectionReportExporter({ user }) {
   };
 
   const generateInsuranceCSV = async () => {
-    const pipes = await fetchAllEntities(base44.entities.Pipe, { created_by: user?.email });
+    const pipes = await fetchAllEntities(base44.entities.Pipe, { created_by: user?.email }, 'id', 200, 200, undefined, { strict: true });
     const totalValue = pipes.reduce((sum, p) => sum + (p.estimated_value || 0), 0);
     
     let csv = t("reports.insuranceValuationReport") + "\n";
     csv += t("reports.generated") + `: ${formatDate(new Date(), 'short')}\n`;
-    csv += t("reports.owner") + `: ${user?.full_name || user?.email}\n`;
+    csv += [t("reports.owner"),user?.full_name || user?.email].map(escapeCsvCell).join(",") + "\n";
     csv += t("reports.totalCollectionValue") + `: ${formatCurrency(totalValue)}\n\n`;
     csv += `${t("reports.item")},${t("pipesExtended.maker")},${t("reports.year")},${t("pipesExtended.condition")},${t("reports.purchaseDate")},${t("reports.purchasePrice")},${t("reports.currentValue")},${t("common.description")}\n`;
     
     pipes.forEach(p => {
-      csv += `"${p.name || ''}","${p.maker || ''}","${p.year_made || ''}","${p.condition || ''}","${p.created_date ? formatDate(new Date(p.created_date), 'short') : ''}",${p.purchase_price || ''},${p.estimated_value || ''},"${p.shape || ''} ${t("reports.pipe")}, ${p.bowl_material || ''} ${t("reports.bowl")}, ${p.stem_material || ''} ${t("reports.stem")}"\n`;
+      csv += [p.name,p.maker,p.year_made,p.condition,p.purchase_date ? formatDate(new Date(p.purchase_date), 'short') : '',p.purchase_price,p.estimated_value,[p.shape,t('reports.pipe'),p.bowl_material,t('reports.bowl'),p.stem_material,t('reports.stem')].filter(Boolean).join(' ')].map(escapeCsvCell).join(',') + '\n';
     });
 
     return { csv, filename: `Insurance-Report-${new Date().toISOString().split('T')[0]}.csv` };
   };
 
   const generateInsurancePDF = async () => {
-    const pipes = await fetchAllEntities(base44.entities.Pipe, { created_by: user?.email });
-    const blends = await fetchAllEntities(base44.entities.TobaccoBlend, { created_by: user?.email });
+    const pipes = await fetchAllEntities(base44.entities.Pipe, { created_by: user?.email }, 'id', 200, 200, undefined, { strict: true });
+    const blends = await fetchAllEntities(base44.entities.TobaccoBlend, { created_by: user?.email }, 'id', 200, 200, undefined, { strict: true });
     const totalPipesValue = pipes.reduce((sum, p) => sum + (p.estimated_value || 0), 0);
     const totalBlendsValue = blends.reduce((sum, b) => sum + (b.manual_market_value || b.ai_estimated_value || 0), 0);
     const totalValue = totalPipesValue + totalBlendsValue;
@@ -162,42 +162,42 @@ export default function CollectionReportExporter({ user }) {
     let html = `<div style="font-family: Arial, sans-serif; padding: 20px 30px; color: #1a1a1a;">
       <h1 style="color: #0a0a0a; font-weight: bold; font-size: 24px; margin: 0 0 10px 0;">${t("reports.insuranceValuationReport")}</h1>
       <p style="color: #1a1a1a; font-weight: 600; margin: 4px 0;"><strong>${t("reports.generated")}:</strong> ${formatDate(new Date(), 'short')}</p>
-      <p style="color: #1a1a1a; font-weight: 600; margin: 4px 0;"><strong>${t("reports.owner")}:</strong> ${user?.full_name || user?.email}</p>
+      <p style="color: #1a1a1a; font-weight: 600; margin: 4px 0;"><strong>${t("reports.owner")}:</strong> ${escapeReportHtml(user?.full_name || user?.email)}</p>
       <p style="color: #1a1a1a; font-weight: 600; margin: 4px 0;"><strong>${t("reports.totalCollectionValue")}:</strong> $${(totalValue || 0).toFixed(2)}</p>
       <hr style="margin: 12px 0;">
       <p style="font-style: italic; color: #333333; font-weight: 500; margin: 8px 0; font-size: 13px;">${t("reports.insuranceReportDesc")}</p>`;
 
     pipes.forEach(p => {
       html += `<div style="margin-bottom: 12px; border: 1px solid #ddd; padding: 12px; page-break-inside: avoid; break-inside: avoid;">
-        <h3 style="color: #0a0a0a; font-weight: bold; font-size: 14px; margin: 0 0 8px 0;">${p.name || t("reports.unnamed")}</h3>
+        <h3 style="color: #0a0a0a; font-weight: bold; font-size: 14px; margin: 0 0 8px 0;">${escapeReportHtml(p.name || t("reports.unnamed"))}</h3>
         
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; font-size: 12px;">
           <div>
-            <p style="color: #1a1a1a; font-weight: 600; margin: 3px 0;"><strong>${t("pipesExtended.maker")}:</strong> ${p.maker || '-'}</p>
-            <p style="color: #1a1a1a; font-weight: 600; margin: 3px 0;"><strong>${t("pipesExtended.shape")}:</strong> ${p.shape || '-'}</p>
-            <p style="color: #1a1a1a; font-weight: 600; margin: 3px 0;"><strong>${t("pipesExtended.condition")}:</strong> ${p.condition || '-'}</p>
+            <p style="color: #1a1a1a; font-weight: 600; margin: 3px 0;"><strong>${t("pipesExtended.maker")}:</strong> ${escapeReportHtml(p.maker || '-')}</p>
+            <p style="color: #1a1a1a; font-weight: 600; margin: 3px 0;"><strong>${t("pipesExtended.shape")}:</strong> ${escapeReportHtml(p.shape || '-')}</p>
+            <p style="color: #1a1a1a; font-weight: 600; margin: 3px 0;"><strong>${t("pipesExtended.condition")}:</strong> ${escapeReportHtml(p.condition || '-')}</p>
             <p style="color: #1a1a1a; font-weight: 600; margin: 3px 0;"><strong>${t("common.value")}:</strong> $${(p.estimated_value || 0).toFixed(2)}</p>
           </div>
           <div>
             <p style="color: #1a1a1a; font-weight: 600; margin: 3px 0;"><strong>${t("pipesExtended.length")}:</strong> ${p.length_mm ? (p.length_mm).toFixed(2) : '-'} mm</p>
             <p style="color: #1a1a1a; font-weight: 600; margin: 3px 0;"><strong>${t("pipesExtended.weight")}:</strong> ${p.weight_grams ? (p.weight_grams).toFixed(2) : '-'} g</p>
-            <p style="color: #1a1a1a; font-weight: 600; margin: 3px 0;"><strong>${t("reports.yearMade")}:</strong> ${p.year_made || '-'}</p>
+            <p style="color: #1a1a1a; font-weight: 600; margin: 3px 0;"><strong>${t("reports.yearMade")}:</strong> ${escapeReportHtml(p.year_made || '-')}</p>
           </div>
         </div>
 
-        ${p.photos && p.photos.length > 0 ? `
+        ${reportImageSource(p.photos?.[0]) ? `
         <div style="margin-bottom: 8px;">
-          <img src="${p.photos[0]}" style="width: 100%; object-fit: contain; max-height: 180px; border: 1px solid #ddd; border-radius: 3px;" />
+          <img src="${reportImageSource(p.photos?.[0])}" style="width: 100%; object-fit: contain; max-height: 180px; border: 1px solid #ddd; border-radius: 3px;" />
         </div>
         ` : ''}
 
-        ${p.stamping_photos && p.stamping_photos.length > 0 ? `
+        ${reportImageSource(p.stamping_photos?.[0]) ? `
         <div style="margin-bottom: 8px;">
-          <img src="${p.stamping_photos[0]}" style="width: 100%; object-fit: contain; max-height: 120px; border: 1px solid #ddd; border-radius: 3px;" />
+          <img src="${reportImageSource(p.stamping_photos?.[0])}" style="width: 100%; object-fit: contain; max-height: 120px; border: 1px solid #ddd; border-radius: 3px;" />
         </div>
         ` : ''}
-        ${p.stamping ? `<p style="color: #1a1a1a; font-weight: 600; margin: 3px 0; font-size: 11px;"><strong>Stamping:</strong> ${p.stamping}</p>` : ''}
-        ${p.notes ? `<p style="color: #1a1a1a; margin: 3px 0; font-size: 11px;">${p.notes.substring(0, 100)}${p.notes.length > 100 ? '...' : ''}</p>` : ''}
+        ${p.stamping ? `<p style="color: #1a1a1a; font-weight: 600; margin: 3px 0; font-size: 11px;"><strong>Stamping:</strong> ${escapeReportHtml(p.stamping)}</p>` : ''}
+        ${p.notes ? `<p style="color: #1a1a1a; margin: 3px 0; font-size: 11px;">${escapeReportHtml(p.notes.substring(0, 100))}${p.notes.length > 100 ? '...' : ''}</p>` : ''}
       </div>`;
     });
 
@@ -221,8 +221,8 @@ export default function CollectionReportExporter({ user }) {
         const age = b.tin_cellared_date ? Math.floor((new Date() - new Date(b.tin_cellared_date)) / (1000 * 60 * 60 * 24 * 365)) : (b.bulk_cellared_date ? Math.floor((new Date() - new Date(b.bulk_cellared_date)) / (1000 * 60 * 60 * 24 * 365)) : null);
         
         html += `<tr style="border-bottom: 1px solid #ddd;">
-          <td style="border: 1px solid #ddd; padding: 4px; text-align: center;">${b.logo ? `<img src="${b.logo}" style="width: 50px; height: 40px; object-fit: contain;" />` : '-'}</td>
-          <td style="border: 1px solid #ddd; padding: 4px; color: #1a1a1a;">${b.name || '-'}</td>
+          <td style="border: 1px solid #ddd; padding: 4px; text-align: center;">${reportImageSource(b.logo) ? `<img src="${reportImageSource(b.logo)}" style="width: 50px; height: 40px; object-fit: contain;" />` : '-'}</td>
+          <td style="border: 1px solid #ddd; padding: 4px; color: #1a1a1a;">${escapeReportHtml(b.name || '-')}</td>
           <td style="border: 1px solid #ddd; padding: 4px; text-align: center; color: #1a1a1a;">${totalQty.toFixed(2)}</td>
           <td style="border: 1px solid #ddd; padding: 4px; text-align: center; color: #1a1a1a;">${age !== null ? age + ' yr' : '-'}</td>
           <td style="border: 1px solid #ddd; padding: 4px; text-align: right; color: #1a1a1a; font-weight: 600;">$${(blendValue).toFixed(2)}</td>
@@ -238,9 +238,9 @@ export default function CollectionReportExporter({ user }) {
 
   const generateStatsCSV = async () => {
     const [pipes, blends, logs] = await Promise.all([
-      fetchAllEntities(base44.entities.Pipe, { created_by: user?.email }),
-      fetchAllEntities(base44.entities.TobaccoBlend, { created_by: user?.email }),
-      base44.entities.SmokingLog.filter({ created_by: user?.email }, '-date', MAX_REPORT_LOGS)
+      fetchAllEntities(base44.entities.Pipe, { created_by: user?.email }, 'id', 200, 200, undefined, { strict: true }),
+      fetchAllEntities(base44.entities.TobaccoBlend, { created_by: user?.email }, 'id', 200, 200, undefined, { strict: true }),
+      fetchAllEntities(base44.entities.SmokingLog, { created_by: user?.email }, '-date', 200, 200, undefined, { strict: true })
     ]);
 
     const totalValue = pipes.reduce((sum, p) => sum + (p.estimated_value || 0), 0);
@@ -266,9 +266,9 @@ export default function CollectionReportExporter({ user }) {
 
   const generateStatsPDF = async () => {
     const [pipes, blends, logs] = await Promise.all([
-      fetchAllEntities(base44.entities.Pipe, { created_by: user?.email }),
-      fetchAllEntities(base44.entities.TobaccoBlend, { created_by: user?.email }),
-      base44.entities.SmokingLog.filter({ created_by: user?.email }, '-date', MAX_REPORT_LOGS)
+      fetchAllEntities(base44.entities.Pipe, { created_by: user?.email }, 'id', 200, 200, undefined, { strict: true }),
+      fetchAllEntities(base44.entities.TobaccoBlend, { created_by: user?.email }, 'id', 200, 200, undefined, { strict: true }),
+      fetchAllEntities(base44.entities.SmokingLog, { created_by: user?.email }, '-date', 200, 200, undefined, { strict: true })
     ]);
 
     const totalValue = pipes.reduce((sum, p) => sum + (p.estimated_value || 0), 0);
@@ -303,7 +303,7 @@ export default function CollectionReportExporter({ user }) {
   };
 
   const downloadCSV = (csv, filename) => {
-    const blob = new Blob([csv], { type: 'text/csv' });
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     downloadBlob(blob, filename);
     toast.success(t("reports.csvDownloaded"));
   };

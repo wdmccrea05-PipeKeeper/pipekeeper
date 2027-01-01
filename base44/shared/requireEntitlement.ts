@@ -44,6 +44,10 @@ function subscriptionGrantsPaidAccess(subscription) {
     return isSubscriptionInGracePeriod(subscription);
   }
   
+  if (status === "canceled" || status === "cancelled") {
+    const end = Date.parse(subscription.current_period_end || "");
+    return Number.isFinite(end) && Date.now() < end;
+  }
   return false;
 }
 
@@ -126,6 +130,8 @@ export async function requireEntitlement(req, requiredTier = "paid") {
     return { ok: false, status: 401, error: "UNAUTHENTICATED" };
   }
 
+  const role = String(me.role || "").toLowerCase();
+  if (role === "admin" || role === "owner" || me.is_admin === true) return { ok: true, me, source: "administrator" };
   const email = normEmail(me.email);
 
   // Complimentary Pro access: the 7-day welcome window grants the same backend
@@ -136,6 +142,10 @@ export async function requireEntitlement(req, requiredTier = "paid") {
     trialUserRecord = Array.isArray(rows) ? rows[0] : null;
   } catch { /* non-fatal */ }
 
+  const account = trialUserRecord || me;
+  if (account.isFoundingMember === true || account.legacy_broad_module_access === true) {
+    return { ok: true, me, source: "grandfathered" };
+  }
   const proTrial = resolveProTrial(trialUserRecord || me);
   if (proTrial.active) {
     return { ok: true, me, source: "complimentary_pro", trialEndsAt: proTrial.endsAt };

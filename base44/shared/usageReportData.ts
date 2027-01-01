@@ -38,7 +38,7 @@ export async function readUsageReportLogs(entity: any, user: {id:string,email:st
       }
       skip += page.length;
     }
-    if (!complete) throw new Error('Report history exceeded the safe page limit. Narrow the date range or use inventory export.');
+    if (!complete) throw new Error('Report history exceeded the safe page limit. Contact support for a complete history export.');
   }
   return [...records.values()].filter(row=>{
     const time=Date.parse(row.date);
