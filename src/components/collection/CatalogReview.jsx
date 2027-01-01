@@ -1,3 +1,4 @@
+import {reconcileRecordedCatalogAudits} from '@/lib/collection/catalogAuditReconcile';
 import React, {useEffect,useRef,useState,useMemo} from 'react';
 import {FileCheck2, Loader2, Zap} from 'lucide-react';
 import {base44} from '@/api/base44Client';
@@ -33,6 +34,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
   const [approved,setApproved]=useState(false);
   const [outcomes,setOutcomes]=useState(null);
   const [remotePending,setRemotePending]=useState(null);
+  const [recovery,setRecovery]=useState(null);
   const snapshotGeneration=useRef(0);
   const [check,setCheck]=useState(()=>loadCatalogCheck(storage(),account));
   const busyRef=useRef(false);
@@ -129,6 +131,13 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
     setBusy(false);
     if(report.saved)void client.invalidateQueries();
   };
+  const reconcile=async()=>{
+    if(busyRef.current)return;
+    busyRef.current=true;setBusy(true);setRecovery(null);
+    try{const report=await reconcileRecordedCatalogAudits(base44,account);if(isCurrent())setRecovery(report);}
+    catch{if(isCurrent())setRecovery({error:true});}
+    finally{busyRef.current=false;if(isCurrent())setBusy(false);}
+  };
   const exactCount=proposals.filter(p=>p.identity==='exact'&&p.rows.length).length;
   return <>
     {target?<Button variant="outline" size="sm" className="gap-2 min-h-10" onClick={()=>toggleOpen(true)}>
@@ -187,6 +196,12 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
           <label className="flex gap-3 text-sm items-start"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#c69a54]" checked={approved} disabled={busy} onChange={e=>setApproved(e.target.checked)}/>{t('catalogReview.approval')}</label>
           <Button className="w-full min-h-11 whitespace-normal" disabled={busy||!approved} onClick={apply}>{t('catalogReview.apply',{count:fieldCount,records:chosen.length})}</Button>
         </div>}
+        {!target&&schedule&&base44.entities?.CatalogAuditIntent&&<details className="rounded-lg border border-[#b48c4b]/30 p-3 text-sm">
+          <summary className="cursor-pointer">{t('catalogRecovery.title')}</summary>
+          <p className="my-2">{t('catalogRecovery.description')}</p>
+          <Button disabled={busy} variant="outline" onClick={reconcile}>{t('catalogRecovery.check')}</Button>
+          {recovery&&<p role="status" className="mt-2">{recovery.error?t('catalogRecovery.failed'):t('catalogRecovery.result',recovery)}</p>}
+        </details>}
         {outcomes&&<div role="status" className="rounded-lg border border-[#b48c4b]/35 p-3 text-sm space-y-2">
           <p>{t('catalogReview.outcome',{saved:outcomes.saved,failed:outcomes.failed})}</p>
           {outcomes.audit>0&&<p className="text-[#edcb8f]">{t('catalogReview.auditWarning',{count:outcomes.audit})}</p>}
