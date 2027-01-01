@@ -516,3 +516,16 @@ it('retains edition identity in estate, photographic and provenance inventories'
   expect(model.rows.map(r=>r.scarcity)).toEqual(['Limited: 16 of 125','Unique (1 of 1)']);
  }
 });
+
+it('exports replacement estimates, appraisal support and next steps in landscape insurance reports',async()=>{
+ const items=buildValuationItems({pipes:[{id:'b',name:'Brigham',production_classification:'limited',edition_number:16,edition_size:125}]});
+ const valuations=[{id:'v',record_entity:'Pipe',record_id:'b',kind:'replacement_value',currency:'USD',amount:432,valuation_date:'2026-12-01'}];
+ const model=buildValuationReport('insurance_inventory',{items,valuations,ownerLabel:'Collector with a long owner name who wants to document a numbered limited edition'});
+ expect(model.columns.map(c=>c.key)).toEqual(expect.arrayContaining(['replacement','appraiser','review']));
+ expect(model.rows[0]).toMatchObject({replacement:432,appraisal:null,review:'Review valuation evidence'});
+ expect(buildReportCsv(model)).toContain('432');
+ const {buildValuationReportPdf}=await import('../lib/valuation/valuationReportPdf.js');
+ const pdf=buildValuationReportPdf(model);
+ expect(pdf.internal.pageSize.getWidth()).toBeGreaterThan(pdf.internal.pageSize.getHeight());
+ expect(pdf.output()).toContain('432.00');
+});

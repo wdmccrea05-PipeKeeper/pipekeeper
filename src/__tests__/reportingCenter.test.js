@@ -405,3 +405,39 @@ describe("expanded report intelligence and export fidelity", () => {
     }
   });
 });
+
+describe("insurance decision evidence across modules and exports",()=>{
+  const data={
+    pipes:[
+      {id:"b",name:"Brigham",production_classification:"limited",edition_size:125,edition_number:16},
+      {id:"m",name:"Maple Leaf",production_classification:"unique",edition_size:1,edition_number:1},
+      {id:"s",name:"Standard",production_classification:"standard"},
+    ],
+    bottles:[{id:"b",name:"Different record with same id"}],
+    valuations:[
+      {id:"1",record_entity:"Pipe",record_id:"b",kind:"replacement_value",amount:200,currency:"USD",valuation_date:"2026-01-01"},
+      {id:"2",record_entity:"Pipe",record_id:"b",kind:"appraisal",source_type:"ai_estimate",amount:5000,currency:"USD",valuation_date:"2026-01-02"},
+      {id:"3",record_entity:"Bottle",record_id:"b",kind:"appraisal",source_type:"appraiser",amount:100,currency:"USD",valuation_date:"2026-01-03",documents:[{id:"document"}]},
+    ]
+  };
+  it("retains edition evidence, differentiates replacement and appraisal, and excludes AI or other-module appraisals",()=>{
+    const report=runReport("insurance",contextFor({data}));
+    const risk=report.tables.find(t=>t.id==="scarcity");
+    expect(risk.rows.map(row=>row.scarcity)).toEqual(["Unique (1 of 1)","Limited: 16 of 125"]);
+    expect(risk.rows[0].difficulty).toBe("Irreplaceable");
+    expect(risk.rows[1].difficulty).toBe("Hard");
+    const schedule=report.tables.find(t=>t.id==="schedule");
+    expect(schedule.rows.find(row=>row.name==="Brigham")).toMatchObject({replacement:200,appraisal:null,appraisalDocuments:0});
+    expect(schedule.rows.find(row=>row.name==="Different record with same id")).toMatchObject({appraisal:100,appraisalDocuments:1});
+    expect(schedule.rows.find(row=>row.name==="Standard").scarcity).toBe("Standard production");
+    expect(report.recommendations.some(row=>row.title==="Protect irreplaceable records")).toBe(true);
+    expect(buildReportCsv(report)).toContain("Limited: 16 of 125");
+    expect(createReportPdf(report).getNumberOfPages()).toBeGreaterThan(0);
+  });
+  it("preserves the complete schedule in insurance PDFs",()=>{
+    const report=runReport("insurance",contextFor({ data:{pipes:Array.from({length:205},(_,i)=>({id:String(i),name:i===204?"Last insurance record":"Pipe "+i}))} }));
+    const text=createReportPdf(report).output();
+    expect(text).toContain("Last insurance");
+    expect(text).not.toContain("Showing 200 of");
+  });
+});

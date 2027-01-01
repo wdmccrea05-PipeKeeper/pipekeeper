@@ -9,11 +9,11 @@
  */
 import jsPDF from 'jspdf';
 
-const PAGE_W = 210;
-const PAGE_H = 297;
 const MARGIN = 14;
-const CONTENT_W = PAGE_W - MARGIN * 2;
-const BOTTOM = PAGE_H - 22;
+const pageW=doc=>doc.internal.pageSize.getWidth();
+const pageH=doc=>doc.internal.pageSize.getHeight();
+const contentW=doc=>pageW(doc)-MARGIN*2;
+const bottom=doc=>pageH(doc)-23;
 
 const INK = [28, 24, 20];
 const MUTED = [110, 102, 92];
@@ -44,162 +44,141 @@ function totalValue(total) {
 function pageFooter(doc, page, totalPages, model) {
   doc.setDrawColor(...RULE);
   doc.setLineWidth(0.2);
-  doc.line(MARGIN, PAGE_H - 16, PAGE_W - MARGIN, PAGE_H - 16);
+  doc.line(MARGIN, pageH(doc) - 16, pageW(doc) - MARGIN, pageH(doc) - 16);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.4);
   doc.setTextColor(...MUTED);
   const note = (model.disclosures || [])[0] || '';
-  doc.text(doc.splitTextToSize(note, CONTENT_W - 24), MARGIN, PAGE_H - 13);
-  doc.text(`Page ${page} of ${totalPages}`, PAGE_W - MARGIN, PAGE_H - 6, { align: 'right' });
-  doc.text(model.owner || '', MARGIN, PAGE_H - 6);
+  doc.text(doc.splitTextToSize(note, contentW(doc) - 24), MARGIN, pageH(doc) - 13);
+  doc.text(`Page ${page} of ${totalPages}`, pageW(doc) - MARGIN, pageH(doc) - 6, { align: 'right' });
+  doc.text(model.owner || '', MARGIN, pageH(doc) - 6);
 }
 
 function header(doc, model) {
   let y = MARGIN;
   doc.setFillColor(...INK);
-  doc.rect(0, 0, PAGE_W, 4, 'F');
-
+  doc.rect(0, 0, pageW(doc), 4, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
   doc.setTextColor(...INK);
-  doc.text(model.title, MARGIN, y + 6);
-
-  doc.setFont('helvetica', 'normal');
+  const title=doc.splitTextToSize(model.title||'Collection report',contentW(doc));
+  doc.text(title,MARGIN,y+5);
+  y+=title.length*6+4;
+  doc.setFont('helvetica','normal');
   doc.setFontSize(8);
   doc.setTextColor(...MUTED);
-  if (model.purpose) doc.text(doc.splitTextToSize(model.purpose, CONTENT_W), MARGIN, y + 12);
-
-  const generated = model.generatedAt ? new Date(model.generatedAt).toISOString().slice(0, 10) : '';
-  doc.setFontSize(7.4);
-  doc.text(`Generated ${generated}`, PAGE_W - MARGIN, y + 6, { align: 'right' });
-  doc.text(model.owner || '', PAGE_W - MARGIN, y + 10, { align: 'right' });
-
-  y += 18;
-  doc.setFontSize(7);
-  doc.setTextColor(...MUTED);
-  const attribution = doc.splitTextToSize(model.attribution || '', CONTENT_W);
-  doc.text(attribution, MARGIN, y);
-  y += attribution.length * 3 + 3;
-
-  if (model.note) {
-    const note = doc.splitTextToSize(model.note, CONTENT_W);
-    doc.text(note, MARGIN, y);
-    y += note.length * 3 + 2;
+  const generated=model.generatedAt?new Date(model.generatedAt).toISOString().slice(0,10):'';
+  const meta=doc.splitTextToSize('Generated '+generated+' | '+(model.owner||''),contentW(doc));
+  doc.text(meta,MARGIN,y);y+=meta.length*3.7+2;
+  for(const text of [model.purpose,model.attribution,model.note].filter(Boolean)){
+    const lines=doc.splitTextToSize(text,contentW(doc));
+    doc.text(lines,MARGIN,y);
+    y+=lines.length*3.5+2;
   }
+  return y+2;
+}
 
-  return y;
+function widths(doc,columns) {
+  const sum=columns.reduce((n,column)=>n+(column.width||1),0);
+  return columns.map(column=>(column.width||1)/sum*contentW(doc));
 }
 
 function drawTableHeader(doc, columns, y) {
-  const totalWidth = columns.reduce((sum, column) => sum + (column.width || 1), 0);
-  let x = MARGIN;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7);
+  const sizes=widths(doc,columns);
+  let x=MARGIN;
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(8);
   doc.setTextColor(...GOLD);
-  columns.forEach((column) => {
-    const width = (column.width / totalWidth) * CONTENT_W;
-    doc.text(column.label.toUpperCase(), x, y, { maxWidth: width - 1 });
-    x += width;
+  const cells=columns.map((column,index)=>doc.splitTextToSize(column.label,sizes[index]-2));
+  const height=Math.max(1,...cells.map(cell=>cell.length))*3.4+2;
+  doc.setFillColor(246,243,237);
+  doc.rect(MARGIN,y-3,contentW(doc),height,'F');
+  cells.forEach((lines,index)=>{
+    doc.text(lines,x+1,y);
+    x+=sizes[index];
   });
-  doc.setDrawColor(...RULE);
-  doc.line(MARGIN, y + 1.6, PAGE_W - MARGIN, y + 1.6);
-  return y + 4.6;
+  return y+height+1;
 }
 
-function drawRow(doc, columns, row, y) {
-  const totalWidth = columns.reduce((sum, column) => sum + (column.width || 1), 0);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
-  doc.setTextColor(...INK);
-
-  let x = MARGIN;
-  let lines = 1;
-  columns.forEach((column) => {
-    const width = (column.width / totalWidth) * CONTENT_W;
-    const text = doc.splitTextToSize(cellValue(row, column), width - 1.6);
-    lines = Math.max(lines, text.length);
-    const align = column.align === 'right' ? 'right' : 'left';
-    doc.text(text, align === 'right' ? x + width - 1 : x, y, { align });
-    x += width;
-  });
-
-  return y + lines * 3 + 1.6;
+/** Split tall cells across pages instead of clipping or drawing over the footer. */
+function drawRows(doc,model,columns,y) {
+  const sizes=widths(doc,columns);
+  const nextPage=()=>{doc.addPage();y=drawTableHeader(doc,columns,header(doc,model));};
+  y=drawTableHeader(doc,columns,y);
+  for(const row of model.rows){
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(8);
+    const cells=columns.map((column,index)=>doc.splitTextToSize(cellValue(row,column),sizes[index]-2));
+    const count=Math.max(1,...cells.map(cell=>cell.length));
+    if(count*3.5+2<=bottom(doc)-65 && y+count*3.5+2>bottom(doc))nextPage();
+    let offset=0;
+    while(offset<count){
+      const available=Math.floor((bottom(doc)-y-2)/3.5);
+      if(available<1){nextPage();continue;}
+      const take=Math.min(available,count-offset);
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(8);
+      doc.setTextColor(...INK);
+      let x=MARGIN;
+      cells.forEach((lines,index)=>{
+        const part=lines.slice(offset,offset+take);
+        const align=columns[index].align==='right'?'right':'left';
+        if(part.length)doc.text(part,align==='right'?x+sizes[index]-1:x+1,y,{align});
+        x+=sizes[index];
+      });
+      y+=take*3.5+2;
+      doc.setDrawColor(...RULE);
+      doc.line(MARGIN,y-2,pageW(doc)-MARGIN,y-2);
+      offset+=take;
+      if(offset<count)nextPage();
+    }
+  }
+  return y;
 }
 
 /** Render a report model to a jsPDF document. */
 export function buildValuationReportPdf(model = {}) {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-  const columns = model.columns || [];
-  let y = header(doc, model);
-  let page = 1;
+  const doc = new jsPDF({ unit:'mm',format:'a4',orientation:model.id==='insurance_inventory'?'landscape':'portrait' });
+  const columns=model.columns||[];
+  let y=header(doc,model);
+  const nextPage=()=>{doc.addPage();y=header(doc,model);};
+  const ensure=(height)=>{if(y+height>bottom(doc))nextPage();};
 
-  if (!model.rows || model.rows.length === 0) {
-    doc.setFont('helvetica', 'italic');
-    doc.setFontSize(9);
-    doc.setTextColor(...MUTED);
-    doc.text(model.emptyMessage || 'No records.', MARGIN, y + 4);
-  } else {
-    y = drawTableHeader(doc, columns, y);
-    model.rows.forEach((row) => {
-      doc.setFont('helvetica','normal');
-      doc.setFontSize(7);
-      const totalWidth=columns.reduce((sum,c)=>sum+(c.width||1),0);
-      const needed=Math.max(1,...columns.map(c=>doc.splitTextToSize(cellValue(row,c),(c.width||1)/totalWidth*CONTENT_W-1.6).length))*3+1.6;
-      if (y + needed > BOTTOM) {
-        doc.addPage();
-        page += 1;
-        y = header(doc, model);
-        y = drawTableHeader(doc, columns, y);
+  if(!model.rows?.length){
+    doc.setFont('helvetica','italic');doc.setFontSize(9);doc.setTextColor(...MUTED);
+    doc.text(model.emptyMessage||'No records.',MARGIN,y);y+=7;
+  }else if(columns.length){
+    y=drawRows(doc,model,columns,y);
+  }
+
+  if(model.totals?.length){
+    ensure(10);y+=4;
+    doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...INK);
+    doc.text('SUMMARY',MARGIN,y);y+=5;
+    for(const total of model.totals){
+      doc.setFont('helvetica','normal');doc.setFontSize(8);
+      const value=doc.splitTextToSize(totalValue(total),contentW(doc)*.29);
+      const label=doc.splitTextToSize(total.label,contentW(doc)*.67);
+      const h=Math.max(value.length,label.length)*3.5+2;
+      ensure(h);doc.setFont('helvetica','normal');doc.setFontSize(8);
+      doc.setTextColor(...MUTED);doc.text(label,MARGIN,y);
+      doc.setTextColor(...INK);doc.text(value,pageW(doc)-MARGIN,y,{align:'right'});y+=h;
+    }
+  }
+
+  if(model.disclosures?.length>1){
+    ensure(12);y+=4;
+    doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...GOLD);
+    doc.text('DISCLOSURES',MARGIN,y);y+=5;
+    for(const disclosure of model.disclosures.slice(1)){
+      doc.setFont('helvetica','normal');doc.setFontSize(8);
+      const lines=doc.splitTextToSize(disclosure,contentW(doc));
+      for(const line of lines){
+        ensure(4);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...MUTED);
+        doc.text(line,MARGIN,y);y+=3.5;
       }
-      y = drawRow(doc, columns, row, y);
-      doc.setDrawColor(240, 236, 230);
-      doc.line(MARGIN, y - 1.2, PAGE_W - MARGIN, y - 1.2);
-    });
-  }
-
-  if (model.totals && model.totals.length) {
-    if (y + model.totals.length * 5 + 10 > BOTTOM) {
-      doc.addPage();
-      page += 1;
-      y = header(doc, model);
+      y+=2;
     }
-    y += 4;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(...INK);
-    doc.text('SUMMARY', MARGIN, y);
-    y += 4;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.6);
-    model.totals.forEach((total) => {
-      doc.setTextColor(...MUTED);
-      doc.text(total.label, MARGIN, y);
-      doc.setTextColor(...INK);
-      doc.text(totalValue(total), PAGE_W - MARGIN, y, { align: 'right' });
-      y += 4.6;
-    });
-  }
-
-  if (model.disclosures && model.disclosures.length > 1) {
-    if (y + model.disclosures.length * 5 + 6 > BOTTOM) {
-      doc.addPage();
-      page += 1;
-      y = header(doc, model);
-    }
-    y += 4;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7);
-    doc.setTextColor(...GOLD);
-    doc.text('DISCLOSURES', MARGIN, y);
-    y += 3.4;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(6.6);
-    doc.setTextColor(...MUTED);
-    model.disclosures.slice(1).forEach((disclosure) => {
-      const lines = doc.splitTextToSize(disclosure, CONTENT_W);
-      doc.text(lines, MARGIN, y);
-      y += lines.length * 2.9 + 1.4;
-    });
   }
 
   const totalPages = doc.getNumberOfPages();
