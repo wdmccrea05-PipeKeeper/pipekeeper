@@ -1,1 +1,103 @@
-{"name":"CatalogAuditIntent","type":"object","description":"Private write-ahead evidence for an explicitly approved catalogue correction; never executable approval.","properties":{"owner_id":{"type":"string"},"record_kind":{"type":"string","enum":["pipe","blend","cigar","bottle","wine"]},"record_id":{"type":"string"},"before_revision":{"type":"string"},"saved_revision":{"type":"string"},"evidence":{"type":"string"},"status":{"type":"string","enum":["prepared","verified","recorded","uncertain"]}},"required":["owner_id","record_kind","record_id","before_revision","evidence","status"],"rls":{"read":{"created_by":"{{user.email}}","owner_id":"{{user.id}}"},"create":{"created_by":"{{user.email}}","owner_id":"{{user.id}}"},"update":{"created_by":"{{user.email}}","owner_id":"{{user.id}}"},"delete":{"created_by":"{{user.email}}","owner_id":"{{user.id}}"}}}
+{
+  "name": "CatalogAuditIntent",
+  "type": "object",
+  "description": "Private write-ahead evidence for an explicitly approved catalogue correction; never executable approval.",
+  "properties": {
+    "owner_id": {
+      "type": "string"
+    },
+    "record_kind": {
+      "type": "string",
+      "enum": [
+        "pipe",
+        "blend",
+        "cigar",
+        "bottle",
+        "wine"
+      ]
+    },
+    "record_id": {
+      "type": "string"
+    },
+    "before_revision": {
+      "type": "string"
+    },
+    "saved_revision": {
+      "type": "string"
+    },
+    "evidence": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "prepared",
+        "verified",
+        "recorded",
+        "uncertain"
+      ]
+    }
+  },
+  "required": [
+    "owner_id",
+    "record_kind",
+    "record_id",
+    "before_revision",
+    "evidence",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$and": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "data.owner_id": "{{user.id}}"
+        }
+      ]
+    },
+    "create": {
+      "$and": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "data.owner_id": "{{user.id}}"
+        }
+      ]
+    },
+    "update": {
+      "$and": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "data.owner_id": "{{user.id}}"
+        }
+      ]
+    },
+    "delete": {
+      "$and": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "data.owner_id": "{{user.id}}"
+        }
+      ]
+    }
+  }
+}
