@@ -1,3 +1,4 @@
+import { familyOf } from '@/lib/curator/specializationReview';
 /** Blend-first catalog coverage. Existing scores remain unchanged; historical
  * frequency is descriptive, never a ranking weight in this report. */
 import { compareCatalogScores, compareCatalogBlendRows, isCatalogComparisonEligible } from "@/lib/collection/catalogPairingScope";
@@ -20,7 +21,7 @@ const col=(key,label,format)=>({key,label,...(format?{format,align:'right'}:{})}
 const compare=(a,b)=>compareCatalogScores(a,b)||String(a.pipeName).localeCompare(String(b.pipeName))||String(a.pipeId).localeCompare(String(b.pipeId));
 const signature = (row,n=5)=>row.matches.slice(0,n).map(m=>String(m.blendId)).sort().join('|');
 const topSet = (rows,n=5)=>new Set(rows.flatMap(p=>p.matches.slice(0,n).map(m=>m.blendId)));
-const aromatic = v=>/\baromatics?\b/i.test(String(v))&&!/\bnon[- ]aromatic\b/i.test(String(v));
+const aromatic = v=>/\b(?:aromatics?|lakeland)\b/i.test(String(v))&&!/\bnon[- ]aromatic\b/i.test(String(v));
 const nonAromatic = v=>/\bnon[- ]aromatic\b/i.test(String(v));
 const safe = (labels,candidate)=>!((labels.some(nonAromatic)&&aromatic(candidate))||(labels.some(aromatic)&&!aromatic(candidate)));
 const eligible = isCatalogComparisonEligible;
@@ -95,7 +96,7 @@ export function analyzeBlendCoverage(ctx) {
   const scenarioBaselineVerified=complete&&assessed.every(p=>p.matches.every(m=>Number.isFinite(m.confidence)));
   const gapIds=new Set(rows.filter(r=>r.category==='Outside top five').map(r=>r.id));
   const eligibleBlends=blends.filter(b=>rows.some(r=>r.id===b.id&&r.score!=null)).map(b=>rawBlends.get(b.id)).filter(Boolean);
-  const gapFamilies=new Set(eligibleBlends.filter(b=>gapIds.has(b.id)||!baselineThree.has(b.id)).flatMap(b=>[b.blend_type,b.blend_family]).filter(valid).map(key));
+  const gapFamilies=new Set(eligibleBlends.filter(b=>gapIds.has(b.id)||!baselineThree.has(b.id)).map(familyOf).filter(valid).map(key));
   const goal=resolveSpecializationGoal(ctx.userProfile?.specialization_goal);
   const strategyItems=(ctx.items||[]).filter(i=>i.module==='pipe'||i.module==='tobacco').map(i=>({...i,raw:(i.module==='pipe'?rawPipes:rawBlends).get(i.id)})).filter(i=>i.raw&&(i.module==='pipe'||i.quantity>0)&&eligible(i.raw));
   const strategy=analyzePipeCoverage(strategyItems,{pairingChart:assessed},{complete:scenarioBaselineVerified});
@@ -115,7 +116,7 @@ export function analyzeBlendCoverage(ctx) {
       const pipe=rawPipes.get(p.pipeId);
       if(!pipe||!eligible(pipe)||!Array.isArray(pipe.focus)||conflictingPipeIds.has(pipe.id)){diagnostic.guarded++;continue;}
       const current=pipe.focus.filter(valid);
-      const catalogKeys=new Set(eligibleBlends.flatMap(b=>[b.blend_type,b.blend_family]).filter(valid).map(key));
+      const catalogKeys=new Set(eligibleBlends.map(familyOf).filter(valid).map(key));
       const shared=current.filter(v=>!nonAromatic(v)&&catalogKeys.has(key(v))&&current.filter(other=>key(other)===key(v)).length===1&&assessed.some(other=>other.pipeId!==p.pipeId&&catalogDesignations(rawPipes.get(other.pipeId)||{}).some(d=>d.key===key(v))));
       if(!current.length)shared.push(null);
       // Consider a narrowly scoped additional actual family, not only replacing the same label.
@@ -124,7 +125,7 @@ export function analyzeBlendCoverage(ctx) {
       const evidence=new Map();
       for(const b of eligibleBlends){
         const n=pairLog.get(pipe.id+':'+b.id)||0;
-        const family=b.blend_type||b.blend_family;
+        const family=familyOf(b);
         const strategyLane=[...strategyFamilies.values()].find(l=>l.blendIds.includes(b.id)&&l.candidates.some(c=>c.pipe.id===pipe.id&&c.undesignatedIds.includes(b.id)));
         if(valid(family)&&(gapFamilies.has(key(family))||n>0||strategyLane)&&!current.some(v=>key(v)===key(family))&&safe(current,family))evidence.set(family,(evidence.get(family)||0)+n);
       }
@@ -152,7 +153,7 @@ export function analyzeBlendCoverage(ctx) {
         if(!gained.length&&differentiation<=0&&topThreeReduction<=0){diagnostic.noGain++;continue;}
         const gainedRelevant=replacement.matches.slice(0,5).filter(m=>gained.includes(m.blendId)&&!conflictingBlendIds.has(m.blendId)&&m.score>=6&&(m.confidence??0)>=0.6);
         if(gainedRelevant.length!==gained.length){diagnostic.insufficient++;continue;}
-        const relevant=gained.length?gainedRelevant:replacement.matches.slice(0,5).filter(m=>{const b=rawBlends.get(m.blendId);return [b?.blend_type,b?.blend_family].some(v=>key(v)===key(family))&&!conflictingBlendIds.has(m.blendId)&&m.score>=6&&(m.confidence??0)>=0.6;});
+        const relevant=gained.length?gainedRelevant:replacement.matches.slice(0,5).filter(m=>{const b=rawBlends.get(m.blendId);return key(familyOf(b))===key(family)&&!conflictingBlendIds.has(m.blendId)&&m.score>=6&&(m.confidence??0)>=0.6;});
         if(!relevant.length){diagnostic.insufficient++;continue;}
         // Without linked history, require actual internal dimensions and documented taxonomy. Strong documented scenarios need explicit evidence verification.
         const physical=pipeCatalogProfile(pipe);
@@ -160,7 +161,7 @@ export function analyzeBlendCoverage(ctx) {
         const confidence=relevant.reduce((sum,m)=>sum+(m.confidence??0),0)/relevant.length;
         const fit=relevant.reduce((sum,m)=>sum+m.score/10,0)/relevant.length;
         const evidenceFit=(confidence+fit+Number(!!(physical.diameter&&physical.depth))+Number(logs>0))/4;
-        const familyIds=new Set(eligibleBlends.filter(b=>key(b.blend_type||b.blend_family)===key(family)).map(b=>b.id));
+        const familyIds=new Set(eligibleBlends.filter(b=>key(familyOf(b))===key(family)).map(b=>b.id));
         const pipeJournal=summarizeJournalEvidence(journal.filter(l=>l.pipe_id===pipe.id));
         const familyJournal=summarizeJournalEvidence(journal.filter(l=>l.pipe_id===pipe.id&&familyIds.has(l.blend_id)));
         const historyExplanation='Whole pipe history: '+journalEvidenceSentence(pipeJournal)+' Proposed '+family+' family: '+(familyJournal.logs?journalEvidenceSentence(familyJournal):'No linked journal entries for this proposed family. That does not mean the pipe has no other history.');
@@ -168,7 +169,7 @@ export function analyzeBlendCoverage(ctx) {
         const laneChanges=strategyAfter.lanes.map(l=>({lane:l,before:strategy.lanes.find(b=>b.dimension===l.dimension&&b.key===l.key)}));
         if(laneChanges.some(({lane,before})=>before&&before.designatedBlendIds.some(id=>!lane.designatedBlendIds.includes(id)))){diagnostic.loss++;continue;}
         const strategyGain=laneChanges.reduce((n,{lane,before})=>n+Math.max(0,lane.designatedCoverage-(before?.designatedCoverage||0)),0);
-        candidates.push({strategyGain,evidenceFit,differentiation,topThreeReduction,additionalThree,lossThree,id:pipe.id,name:pipe.name,from:current.join(', '),to:next.join(', '),next,expected:pipe.focus,family,logs,familyJournal,relevantBlendNames:relevant.map(m=>rawBlends.get(m.blendId)?.name||m.blendId),approvalEligible:logs>0&&!conflictingPipeIds.size&&!conflictingBlendIds.size,verificationEligible:!logs&&!conflictingPipeIds.size&&!conflictingBlendIds.size&&confidence>=0.8&&!!physical.diameter&&!!physical.depth&&valid(pipe.bowl_material)&&relevant.some(m=>{const b=rawBlends.get(m.blendId);return [b?.blend_type,b?.blend_family].some(v=>key(v)===key(family))&&valid(b?.cut)&&Array.isArray(b?.tobacco_components)&&b.tobacco_components.length>0;}),gained:gained.map(id=>rawBlends.get(id)?.name||id).join('; ')||'None — differentiation only',gain:gained.length,after:after.size,before:baseline.size,
+        candidates.push({strategyGain,evidenceFit,differentiation,topThreeReduction,additionalThree,lossThree,id:pipe.id,name:pipe.name,from:current.join(', '),to:next.join(', '),next,expected:pipe.focus,family,logs,familyJournal,relevantBlendNames:relevant.map(m=>rawBlends.get(m.blendId)?.name||m.blendId),approvalEligible:logs>0&&!conflictingPipeIds.size&&!conflictingBlendIds.size,verificationEligible:!logs&&!conflictingPipeIds.size&&!conflictingBlendIds.size&&confidence>=0.8&&!!physical.diameter&&!!physical.depth&&valid(pipe.bowl_material)&&relevant.some(m=>{const b=rawBlends.get(m.blendId);return key(familyOf(b))===key(family)&&valid(b?.cut)&&Array.isArray(b?.tobacco_components)&&b.tobacco_components.length>0;}),gained:gained.map(id=>rawBlends.get(id)?.name||id).join('; ')||'None — differentiation only',gain:gained.length,after:after.size,before:baseline.size,
           evidence:(logs?logs+' existing linked history record(s) for '+family:'Modeled-only catalog comparison; recorded chamber dimensions and blend characteristics; no linked history for the proposed family supports a change')+'; '+historyExplanation+' '+physical.description+'; mean modeled evidence confidence '+Math.round(confidence*100)+'%; '+differentiation+' net shared positions removed; no previously represented blend lost in this one-change model. Independent hypothetical, not a performance or use recommendation.'+(conflictingPipeIds.size||conflictingBlendIds.size?' Provisional baseline; resolve conflicting catalog evidence before approving a classification change.':'')});
       }
     }
