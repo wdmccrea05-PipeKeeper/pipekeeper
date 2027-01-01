@@ -12,18 +12,21 @@ export function validatePipeEdition(number,size,unique=false) {
 }
 /** Recorded production scarcity is distinct from the maker's ongoing activity. */
 export function pipeEditionEvidence(pipe={}) {
+  const classification=pipe.production_classification;
+  if(classification==='standard')return {limited:false,count:null,number:null,designation:null,reason:'',rarityFloor:0,difficulty:null};
+  if(classification==='unique')return {limited:true,count:1,number:1,designation:'1 of 1',reason:'Documented unique production (1 of 1)',rarityFloor:100,difficulty:'very_hard'};
   const raw=pipe.edition_size;
   const numeric=Number(raw);
-  const explicit=raw!=null&&raw!==''&&Number.isSafeInteger(numeric)&&numeric>0?numeric:null;
+  const explicit=(typeof raw==='number'||typeof raw==='string'&&/^\d+$/.test(raw.trim()))&&Number.isSafeInteger(numeric)&&numeric>0?numeric:null;
   const text=[pipe.notes,pipe.provenance_notes,pipe.stamping].filter(v=>typeof v==='string').join(' ');
   // Require an explicit production-count statement; never extract an arbitrary serial number.
   const match=text.match(/\b(?:limited(?: edition)? (?:to|of)|production run of|edition of|only)\s+([\d,]+)\s+(?:(?:individually\s+)?numbered\s+)?(?:pieces|pipes|examples|units)\b/i);
   const parsed=match?Number(match[1].replaceAll(',','')):null;
-  const unique=pipe.one_of_a_kind===true||pipe.is_one_of_a_kind===true;
-  const count=explicit|| (unique?1:null)||(Number.isSafeInteger(parsed)&&parsed>0?parsed:null);
+  const unique=classification!=='limited'&&(pipe.one_of_a_kind===true||pipe.is_one_of_a_kind===true||pipe.unique===true||pipe.commissioned===true||['one_off','one-off'].includes(pipe.production_type));
+  const count=(unique?1:null)||explicit||(Number.isSafeInteger(parsed)&&parsed>0?parsed:null);
   const status=String(pipe.production_status||'').toLowerCase();
   const type=String(pipe.production_type||'').toLowerCase();
-  const limited=Boolean(count||pipe.limited_run===true||pipe.is_limited_run===true||pipe.is_limited===true||/limited/.test(status)||/limited/.test(type)||/\blimited[- ]edition\b/i.test(text));
+  const limited=Boolean(classification==='limited'||count||pipe.limited_run===true||pipe.is_limited_run===true||pipe.is_limited===true||/limited/.test(status)||/limited/.test(type)||/\blimited[- ]edition\b/i.test(text));
   const rawNumber=pipe.edition_number;
   const number=Number.isSafeInteger(Number(rawNumber))&&Number(rawNumber)>0&&count&&Number(rawNumber)<=count?Number(rawNumber):unique&&count===1?1:null;
   const designation=number&&count?number+' of '+count:null;

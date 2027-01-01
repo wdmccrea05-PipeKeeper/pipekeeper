@@ -179,8 +179,7 @@ export function computePipeDifficulty(pipe = {}) {
 
   // Production type
   const prodType = (pipe.production_type || '').toLowerCase();
-  const isOneOff = !!(pipe.one_of_a_kind || pipe.is_one_of_a_kind || pipe.unique ||
-    pipe.commissioned || prodType === 'one_off' || prodType === 'one-off');
+  const isOneOff = pipeEditionEvidence(pipe).count===1;
   const isLimitedArtisan = prodType === 'limited_artisan_batch' || prodType === 'limited_artisan';
   const isArtisan = !!(pipe.is_custom || pipe.custom || pipe.artisan || pipe.is_handmade || pipe.handmade);
 

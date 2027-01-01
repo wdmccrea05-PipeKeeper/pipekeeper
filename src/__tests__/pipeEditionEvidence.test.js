@@ -43,3 +43,12 @@ it('does not allow an easy replacement override to erase documented scarcity',()
  expect(computePipeDifficulty(unique).score).toBe(100);
  expect(buildValuationSnapshot({...limited,replacement_difficulty_override:null,maker_status:'retired'},'pipekeeper').replacementDifficulty).toBe('very_hard');
 });
+
+it('honors explicit standard classification over legacy flags and notes',()=>{
+ const p={...pipe,production_classification:'standard',is_one_of_a_kind:true,limited_run:true,notes:'Limited to 125 pieces'};
+ expect(pipeEditionEvidence(p).limited).toBe(false);
+ expect(buildValuationSnapshot(p,'pipekeeper').replacementDifficulty).not.toBe('very_hard');
+ expect(computePipeDifficulty(p).score).toBeLessThan(65);
+ expect(pipeEditionEvidence({...p,production_classification:'unique'}).designation).toBe('1 of 1');
+ expect(pipeEditionEvidence({...pipe,edition_size:true}).limited).toBe(false);
+});

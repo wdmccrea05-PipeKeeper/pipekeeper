@@ -1,4 +1,4 @@
-import { validatePipeEdition } from '@/lib/valuation/pipeEditionEvidence';
+import { validatePipeEdition, pipeProductionCategory, pipeEditionEvidence } from '@/lib/valuation/pipeEditionEvidence';
 import RecordPhoto from '@/components/ui/RecordPhoto';
 import { MODULE_ASSETS } from '@/components/branding/moduleAssets';
 import { getHighlightPhotos } from '@/lib/images/getItemPhoto';
@@ -363,10 +363,10 @@ function EditPipeValuationModal({ pipe, onClose, onSaved }) {
     maker_status: pipe?.maker_status || '',
     production_type: pipe?.production_type || '',
     artisan_tier: pipe?.artisan_tier || '',
-    is_limited_run: !!(pipe?.limited_run || pipe?.is_limited_run || pipe?.edition_size),
-    edition_size: String(pipe?.edition_size || ''),
+    is_limited_run: pipeProductionCategory(pipe||{})==='limited',
+    edition_size: String(pipeEditionEvidence(pipe||{}).count||''),
     edition_number: String(pipe?.edition_number || ''),
-    one_of_a_kind: !!(pipe?.one_of_a_kind || pipe?.is_one_of_a_kind),
+    one_of_a_kind: pipeProductionCategory(pipe||{})==='unique',
     provenance_notes: pipe?.provenance_notes || '',
     replacement_difficulty_override: pipe?.replacement_difficulty_override || '',
     rarity_score_override: String(pipe?.rarity_score_override || ''),
@@ -381,6 +381,7 @@ function EditPipeValuationModal({ pipe, onClose, onSaved }) {
         maker_status: form.maker_status || null,
         production_type: form.production_type || null,
         artisan_tier: form.artisan_tier || null,
+        production_classification: form.one_of_a_kind?'unique':form.is_limited_run?'limited':'standard',
         limited_run: form.is_limited_run || !!form.edition_size || form.one_of_a_kind,
         ...validatePipeEdition(form.edition_number,form.edition_size,form.one_of_a_kind),
         one_of_a_kind: form.one_of_a_kind,

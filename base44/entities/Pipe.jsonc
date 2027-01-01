@@ -455,6 +455,11 @@
       "type": "boolean",
       "description": "Image verified by user"
     },
+    "production_classification": {
+      "type": "string",
+      "enum": ["standard", "limited", "unique"],
+      "description": "Explicit collector-selected production scarcity; independent of manufacturing method"
+    },
     "edition_number": {
       "type": "integer",
       "minimum": 1,

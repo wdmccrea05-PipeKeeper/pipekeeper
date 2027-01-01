@@ -255,7 +255,7 @@ export function computeStrategy(item, itemType, difficulty, costBasis, globalBen
   // Pipe strategy
   // ----------------------------------------------------------------------------
   if (type === 'pipe') {
-    const isOneOff       = !!(item.one_of_a_kind || item.is_one_of_a_kind || item.unique || item.commissioned);
+    const isOneOff       = pipeEditionEvidence(item).count===1;
     const makerStatus    = (item.maker_status || '').toLowerCase();
     const isMakerGone    = makerStatus.includes('deceased') || makerStatus === 'retired' || makerStatus === 'inactive';
     const isHighValue    = globalValue > 500;

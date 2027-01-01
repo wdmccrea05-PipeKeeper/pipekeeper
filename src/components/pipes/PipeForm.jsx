@@ -1,4 +1,4 @@
-import { validatePipeEdition, pipeEditionEvidence } from '@/lib/valuation/pipeEditionEvidence';
+import { validatePipeEdition, pipeEditionEvidence, pipeProductionCategory } from '@/lib/valuation/pipeEditionEvidence';
 import React, { useState, useMemo } from 'react';
 // NOTE: This component is intentionally large (~900 lines). Each FormSection is a
 // collapsible accordion section. Future refactor: split each section into a sub-component.
@@ -49,7 +49,7 @@ const FILTER_TYPES = ["None", "6mm", "9mm", "Stinger", "Other"];
 export default function PipeForm({ pipe, onSave, onCancel, isLoading }) {
   const { t } = useTranslation();
   const [formData, setFormData] = useState(() => normalizePipeFormData(pipe));
-  const [scarcity,setScarcity]=useState(()=>pipe?.one_of_a_kind||pipe?.is_one_of_a_kind||pipeEditionEvidence(pipe||{}).count===1?'unique':pipeEditionEvidence(pipe||{}).limited?'limited':'standard');
+  const [scarcity,setScarcity]=useState(()=>pipeProductionCategory(pipe||{}));
   const [scarcityTouched,setScarcityTouched]=useState(false);
   const [editionNumber,setEditionNumber]=useState(String(pipe?.edition_number??''));
   const [editionSize,setEditionSize]=useState(String(pipe?.edition_size??pipeEditionEvidence(pipe||{}).count??''));
@@ -341,7 +341,7 @@ export default function PipeForm({ pipe, onSave, onCancel, isLoading }) {
         : preparePipeData(cleanedData);
 
       if(scarcityTouched||!originalPipe){
-        Object.assign(payload,validatePipeEdition(scarcity==='limited'?editionNumber:'',scarcity==='limited'?editionSize:'',scarcity==='unique'),{limited_run:scarcity!=='standard',one_of_a_kind:scarcity==='unique'});
+        Object.assign(payload,validatePipeEdition(scarcity==='limited'?editionNumber:'',scarcity==='limited'?editionSize:'',scarcity==='unique'),{production_classification:scarcity,limited_run:scarcity!=='standard',one_of_a_kind:scarcity==='unique'});
       }
 
       // F.1 — Empty dirty payload guard: nothing actually changed

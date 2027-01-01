@@ -239,14 +239,7 @@ export function normalizeValuationInputs(item, moduleKey) {
       makerStatusRaw === 'defunct' ||
       makerStatusRaw.includes('closed')
     );
-    const isOneOfAKind = !!(
-      item.one_of_a_kind ||
-      item.is_one_of_a_kind ||
-      item.unique ||
-      item.commissioned ||
-      (item.production_type || '').toLowerCase() === 'one_off' ||
-      (item.production_type || '').toLowerCase() === 'one-off'
-    );
+    const isOneOfAKind = pipeEditionEvidence(item).count===1;
     const isCustom = !!(
       item.is_custom ||
       item.custom ||
