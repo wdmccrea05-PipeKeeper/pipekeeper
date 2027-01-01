@@ -2,7 +2,7 @@ import React from 'react';
 import { X, Search, PenLine, Barcode, Camera } from 'lucide-react';
 import { useTranslation } from '@/components/i18n/safeTranslation';
 
-export default function AddFlowChoice({ typeLabel, onQuickAdd, onManualAdd, onScanUPC, onPhotoIdentify, onClose }) {
+export default function AddFlowChoice({ typeLabel, onQuickAdd, onManualAdd, onScanUPC, onPhotoIdentify, onBulkIdentify, onClose }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col">
@@ -115,6 +115,7 @@ export default function AddFlowChoice({ typeLabel, onQuickAdd, onManualAdd, onSc
           </button>
         )}
 
+        {onBulkIdentify && <button type="button" className="w-full rounded-xl border p-4 text-left text-white" onClick={onBulkIdentify}>{t('addFlowIdentify.bulkPhoto', 'Identify multiple items')}</button>}
         {/* Manual Add */}
         <button
           onClick={onManualAdd}

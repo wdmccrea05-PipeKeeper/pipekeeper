@@ -650,7 +650,7 @@ export default function AddFlowIdentify(props) {
   return <AddFlowIdentifyContent {...props} />;
 }
 
-function AddFlowIdentifyContent({ itemType, typeLabel, onBack, onManual, onSelected, initialMode = 'selector' }) {
+function AddFlowIdentifyContent({ itemType, typeLabel, onBack, onManual, onSelected, bulkRows, onBulkRows, onBulkActive, initialMode = 'selector' }) {
   const { t } = useTranslation();
   const MAX_QUICK_SEARCH_RESULTS = 5;
   const [subMode, setSubMode] = useState(initialMode); // 'selector' | 'upc' | 'photo' | 'results'
@@ -693,7 +693,8 @@ function AddFlowIdentifyContent({ itemType, typeLabel, onBack, onManual, onSelec
     searchRequest.current += 1;
     setSearchingQuickSearch(false);
     // If we came from a direct-launch mode (upc/photo), go all the way back
-    if (initialMode !== 'selector') onBack();
+    if (initialMode === 'bulk' && subMode === 'results') setSubMode('bulk');
+    else if (initialMode !== 'selector') onBack();
     else setSubMode('selector');
   };
 
@@ -739,7 +740,7 @@ function AddFlowIdentifyContent({ itemType, typeLabel, onBack, onManual, onSelec
     );
   }
 
-  if (subMode === 'bulk') return <BulkPhotoReview itemType={itemType} onResult={handleResult} onBack={backToSelector} />;
+  if (subMode === 'bulk') return <BulkPhotoReview itemType={itemType} rows={bulkRows} onRows={onBulkRows} onResult={(result,id)=>{onBulkActive?.(id);handleResult(result);}} onBack={backToSelector} />;
 
   if (subMode === 'photo') {
     return (

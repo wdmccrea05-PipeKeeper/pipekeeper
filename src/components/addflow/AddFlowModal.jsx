@@ -35,6 +35,8 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
   const [itemType, setItemType] = useState(initialItemType || 'blend');
   const [searchResult, setSearchResult] = useState(null);
   const [wizardData, setWizardData] = useState({});
+  const [bulkRows,setBulkRows]=useState([]);
+  const [bulkActive,setBulkActive]=useState(null);
 
   useEffect(() => {
     if (!open) return;
@@ -42,6 +44,7 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
     setStep('choice');
     setSearchResult(null);
     setWizardData({});
+    setBulkRows([]);setBulkActive(null);
   }, [open, initialItemType]);
 
   const sharedProps = {
@@ -54,6 +57,10 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
 
   const goToRecord = (record) => {
     onCreated?.(record);
+    if(bulkActive && record?.id){
+      setBulkRows(rows=>rows.filter(row=>row.id!==bulkActive));
+      setBulkActive(null);setSearchResult(null);setWizardData({_identifyInitialMode:'bulk'});setStep('identify');return;
+    }
     close();
 
     if (!record?.id) return;
@@ -123,6 +130,7 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
               onQuickAdd={() => setStep('quickSearch')}
               onManualAdd={() => setStep('manualBasic')}
               onScanUPC={() => { setStep('identify'); saveStepData({ _identifyInitialMode: 'upc' }); }}
+              onBulkIdentify={() => {setStep('identify');saveStepData({_identifyInitialMode:'bulk'});}}
               onPhotoIdentify={() => { setStep('identify'); saveStepData({ _identifyInitialMode: 'photo' }); }}
             />
           )}
@@ -143,6 +151,7 @@ export default function AddFlowModal({ open, onClose, onCreated, initialItemType
             <AddFlowIdentify
               {...sharedProps}
               initialMode={wizardData._identifyInitialMode || 'selector'}
+              bulkRows={bulkRows} onBulkRows={setBulkRows} onBulkActive={setBulkActive}
               onBack={goBack}
               onManual={() => setStep('manualBasic')}
               onSelected={(candidate, identifyResult) => {
