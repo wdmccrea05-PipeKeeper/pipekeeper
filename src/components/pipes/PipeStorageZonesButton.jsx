@@ -5,6 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { useTranslation } from '@/components/i18n/safeTranslation';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import StorageAssignment from '@/components/collection/StorageAssignment';
 import StorageZoneGrid from '@/components/collection/StorageZoneGrid';
 import { readOwnedStorageRecords } from '@/lib/collection/storageScope';
 import { buildPipeZones } from '@/lib/collection/storageZones';
@@ -22,7 +23,7 @@ function PipeStorageZonesContent({ user }) {
       ]);
       const after = await base44.auth.me();
       if(after?.id !== user.id || after?.email !== user.email) throw new Error('Account changed');
-      return buildPipeZones(pipes, locations);
+      return {model:buildPipeZones(pipes, locations),records:pipes,locations};
     },
     refetchOnMount: 'always',
     retry: false,
@@ -32,7 +33,7 @@ function PipeStorageZonesContent({ user }) {
     <p role="alert">{t('storageZones.loadError')}</p>
     <Button type="button" onClick={() => query.refetch()}>{t('common.retry')}</Button>
   </div>;
-  return <StorageZoneGrid model={query.data} detailPath="/PipeDetail" allowLabels />;
+  return <><StorageAssignment user={user} module="pipes" records={query.data.records} locations={query.data.locations} onSaved={()=>query.refetch()} /><StorageZoneGrid model={query.data.model} detailPath="/PipeDetail" allowLabels /></>;
 }
 
 export default function PipeStorageZonesButton({ user }) {

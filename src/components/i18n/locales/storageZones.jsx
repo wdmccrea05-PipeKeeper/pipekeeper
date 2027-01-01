@@ -127,4 +127,17 @@ const translations = {
 };
 
 const pipeUnits = {en:'pipes',es:'pipas',fr:'pipes',de:'Pfeifen',it:'pipe',pt:'cachimbos',nl:'pijpen',pl:'fajki',ja:'パイプ',zh:'烟斗'};
-export const storageZoneTranslations = Object.fromEntries(Object.entries(translations).map(([locale, value]) => [locale, {storageZones:{...value.storageZones,pipes:pipeUnits[locale] || pipeUnits[locale.split('-')[0]] || 'pipes'}}]));
+const managementKeys=['manage','locationName','optionalCapacity','createLocation','chooseRecord','saveAssignment','saveError'];
+const management=Object.fromEntries(Object.entries({
+ en:['Manage storage','Location name','Capacity (optional)','Create location','Choose item','Save assignment','Save could not be verified. Refresh before retrying.'],
+ es:['Gestionar almacenamiento','Nombre de ubicación','Capacidad (opcional)','Crear ubicación','Elegir artículo','Guardar asignación','No se pudo verificar. Actualice antes de reintentar.'],
+ fr:['Gérer le rangement','Nom du lieu','Capacité (facultative)','Créer un lieu','Choisir un objet','Enregistrer','Enregistrement non vérifié. Actualisez avant de réessayer.'],
+ de:['Lagerung verwalten','Lagerortname','Kapazität (optional)','Lagerort erstellen','Objekt auswählen','Zuordnung speichern','Speichern nicht bestätigt. Vor erneutem Versuch aktualisieren.'],
+ it:['Gestisci conservazione','Nome posizione','Capacità (facoltativa)','Crea posizione','Scegli oggetto','Salva assegnazione','Salvataggio non verificato. Aggiorna prima di riprovare.'],
+ 'pt-BR':['Gerenciar armazenamento','Nome do local','Capacidade (opcional)','Criar local','Escolher item','Salvar atribuição','Não foi possível verificar. Atualize antes de tentar novamente.'],
+ nl:['Opslag beheren','Locatienaam','Capaciteit (optioneel)','Locatie maken','Item kiezen','Toewijzing opslaan','Opslaan niet bevestigd. Vernieuw voor een nieuwe poging.'],
+ pl:['Zarządzaj przechowywaniem','Nazwa miejsca','Pojemność (opcjonalnie)','Utwórz miejsce','Wybierz przedmiot','Zapisz przypisanie','Nie potwierdzono zapisu. Odśwież przed ponowieniem.'],
+ ja:['保管場所の管理','場所の名前','容量（任意）','場所を作成','アイテムを選択','割り当てを保存','保存を確認できません。再試行前に更新してください。'],
+ 'zh-Hans':['管理存储','位置名称','容量（可选）','创建位置','选择物品','保存分配','无法验证保存。重试前请刷新。']
+}).map(([locale,values])=>[locale,Object.fromEntries(managementKeys.map((key,i)=>[key,values[i]]))]));
+export const storageZoneTranslations = Object.fromEntries(Object.entries(translations).map(([locale, value]) => [locale, {storageZones:{...value.storageZones, ...management[locale] || management.en,pipes:pipeUnits[locale] || pipeUnits[locale.split('-')[0]] || 'pipes'}}]));

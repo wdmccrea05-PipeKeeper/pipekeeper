@@ -5,6 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { useTranslation } from '@/components/i18n/safeTranslation';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import StorageAssignment from '@/components/collection/StorageAssignment';
 import StorageZoneGrid from '@/components/collection/StorageZoneGrid';
 import { readOwnedStorageRecords } from '@/lib/collection/storageScope';
 import { buildWineZones } from '@/lib/collection/storageZones';
@@ -18,7 +19,7 @@ function WineStorageZonesContent({ user }) {
         readOwnedStorageRecords(base44.entities.Wine, user),
         readOwnedStorageRecords(base44.entities.StorageLocation, user, { ownerMode: 'email' }),
       ]);
-      return buildWineZones(wines, locations);
+      return {model:buildWineZones(wines, locations),records:wines,locations};
     },
     refetchOnMount: 'always',
     retry: false,
@@ -28,7 +29,7 @@ function WineStorageZonesContent({ user }) {
     <p role="alert">{t('storageZones.loadError')}</p>
     <Button type="button" onClick={() => query.refetch()}>{t('common.retry')}</Button>
   </div>;
-  return <StorageZoneGrid model={query.data} detailPath="/WineDetail" allowLabels />;
+  return <><StorageAssignment user={user} module="wine" records={query.data.records} locations={query.data.locations} onSaved={()=>query.refetch()} /><StorageZoneGrid model={query.data.model} detailPath="/WineDetail" allowLabels /></>;
 }
 
 export default function WineStorageZonesButton({ user }) {
