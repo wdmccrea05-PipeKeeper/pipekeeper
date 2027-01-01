@@ -224,6 +224,9 @@ export function computePipeDifficulty(pipe = {}) {
     score = Number(pipe.replacement_difficulty);
   }
 
+  // Explicit scarcity is a minimum, not an overrideable availability guess.
+  if(isOneOff||edition.count===1) score=100;
+  else if(edition.limited) score=Math.max(score,edition.difficulty==='very_hard'||isMakerDeceased||isMakerRetired||isMakerInactive?80:65);
   score = Math.min(100, Math.max(0, Math.round(score)));
   const band = getDifficultyBand(score);
 

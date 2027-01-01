@@ -33,3 +33,13 @@ it('recognizes numbered editions and unique commissions without changing documen
  expect(()=>validatePipeEdition('126','125')).toThrow();
  expect(()=>validatePipeEdition('1','125',true)).toThrow();
 });
+
+it('does not allow an easy replacement override to erase documented scarcity',()=>{
+ const limited={...pipe,edition_number:16,edition_size:125,replacement_difficulty_override:'easy'};
+ expect(buildValuationSnapshot(limited,'pipekeeper').replacementDifficulty).toBe('hard');
+ expect(computePipeDifficulty({...limited,replacement_difficulty_override:10}).label).toBe('Hard');
+ const unique={...limited,edition_number:1,edition_size:1,one_of_a_kind:true};
+ expect(buildValuationSnapshot(unique,'pipekeeper').replacementDifficulty).toBe('very_hard');
+ expect(computePipeDifficulty(unique).score).toBe(100);
+ expect(buildValuationSnapshot({...limited,replacement_difficulty_override:null,maker_status:'retired'},'pipekeeper').replacementDifficulty).toBe('very_hard');
+});

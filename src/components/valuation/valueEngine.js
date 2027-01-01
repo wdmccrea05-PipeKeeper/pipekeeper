@@ -800,7 +800,12 @@ export function computeReplacementDifficulty(item, moduleKey) {
   if (!inputs) return DIFFICULTY_LEVELS.EASY;
 
   // Respect explicit override stored on the item
-  if (inputs.replacementDifficultyOverride) return inputs.replacementDifficultyOverride;
+  if (inputs.replacementDifficultyOverride) {
+    const override=inputs.replacementDifficultyOverride;
+    const floor=moduleKey==='pipekeeper'?(inputs.isOneOfAKind?'very_hard':inputs.editionEvidence?.difficulty):null;
+    const levels=['very_easy','easy','moderate','hard','very_hard'];
+    if(!floor||levels.indexOf(override)>=levels.indexOf(floor))return override;
+  }
 
   const rarity = computeRarityScore(item, moduleKey);
 
@@ -869,7 +874,7 @@ export function computeReplacementDifficulty(item, moduleKey) {
     if (effProdType === 'one_off' || inputs.isOneOfAKind) return DIFFICULTY_LEVELS.VERY_HARD;
 
     if (inputs.editionEvidence?.difficulty === 'very_hard') return DIFFICULTY_LEVELS.VERY_HARD;
-    if (inputs.editionEvidence?.limited) return DIFFICULTY_LEVELS.HARD;
+    if (inputs.editionEvidence?.limited) return effMakerDeceased || effMakerRetired || effMakerInactive ? DIFFICULTY_LEVELS.VERY_HARD : DIFFICULTY_LEVELS.HARD;
 
     // Deceased maker + artisan work: no more supply is possible
     if (effMakerDeceased && (effProdType === 'limited_artisan_batch' || effProdType === 'standard_artisan')) {
