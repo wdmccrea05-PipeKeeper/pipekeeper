@@ -604,19 +604,19 @@ export default function PipeForm({ pipe, onSave, onCancel, isLoading }) {
           />
           </FieldWithInfo>
           <div className="space-y-2">
-            <Label>{t('fields.productionClassification','Production classification')}</Label>
+            <Label>{t('fields.productionClassification')}</Label>
             <Select value={scarcity} onValueChange={v=>{setScarcity(v);setScarcityTouched(true);setEditionNumber('');setEditionSize('');}}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="standard">{t('fields.standardProduction','Standard production')}</SelectItem>
-                <SelectItem value="limited">{t('fields.limitedEdition','Limited edition / numbered production')}</SelectItem>
-                <SelectItem value="unique">{t('fields.uniqueProduction','One-of-a-kind / unique commission')}</SelectItem>
+                <SelectItem value="standard">{t('fields.standardProduction')}</SelectItem>
+                <SelectItem value="limited">{t('fields.limitedEdition')}</SelectItem>
+                <SelectItem value="unique">{t('fields.uniqueProduction')}</SelectItem>
               </SelectContent>
             </Select>
             {scarcity==='unique'&&<p className="text-sm">1 of 1</p>}
             {scarcity==='limited'&&<div className="grid grid-cols-2 gap-2">
-              <div><Label htmlFor="pipe-edition-number">{t('fields.editionNumber','Individual edition number')}</Label><Input id="pipe-edition-number" type="number" min="1" step="1" value={editionNumber} onChange={e=>{setEditionNumber(e.target.value);setScarcityTouched(true);}} /></div>
-              <div><Label htmlFor="pipe-edition-size">{t('fields.editionSize','Total edition size')}</Label><Input id="pipe-edition-size" type="number" min="1" step="1" value={editionSize} onChange={e=>{setEditionSize(e.target.value);setScarcityTouched(true);}} /></div>
+              <div><Label htmlFor="pipe-edition-number">{t('fields.editionNumber')}</Label><Input id="pipe-edition-number" type="number" min="1" step="1" value={editionNumber} onChange={e=>{setEditionNumber(e.target.value);setScarcityTouched(true);}} /></div>
+              <div><Label htmlFor="pipe-edition-size">{t('fields.editionSize')}</Label><Input id="pipe-edition-size" type="number" min="1" step="1" value={editionSize} onChange={e=>{setEditionSize(e.target.value);setScarcityTouched(true);}} /></div>
             </div>}
           </div>
           <FieldWithInfo 
