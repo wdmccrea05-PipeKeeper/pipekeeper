@@ -137,7 +137,7 @@ export function normaliseValuation(record = {}, rates = {}) {
   // Idempotent: an entry that has already been normalised is returned as is, so
   // callers can pass stored entries or normalised ones without losing fields.
   if (record?.__normalised === true) return record;
-  const kind = VALUATION_KINDS[record?.kind] ? record.kind : null;
+  const kind = record?.kind==='appraisal' && record?.source_type==='ai_estimate' ? 'user_estimate' : VALUATION_KINDS[record?.kind] ? record.kind : null;
   const definition = kind ? VALUATION_KINDS[kind] : null;
   const currency = String(record?.currency || BASE_CURRENCY).toUpperCase();
   const amount = num(record?.amount);
@@ -212,12 +212,19 @@ export function normaliseValuations(records = [], rates = {}) {
 /** Entries grouped by the collection record they belong to. */
 export function groupByRecord(records = [], rates = {}) {
   return normaliseValuations(records, rates).reduce((acc, entry) => {
-    const key = entry.recordId;
+    const key = entry.recordId ? JSON.stringify([entry.recordEntity,entry.recordId]) : null;
     if (!key) return acc;
     if (!acc[key]) acc[key] = [];
     acc[key].push(entry);
     return acc;
-  }, {});
+  }, Object.create(null));
+}
+
+/** Never attach a valuation to a same-ID record from a different module. */
+export function valuationEntriesForItem(grouped,item) {
+  if(item?.entity)return grouped[JSON.stringify([item.entity,item.id])]||[];
+  const matches=Object.entries(grouped).filter(([key])=>JSON.parse(key)[1]===item?.id);
+  return matches.length===1?matches[0][1]:[];
 }
 
 /** Latest entry of one kind within a record's history. */
@@ -370,8 +377,7 @@ export function buildCollectionValuationSummary(input = {}) {
   const now = input.now instanceof Date ? input.now : new Date();
   const staleAfterMonths = Number(input.staleAfterMonths) > 0 ? Number(input.staleAfterMonths) : 18;
   const byRecord = groupByRecord(input.valuations, rates);
-  const itemsById = new Map(items.map((item) => [item.id, item]));
-
+  
   let recordedCost = 0;
   let estimatedValue = 0;
   let valuedRecords = 0;
@@ -394,7 +400,7 @@ export function buildCollectionValuationSummary(input = {}) {
   staleCutoff.setMonth(staleCutoff.getMonth() - staleAfterMonths);
 
   items.forEach((item) => {
-    const entries = byRecord[item.id] || [];
+    const entries = valuationEntriesForItem(byRecord,item);
     const normalised = normaliseValuations(entries, rates);
     entriesTotal += normalised.length;
     unconvertibleEntries += normalised.filter((entry) => !entry.convertible).length;
@@ -418,7 +424,7 @@ export function buildCollectionValuationSummary(input = {}) {
       unknownRecords += 1;
     }
 
-    if (normalised.some((entry) => entry.kind === 'appraisal')) appraisedRecords += 1;
+    if (normalised.some((entry) => entry.kind === 'appraisal' && !entry.aiDerived)) appraisedRecords += 1;
     if (normalised.some((entry) => entry.kind === 'replacement_value')) replacementRecords += 1;
 
     const lastValuationDate = normalised
@@ -463,8 +469,9 @@ export function buildCollectionValuationSummary(input = {}) {
     replacementRecords,
     appraisalCoverage: items.length ? Math.round((appraisedRecords / items.length) * 100) : 0,
     insuranceReady: items.filter((item) => {
-      const normalised = normaliseValuations(byRecord[item.id] || [], rates);
-      return normalised.some((entry) => entry.kind === 'appraisal') && normalised.some((entry) => entry.documentCount > 0);
+      const normalised = normaliseValuations(valuationEntriesForItem(byRecord,item), rates);
+      const latest=normalised.find(entry=>entry.kind==='appraisal'&&!entry.aiDerived);
+      return Boolean(latest?.documentCount);
     }).length,
     byModule: sortBuckets(byModule),
     byMaker: sortBuckets(byMaker).slice(0, 10),
@@ -481,7 +488,7 @@ export function buildCollectionValuationSummary(input = {}) {
 export function listUnverifiedRecords(items = [], valuations = [], rates = {}) {
   const byRecord = groupByRecord(valuations, rates);
   return (Array.isArray(items) ? items : [])
-    .map((item) => ({ item, headline: resolveHeadlineValuation(byRecord[item.id] || [], { rates }) }))
+    .map((item) => ({ item, headline: resolveHeadlineValuation(valuationEntriesForItem(byRecord,item), { rates }) }))
     .filter(({ headline }) => headline.known && !headline.verified)
     .map(({ item, headline }) => ({
       id: item.id,

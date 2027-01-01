@@ -529,3 +529,18 @@ it('exports replacement estimates, appraisal support and next steps in landscape
  expect(pdf.internal.pageSize.getWidth()).toBeGreaterThan(pdf.internal.pageSize.getHeight());
  expect(pdf.output()).toContain('432.00');
 });
+
+it('keeps same-ID modules, AI appraisals and unrelated attachments separate',()=>{
+ const items=buildValuationItems({pipes:[{id:'same',name:'Pipe'}],bottles:[{id:'same',name:'Bottle'}]});
+ const valuations=[
+  entry({id:'a',record_id:'same',kind:'appraisal',amount:200,documents:[]}),
+  entry({id:'b',record_id:'same',kind:'acquisition_cost',documents:[{id:'receipt'}]}),
+  entry({id:'c',record_entity:'Bottle',record_id:'same',kind:'appraisal',amount:500,source_type:'ai_estimate',documents:[{id:'ai'}]}),
+ ];
+ const model=buildValuationReport('insurance_inventory',{items,valuations});
+ expect(model.rows.find(row=>row.item==='Pipe').appraisal).toBe(200);
+ expect(model.rows.find(row=>row.item==='Bottle').appraisal).toBeNull();
+ const summary=buildCollectionValuationSummary({items,valuations});
+ expect(summary.appraisedRecords).toBe(1);
+ expect(summary.insuranceReady).toBe(0);
+});

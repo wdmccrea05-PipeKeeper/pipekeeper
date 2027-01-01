@@ -16,6 +16,7 @@ import {
   AI_DISCLOSURE,
   resolveHeadlineValuation,
   groupByRecord,
+  valuationEntriesForItem,
   normaliseValuations,
   buildRecordValuationHistory,
   buildCollectionValuationSummary,
@@ -89,7 +90,7 @@ function dateOnly(value) {
 function rowsForItems(items, valuations, rates, build) {
   const byRecord = groupByRecord(valuations, rates);
   return (Array.isArray(items) ? items : []).map((item) => {
-    const entries = normaliseValuations(byRecord[item.id] || [], rates);
+    const entries = normaliseValuations(valuationEntriesForItem(byRecord,item), rates);
     return build(item, entries, resolveHeadlineValuation(entries, { rates }));
   });
 }
@@ -297,7 +298,7 @@ export function buildValuationReport(reportId, input = {}) {
       const rows = [];
       const byRecord = groupByRecord(valuations, rates);
       items.forEach((item) => {
-        const entries = normaliseValuations(byRecord[item.id] || [], rates).filter(
+        const entries = normaliseValuations(valuationEntriesForItem(byRecord,item), rates).filter(
           (entry) => entry.kind === 'acquisition_cost' || entry.kind === 'acquisition_correction'
         );
         if (!entries.length) {

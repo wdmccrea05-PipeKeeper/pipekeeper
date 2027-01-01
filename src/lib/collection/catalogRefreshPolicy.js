@@ -11,7 +11,7 @@ export function planCatalogRefresh(sources,{now=Date.now(),maxSources=10}={}){
   if(!validId(source?.id)||source.permission!=='approved'||source.refreshEnabled!==true)reason='permission';
   else if(counts.get(source.id)!==1)reason='duplicate';
   else if(source.adapterVerified!==true||source.rollbackVerified!==true)reason='readiness';
-  else if(!Number.isInteger(source.maxRecords)||source.maxRecords<1||source.maxRecords>10000)reason='budget';
+  else if(!Number.isInteger(source.maxRecords)||source.maxRecords<1||source.maxRecords>500)reason='budget';
   else if(source.cursor!=null&&(typeof source.cursor!=='string'||!source.cursor||source.cursor.length>2048))reason='cursor';
   else if(['nextAttemptAt','lastSuccessAt'].some(key=>source[key]!=null&&(!Number.isFinite(source[key])||source[key]<0)))reason='schedule';
   else if(Number.isFinite(source.nextAttemptAt)&&source.nextAttemptAt>now)reason='notDue';

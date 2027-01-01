@@ -64,7 +64,7 @@ function mapRecord(record, source, locationNames, valuedRecordIds) {
     lifecycleStatus: record.lifecycle_status || 'active',
     documentationPercent: documentation.score,
     missingDocumentation: documentation.missing,
-    hasValuation: valuedRecordIds.has(record.id),
+    hasValuation: valuedRecordIds.has(JSON.stringify([source.entity,record.id])),
   };
 }
 
@@ -82,8 +82,8 @@ export function buildValuationItems(input = {}) {
   );
   const valuedRecordIds = new Set(
     (Array.isArray(input.valuations) ? input.valuations : [])
-      .map((valuation) => valuation?.record_id)
-      .filter(Boolean)
+      .filter(valuation=>valuation?.record_id&&valuation?.record_entity)
+      .map(valuation=>JSON.stringify([valuation.record_entity,valuation.record_id]))
   );
 
   return MODULE_SOURCES.flatMap((source) =>
