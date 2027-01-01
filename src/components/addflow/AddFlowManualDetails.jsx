@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import PipeProductionIntake from './PipeProductionIntake';
 import {initialPipeProductionDraft,pipeProductionPayload} from '@/lib/valuation/pipeProductionIntake';
 import {toast} from 'sonner';
+import {useTranslation} from '@/components/i18n/safeTranslation';
 import { ArrowLeft, ChevronRight, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -74,12 +75,13 @@ export default function AddFlowManualDetails({ itemType, onBack, onNext, onClose
     style: data?.style || '',
   });
 
+  const {t}=useTranslation();
   const [production,setProduction]=useState(()=>data?._pipeProductionDraft || initialPipeProductionDraft(data,{verifiedReferenceOnly:true}));
   const set = (key, val) => setValues(prev => ({ ...prev, [key]: val }));
 
   const handleNext = () => {
     let scarcity={};
-    if(itemType==='pipe')try{scarcity=pipeProductionPayload(production);}catch(error){toast.error(error.message);return;}
+    if(itemType==='pipe')try{scarcity=pipeProductionPayload(production);}catch{toast.error(t('fields.invalidEdition'));return;}
     const out = { ...values, ...(itemType==='pipe'?{_pipeProductionDraft:production,...scarcity}:{}) };
     if (out.flavor_notes_raw) {
       out.flavor_notes = out.flavor_notes_raw.split(',').map(s => s.trim()).filter(Boolean);

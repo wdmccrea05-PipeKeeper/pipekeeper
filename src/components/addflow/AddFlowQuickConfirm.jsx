@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, PenLine, RotateCcw } f
 import { Button } from '@/components/ui/button';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
+import {useTranslation} from '@/components/i18n/safeTranslation';
 import {readOwnedStorageRecords} from '@/lib/collection/storageScope';
 import {reviewIntakeDuplicates} from '@/components/identify/intakeDuplicateReview';
 import { barcodesMatch } from '@/platform/productNormalization';
@@ -222,6 +223,7 @@ function getSubtitle(itemType, result) {
 }
 
 export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBack, onSearchAgain, onManual, onCreated }) {
+  const {t}=useTranslation();
   const [production,setProduction]=useState(()=>initialPipeProductionDraft(result,{verifiedReferenceOnly:true}));
   const [saving, setSaving] = useState(false);
   const [duplicates, setDuplicates] = useState(null); // null = not checked yet
@@ -235,7 +237,9 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
     cleanData.created_by=me.email;
   };
 
+  const validateProduction=()=>{if(itemType==='pipe')try{pipeProductionPayload(production);}catch{toast.error(t('fields.invalidEdition'));return false;}return true;};
   const handleCreate = async () => {
+    if(!validateProduction())return;
     if(createLock.current||duplicates?.length)return;createLock.current=true;
     setSaving(true);
     try {
@@ -282,6 +286,7 @@ export default function AddFlowQuickConfirm({ itemType, typeLabel, result, onBac
   };
 
   const handleCreateAnyway = async () => {
+    if(!validateProduction())return;
     if(createLock.current)return;createLock.current=true;
     // Retain duplicate evidence if the explicit create attempt fails.
     setSaving(true);
