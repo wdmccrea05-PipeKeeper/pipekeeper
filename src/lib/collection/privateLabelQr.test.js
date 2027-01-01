@@ -18,3 +18,13 @@ it('prints only validated embedded PNGs with no external resources',async()=>{
  expect(()=>privateQrPrintHtml(['https://example.com/qr.png'])).toThrow();
  expect(()=>privateQrPrintHtml(['data:image/png;base64," onerror="alert(1)'])).toThrow();
 });
+it('prepares explicitly selected labels and refuses a partial sheet on verification failure',async()=>{
+ const {preparePrivateQrSheet}=await import('./privateLabelQr.js');
+ const a=encodePrivateLabel('a'.repeat(48)),b=encodePrivateLabel('b'.repeat(48));
+ const seen=[];
+ const html=await preparePrivateQrSheet([a,b],async ref=>seen.push(ref));
+ expect(seen).toEqual([a,b]);
+ expect(html.match(/<article>/g)).toHaveLength(2);
+ await expect(preparePrivateQrSheet([a,b],async ref=>{if(ref===b)throw Error('Revoked');})).rejects.toThrow('Revoked');
+ await expect(preparePrivateQrSheet([a,a],async()=>{})).rejects.toThrow();
+});
