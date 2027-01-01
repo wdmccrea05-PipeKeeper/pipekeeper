@@ -144,3 +144,18 @@ test('all 10 supported languages provide complete print strings and a label-limi
     assert.ok(storageLabels.limit.includes('{count}'));
   }
 });
+
+test('pipe and whiskey labels omit private record identifiers and retain documented identity', async () => {
+  const {buildPipeZones,buildWhiskeyZones}=await import('./storageZones.js');
+  for(const [build,module,identity,expected] of [
+    [buildPipeZones,'pipes',{maker:'Maker',shape:'Author'},'Maker · Author'],
+    [buildWhiskeyZones,'whiskey',{distillery:'Distillery',bottle_size:'750ml'},'Distillery · 750ml']
+  ]){
+    const model=build([{id:'private-id',name:'Item',storage_location_id:'private-rack',...identity}], [{id:'private-rack',module,name:'Cabinet'}]);
+    const choices=buildStorageLabelChoices(model,{t});
+    const labels=buildStoragePrintLabels(choices.items,{},config);
+    assert.equal(labels[0].subtitle,expected);
+    assert.equal(labels[0].fields.length,0);
+    assert.ok(!JSON.stringify(labels).includes('private-'));
+  }
+});

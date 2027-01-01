@@ -1,7 +1,7 @@
 {
   "name": "StorageLocation",
   "type": "object",
-  "description": "A shared storage location entity for cigars (humidors), pipes, tobacco cellars and wine (cellars, racks).",
+  "description": "A shared storage location entity for cigars (humidors), pipes, tobacco cellars, whiskey cabinets and wine (cellars, racks).",
   "properties": {
     "name": {
       "type": "string",
@@ -28,6 +28,7 @@
         "wine",
         "tobacco",
         "pipes",
+        "whiskey",
         "shared"
       ],
       "description": "Which module this location belongs to"

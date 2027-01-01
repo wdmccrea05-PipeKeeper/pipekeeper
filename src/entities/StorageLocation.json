@@ -14,7 +14,7 @@
     },
     "module": {
       "type": "string",
-      "enum": ["cigars", "wine", "shared"],
+      "enum": ["cigars", "wine", "tobacco", "pipes", "whiskey", "shared"],
       "description": "Which module this location belongs to, or shared if used by multiple"
     },
     "capacity_count": {
