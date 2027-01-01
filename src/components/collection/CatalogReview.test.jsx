@@ -66,6 +66,14 @@ describe('catalog review workflow',()=>{
   expect(screen.getByText('Flake')).toBeTruthy();
   expect(mocks.commit).toHaveBeenCalledTimes(1);
  });
+ it('does not claim no changes when a scan is incomplete',async()=>{
+  mocks.scan.mockResolvedValue({...result([]),stats:{...result([]).stats,errors:1}});
+  render(<CollectionCatalogReview/>);
+  fireEvent.click(screen.getByRole('button',{name:'Catalog data check'}));
+  await screen.findByRole('alert');
+  const {catalogReviewTranslations}=await import('@/components/i18n/locales/catalogReview.jsx');
+  expect(screen.queryByText(catalogReviewTranslations.en.catalogReview.noChanges)).toBeNull();
+ });
  it('runs weekly checks from collection homes without saving or opening a modal',async()=>{
   render(<CollectionCatalogReview auto/>);
   await waitFor(()=>expect(mocks.scan).toHaveBeenCalledTimes(1));
