@@ -14,7 +14,7 @@ function fakeApi(data={}){
   for(const [entity,items] of Object.entries(rows)){
     api.entities[entity]={
       filter:vi.fn(async (q,sort,limit,skip)=>items.filter(r=>Object.entries(q).every(([k,v])=>r[k]===v)).slice(skip,skip+limit)),
-      update:vi.fn(async(id,patch)=>{const i=items.findIndex(r=>r.id===id);items[i]={...items[i],...patch,updated_date:'new'};return items[i];})
+      updateMany:vi.fn(async(q,ops)=>{const i=items.findIndex(r=>Object.entries(q).every(([k,v])=>v?.$in?v.$in.includes(r[k]??null):r[k]===v));if(i<0)return {success:true,updated:0,has_more:false};items[i]={...items[i],...ops.$set,updated_date:'new'};return {success:true,updated:1,has_more:false};})
     };
   }
   api.entities.CollectionActivity={create:vi.fn(async()=>({id:'history'}))};
@@ -39,7 +39,7 @@ describe('catalog-first enrichment',()=>{
     expect(p.identity).toBe('confirmVariant');
     const {api}=fakeApi({Pipe:[pipe]});
     const result=await commitCatalogProposal(api,user,p,{keys:['production_count'],confirmed:true,lookupFn:async()=>[ref]});
-    expect(api.entities.Pipe.update).toHaveBeenCalledWith('p',{edition_size:125});
+    expect(api.entities.Pipe.updateMany).toHaveBeenCalledWith({id:'p',updated_date:date,created_by_id:user.id},{$set:{edition_size:125}});
     expect(pipeEditionEvidence(result.updated)).toMatchObject({count:125,limited:true,difficulty:'hard'});
   });
   it('requires individual confirmation for an unresolved cut',()=>{
@@ -83,7 +83,7 @@ describe('catalog-first enrichment',()=>{
     expect(r.stats).toMatchObject({checked:4,review:2,notFound:1,errors:1,skipped:1});
     expect(look).toHaveBeenCalledTimes(3);
     expect(JSON.stringify(look.mock.calls)).not.toContain('Private');
-    Object.values(CATALOG_KINDS).forEach(({entity})=>{expect(api.entities[entity].filter).toHaveBeenCalled();expect(api.entities[entity].update).not.toHaveBeenCalled();});
+    Object.values(CATALOG_KINDS).forEach(({entity})=>{expect(api.entities[entity].filter).toHaveBeenCalled();expect(api.entities[entity].updateMany).not.toHaveBeenCalled();});
   });
   it('scans more than the default page size',async()=>{
     const {api}=fakeApi({TobaccoBlend:Array.from({length:205},(_,i)=>record({id:'b'+i}))});
@@ -96,17 +96,17 @@ describe('catalog-first enrichment',()=>{
     api.auth.me.mockResolvedValue({id:'other',email:user.email});
     await expect(scanCatalog(api,user)).rejects.toThrow('Account changed');
     await expect(commitCatalogProposal(api,user,getProposal(),{keys:['blend_type'],confirmed:true})).rejects.toThrow('Account changed');
-    expect(api.entities.TobaccoBlend.update).not.toHaveBeenCalled();
+    expect(api.entities.TobaccoBlend.updateMany).not.toHaveBeenCalled();
   });
   it('writes only the reviewed selected field after approval and records source evidence',async()=>{
     const {api,rows}=fakeApi({TobaccoBlend:[record()]});
     const p=getProposal();
     const opt={keys:['blend_type'],lookupFn:async()=>[match()]};
     await expect(commitCatalogProposal(api,user,p,opt)).rejects.toThrow('Approval');
-    expect(api.entities.TobaccoBlend.update).not.toHaveBeenCalled();
+    expect(api.entities.TobaccoBlend.updateMany).not.toHaveBeenCalled();
     const result=await commitCatalogProposal(api,user,p,{...opt,confirmed:true});
     expect(result.updated.blend_type).toBe('Burley');
-    expect(api.entities.TobaccoBlend.update).toHaveBeenCalledWith('b',{blend_type:'Burley'});
+    expect(api.entities.TobaccoBlend.updateMany).toHaveBeenCalledWith({id:'b',updated_date:date,created_by_id:user.id},{$set:{blend_type:'Burley'}});
     expect(rows.TobaccoBlend[0]).toMatchObject({notes:'Private',rating:5,production_status:'Open'});
     expect(api.entities.CollectionActivity.create).toHaveBeenCalledWith(expect.objectContaining({record_id:'b',changed_fields:['blend_type'],detail:expect.stringContaining('https://example.com/spec')}));
   });
@@ -119,7 +119,7 @@ describe('catalog-first enrichment',()=>{
     await expect(commitCatalogProposal(b,user,p,{...options,lookupFn:async()=>[match({blend_type:'English'})]})).rejects.toThrow('Evidence changed');
     const c=fakeApi({TobaccoBlend:[record({created_by_id:'other'})]}).api;
     await expect(commitCatalogProposal(c,user,p,options)).rejects.toThrow();
-    for(const api of [a,b,c])expect(api.entities.TobaccoBlend.update).not.toHaveBeenCalled();
+    for(const api of [a,b,c])expect(api.entities.TobaccoBlend.updateMany).not.toHaveBeenCalled();
   });
   it('reports audit failure without falsely declaring a verified record save failed',async()=>{
     const {api}=fakeApi({TobaccoBlend:[record()]});
