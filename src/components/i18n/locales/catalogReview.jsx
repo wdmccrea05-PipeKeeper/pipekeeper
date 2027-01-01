@@ -26,6 +26,12 @@ ja:pack(['カタログデータの確認','記録を確認済みカタログと�
 };
 
 const recovery={
+ pt:['Verificar histórico','Verifica se as correções confirmadas têm um registo. Os registos em falta continuam pendentes.','Verificar histórico','Não foi possível verificar o histórico.','Registados: {recorded}; em falta: {missing}; conflitos: {conflict}; falhas: {failed}.'],
+ nl:['Geschiedenis controleren','Controleer of bevestigde correcties een geschiedenisitem hebben. Ontbrekende items blijven open.','Controleer geschiedenis','Geschiedenis kon niet worden gecontroleerd.','Vastgelegd: {recorded}; ontbrekend: {missing}; conflicten: {conflict}; mislukt: {failed}.'],
+ pl:['Sprawdź historię','Sprawdź wpisy zatwierdzonych poprawek. Brakujące wpisy pozostają nierozwiązane.','Sprawdź historię','Nie udało się sprawdzić historii.','Zapisane: {recorded}; brakujące: {missing}; konflikty: {conflict}; błędy: {failed}.'],
+ ja:['履歴の確認','確認済みの修正に履歴があるか確認します。欠落した履歴は未解決のままです。','履歴を確認','履歴を確認できませんでした。','記録済み: {recorded}、欠落: {missing}、競合: {conflict}、失敗: {failed}。'],
+ 'zh-Hans':['检查历史记录','检查已验证的更正是否有活动记录。缺失记录仍待处理。','检查历史记录','无法检查历史记录。','已记录：{recorded}；缺失：{missing}；冲突：{conflict}；失败：{failed}。'],
+
  en:['Audit history check','Check whether verified corrections already have a recorded activity entry. Missing entries remain unresolved.','Check audit history','Audit history could not be checked.','Recorded: {recorded}; missing: {missing}; conflicts: {conflict}; failed: {failed}.'],
  it:['Controllo cronologia','Verifica se le correzioni confermate hanno una voce nella cronologia. Le voci mancanti restano irrisolte.','Controlla cronologia','Impossibile controllare la cronologia.','Registrate: {recorded}; mancanti: {missing}; conflitti: {conflict}; errori: {failed}.'],
  es:['Comprobar historial','Comprueba si las correcciones verificadas tienen una entrada. Las entradas ausentes quedan pendientes.','Comprobar historial','No se pudo comprobar el historial.','Registradas: {recorded}; ausentes: {missing}; conflictos: {conflict}; errores: {failed}.'],
