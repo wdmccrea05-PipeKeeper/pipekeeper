@@ -88,6 +88,7 @@ export function buildCatalogProposal(kind, record, matches) {
 
 export async function scanCatalog(api, account, {kinds=Object.keys(CATALOG_KINDS), target=null, lookupFn=lookup, isCurrent=()=>true}={}) {
   if (!sameAccount(account,await api.auth.me()) || !isCurrent()) throw new Error('Account changed');
+  if(target && kinds.length!==1)throw new Error('Target requires exactly one catalog kind');
   const records=[];
   for (const kind of kinds) {
     const cfg=CATALOG_KINDS[kind];
