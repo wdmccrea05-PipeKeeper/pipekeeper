@@ -41,3 +41,11 @@ it('removing a group does not erase another item’s completed review',()=>{
  expect(screen.getByRole('button',{name:'Review candidates'})).toBeTruthy();
  expect(screen.queryByRole('button',{name:/Retry unresolved/})).toBeNull();
 });
+it('can retry one unresolved item without re-identifying other unresolved groups',async()=>{
+ mocks.analyze.mockResolvedValue({results:[{id:'b',kind:'pipe',status:'review',result:{candidates:[{name:'B'}]}}],cancelled:false});
+ render(<Harness initialRows={[{id:'a',kind:'pipe',status:'failed'},{id:'b',kind:'pipe',status:'unidentified'}]}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Retry item 2'}));
+ await screen.findByRole('button',{name:'Review candidates'});
+ expect(mocks.analyze.mock.calls[0][0].map(g=>g.id)).toEqual(['b']);
+ expect(screen.getByRole('button',{name:'Retry item 1'})).toBeTruthy();
+});

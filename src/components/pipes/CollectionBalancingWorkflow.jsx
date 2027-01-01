@@ -8,6 +8,7 @@ import {SPECIALIZATION_GOALS,resolveSpecializationGoal} from '@/lib/collection/s
 import {usePipeCatalogPreferences} from '@/hooks/usePipeCatalogPreferences';
 import {fetchAllEntities} from '@/lib/base44/fetchAllEntities';
 import {loadStrategyRecords} from '@/lib/reports/strategyData';
+import {isOwnedStorageRecord} from '@/lib/collection/storageScope';
 import {applySpecializationChange} from '@/lib/collection/specialization';
 import {createBalancingPlan,balancingFingerprint,validateBalancingSelection,describeRoleReview} from '@/lib/collection/balancingWorkflow';
 import {invalidatePipeQueries,invalidateAIQueries} from '@/components/utils/cacheInvalidation';
@@ -49,12 +50,12 @@ export default function CollectionBalancingWorkflow({user,onClose,initialGoal=nu
       if(!checked.ok)throw new Error(checked.reason);
       // Preflight every target before starting a sequential, non-transactional write.
       const targets=await Promise.all(chosen.map(async s=>({s,pipe:await base44.entities.Pipe.get(s.id)})));
-      for(const {s,pipe} of targets)if(!pipe||pipe.created_by!==input.account.email||JSON.stringify(pipe.focus||[])!==JSON.stringify(s.expected))throw new Error('A target changed since review. Generate fresh suggestions.');
+      for(const {s,pipe} of targets)if(!isOwnedStorageRecord(pipe,input.account)||pipe.updated_date!==input.data.pipes.find(p=>p.id===s.id)?.updated_date||!pipe.updated_date||JSON.stringify(pipe.focus||[])!==JSON.stringify(s.expected))throw new Error('A target changed since review. Generate fresh suggestions.');
       for(const {s,pipe} of targets){
         attempted=true;
         const fresh=await base44.entities.Pipe.get(s.id);
-        if(!fresh||fresh.created_by!==input.account.email||JSON.stringify(fresh.focus||[])!==JSON.stringify(s.expected))throw new Error('A target changed during the update. Review saved records and regenerate.');
-        await applySpecializationChange({pipe:fresh,next:s.next,actorEmail:input.account.email,source:'collection_balancing',note:'Goal: '+goal+'; '+s.reason+(s.verificationRequired?' Collector confirmed recorded dimensions, material and blend taxonomy; no matching family history established.':'')+(s.history.warning?' Historical warning acknowledged: '+s.history.warning:'')});
+        if(!isOwnedStorageRecord(fresh,input.account)||fresh.updated_date!==pipe.updated_date||JSON.stringify(fresh.focus||[])!==JSON.stringify(s.expected))throw new Error('A target changed during the update. Review saved records and regenerate.');
+        await applySpecializationChange({pipe:fresh,next:s.next,reviewedAccount:input.account,actorEmail:input.account.email,source:'collection_balancing',note:'Goal: '+goal+'; '+s.reason+(s.verificationRequired?' Collector confirmed recorded dimensions, material and blend taxonomy; no matching family history established.':'')+(s.history.warning?' Historical warning acknowledged: '+s.history.warning:'')});
         const verified=await base44.entities.Pipe.get(s.id);
         if(JSON.stringify(verified?.focus)!==JSON.stringify(s.next))throw new Error('A saved designation could not be verified. Review the record before retrying.');
         applied.push(s.name);

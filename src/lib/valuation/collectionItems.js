@@ -80,11 +80,20 @@ export function buildValuationItems(input = {}) {
       .filter((location) => location?.id)
       .map((location) => [location.id, location.name || 'Unnamed location'])
   );
-  const valuedRecordIds = new Set(
-    (Array.isArray(input.valuations) ? input.valuations : [])
-      .filter(valuation=>valuation?.record_id&&valuation?.record_entity)
-      .map(valuation=>JSON.stringify([valuation.record_entity,valuation.record_id]))
-  );
+  const entitiesById=new Map();
+  for(const source of MODULE_SOURCES)for(const row of Array.isArray(input[source.listKey])?input[source.listKey]:[]){
+    if(!row?.id)continue;
+    const types=entitiesById.get(row.id)||new Set();
+    types.add(source.entity);entitiesById.set(row.id,types);
+  }
+  const valuedRecordIds=new Set();
+  for(const valuation of Array.isArray(input.valuations)?input.valuations:[]){
+    const types=entitiesById.get(valuation?.record_id);
+    // Legacy ID-only references may signal that an entry exists only when
+    // there is exactly one possible item. Never assign an ambiguous amount.
+    const entity=valuation?.record_entity||(types?.size===1?[...types][0]:null);
+    if(entity&&valuation?.record_id)valuedRecordIds.add(JSON.stringify([entity,valuation.record_id]));
+  }
 
   return MODULE_SOURCES.flatMap((source) =>
     (Array.isArray(input[source.listKey]) ? input[source.listKey] : [])

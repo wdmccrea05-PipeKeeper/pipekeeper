@@ -89,6 +89,23 @@ export function buildSpecializationActivity({
 }
 
 /**
+ * Conditional owner/revision write for a reviewed balancing decision.
+ * Never overwrite a pipe that changed after the comparison.
+ */
+export async function saveReviewedSpecialization(api,account,pipe,next){
+  if(!account?.id||!account.email||!pipe?.id||typeof pipe.updated_date!=='string'||!pipe.updated_date.trim())throw Error('Record revision unavailable; generate fresh suggestions.');
+  const owns=row=>row?.created_by_id?row.created_by_id===account.id:row?.created_by===account.email;
+  const sameAccount=async()=>{const me=await api.auth.me();return me?.id===account.id&&me?.email===account.email;};
+  if(!owns(pipe)||!await sameAccount())throw Error('Account or record owner changed.');
+  const owner=pipe.created_by_id?{created_by_id:account.id}:{created_by:account.email,created_by_id:{$in:[null,'']}};
+  const saved=await api.entities.Pipe.updateMany({id:pipe.id,updated_date:pipe.updated_date,...owner},{$set:{focus:next}});
+  if(saved?.success!==true||saved.updated!==1||saved.has_more)throw Error('The pipe changed since review or the save could not be verified.');
+  const fresh=await api.entities.Pipe.get(pipe.id);
+  if(!await sameAccount()||!owns(fresh)||JSON.stringify(fresh.focus)!==JSON.stringify(next))throw Error('A saved designation could not be verified. Review the record before retrying.');
+  return fresh;
+}
+
+/**
  * Apply a specialization change and record it.
  *
  * Returns the saved pipe plus whether a history row was written, so callers can
@@ -100,13 +117,15 @@ export async function applySpecializationChange({
   note = '',
   actorEmail = '',
   source = 'pipe_detail',
+  reviewedAccount = null,
 }) {
   if (!pipe?.id) throw new Error('A pipe is required to change its specialization.');
   const { base44 } = await import('@/api/base44Client');
   const previous = currentSpecializations(pipe);
   const activity = buildSpecializationActivity({ pipe, previous, next, note, actorEmail, source });
-  const updated = await base44.entities.Pipe.update(pipe.id, { focus: next });
+  const updated = reviewedAccount ? await saveReviewedSpecialization(base44,reviewedAccount,pipe,next) : await base44.entities.Pipe.update(pipe.id, { focus: next });
   if (activity) {
+    if(reviewedAccount){const me=await base44.auth.me();if(me?.id!==reviewedAccount.id||me?.email!==reviewedAccount.email)throw Error('Account changed before history could be recorded. Inspect the saved record.');}
     await base44.entities.CollectionActivity.create(activity);
   }
   return { pipe: updated, recorded: Boolean(activity) };

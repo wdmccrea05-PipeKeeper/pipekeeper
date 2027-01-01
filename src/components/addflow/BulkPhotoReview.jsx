@@ -37,6 +37,7 @@ export default function BulkPhotoReview({itemType,onResult,onBack,onManual,group
   <label className="block text-sm">Add item photos<input className="block max-w-full" type="file" accept="image/*" multiple disabled={busy||groups.length>=MAX_BULK_ITEMS} onChange={e=>{const files=Array.from(e.target.files||[]);e.target.value='';add(files);}}/></label>
   {groups.map((group,i)=>{const row=byId.get(group.id);return <article key={group.id} className="border rounded-lg p-3 space-y-2"><p className="font-medium break-words">Item {i+1}: {group.files.length} photos</p><p className="text-sm break-words text-muted-foreground">{group.files.map(file=>file.name).filter(Boolean).join(', ')}</p><p className="text-sm">{row?statuses[row.status]:'Ready to identify'}</p><div className="flex flex-wrap gap-2">
    {row?.status==='review'&&<Button variant="outline" disabled={busy} onClick={()=>onResult(row.result,row.id)}>Review candidates</Button>}
+   {row&&['failed','unidentified'].includes(row.status)&&<Button variant="outline" disabled={busy} aria-label={'Retry item '+(i+1)} onClick={()=>analyze([group])}>Retry this item</Button>}
    {onManual&&<Button variant="outline" disabled={busy} onClick={()=>onManual(group.id)}>Add manually</Button>}
    <Button variant="ghost" disabled={busy} onClick={()=>remove(group.id)}>Remove</Button>
   </div></article>;})}
