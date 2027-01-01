@@ -11,3 +11,15 @@ it('persists prepared evidence and only advances verified revisions',async()=>{
  expect((await advanceCatalogAudit(api,user,row.id,'verified','recorded')).status).toBe('recorded');
 });
 it('rejects skipping verification',async()=>{const {api,entity}=fixture();await expect(advanceCatalogAudit(api,user,'i','prepared','recorded')).rejects.toThrow();expect(entity.updateMany).not.toHaveBeenCalled();});
+
+it('requires platform creator and namespaced owner on every catalog audit operation',async()=>{
+ const {default:raw}=await import('../../../base44/entities/CatalogAuditIntent.jsonc?raw');
+ const {rls}=JSON.parse(raw);
+ for(const op of ['read','create','update','delete']){
+  expect(rls[op]).toEqual({$and:[
+   {created_by_id:'{{user.id}}'},
+   {created_by:'{{user.email}}'},
+   {'data.owner_id':'{{user.id}}'},
+  ]});
+ }
+});

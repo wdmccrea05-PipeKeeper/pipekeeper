@@ -13,3 +13,15 @@ it('rejects a save response with altered pending identifiers',async()=>{
  const api={auth:{me:async()=>user},entities:{CatalogReviewSnapshot:{create:async draft=>({...draft,id:'s',record_ids:[]})}}};
  await expect(persistCatalogSnapshot(api,user,['pipe'],result)).rejects.toThrow('Snapshot not verified');
 });
+
+it('requires platform creator and namespaced owner on every snapshot operation',async()=>{
+ const {default:raw}=await import('../../../base44/entities/CatalogReviewSnapshot.jsonc?raw');
+ const {rls}=JSON.parse(raw);
+ for(const op of ['read','create','update','delete']){
+  expect(rls[op]).toEqual({$and:[
+   {created_by_id:'{{user.id}}'},
+   {created_by:'{{user.email}}'},
+   {'data.owner_id':'{{user.id}}'},
+  ]});
+ }
+});
