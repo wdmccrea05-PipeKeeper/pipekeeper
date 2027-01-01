@@ -194,3 +194,12 @@ test('all 10 locales define nonempty strings and required placeholders', async (
     assert.ok(storageZones.positionLabel.includes('{type}') && storageZones.positionLabel.includes('{value}'));
   }
 });
+
+test('pipe storage counts active records and hides inaccessible or other-module locations', async () => {
+  const {buildPipeZones}=await import('./storageZones.js');
+  const model=buildPipeZones([{id:'p',name:'Pipe',maker:'Maker',shape:'Author',storage_location_id:'rack'},{id:'q',name:'Other',storage_location_id:'wine'},{id:'r',name:'Loose'},{id:'a',is_archived:true}], [{id:'rack',name:'Rack',module:'pipes',capacity_count:10},{id:'wine',name:'Private wine',module:'wine'}]);
+  assert.equal(model.units,3);
+  assert.equal(model.groups.find(g=>g.key==='location:rack').capacity,10);
+  assert.equal(model.groups.find(g=>g.kind==='unavailable').records.length,1);
+  assert.ok(!JSON.stringify(model).includes('Private wine'));
+});

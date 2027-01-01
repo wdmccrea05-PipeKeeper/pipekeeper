@@ -96,3 +96,22 @@ export function buildWineZones(wines = [], locations = []) {
   }
   return groupsResult(groups, 'bottles');
 }
+
+// Pipe inventory has one physical item per active record. Only owner-scoped
+// locations supplied by the caller are eligible; shared capacity is unknown.
+export function buildPipeZones(pipes = [], locations = []) {
+  const groups = new Map();
+  for (const location of locations) {
+    if (!location?.id || !['pipes','shared'].includes(location.module)) continue;
+    const key = 'location:' + location.id;
+    groups.set(key, zone(key, 'location', {name:text(location.name),capacity:location.module==='pipes'?count(location.capacity_count):null}));
+  }
+  for (const row of pipes) {
+    if (!active(row)) continue;
+    const assigned = 'location:' + row.storage_location_id;
+    const key = row.storage_location_id ? (groups.has(assigned)?assigned:'unavailable') : 'unassigned';
+    if (!groups.has(key)) groups.set(key,zone(key,key));
+    append(groups.get(key),row,1,'',[text(row.maker),text(row.shape)]);
+  }
+  return groupsResult(groups,'pipes');
+}
