@@ -163,3 +163,20 @@ describe('catalog-first enrichment',()=>{
     expect(catalogCheckDue(loadCatalogCheck(store,user),1000)).toBe(false);
   });
 });
+
+it('persists recovery evidence before mutation and leaves verified intent on audit failure',async()=>{
+ const {api}=fakeApi({TobaccoBlend:[record()]});
+ let intent;
+ api.entities.CatalogAuditIntent={
+  create:vi.fn(async draft=>(intent={...draft,id:'intent',created_by:user.email,updated_date:'r1'})),
+  filter:vi.fn(async(q,sort,limit,skip)=>!skip&&intent&&Object.entries(q).every(([k,v])=>intent[k]===v)?[intent]:[]),
+  updateMany:vi.fn(async(q,ops)=>{if(!Object.entries(q).every(([k,v])=>intent[k]===v))return {success:true,updated:0};intent={...intent,...ops.$set,updated_date:'r2'};return {success:true,updated:1,has_more:false};})
+ };
+ api.entities.CollectionActivity.create.mockRejectedValueOnce(Error('offline'));
+ const result=await commitCatalogProposal(api,user,getProposal(),{keys:['blend_type'],confirmed:true,lookupFn:async()=>[match()]});
+ expect(result.auditSaved).toBe(false);
+ expect(intent.status).toBe('verified');
+ expect(intent.saved_revision).toBe('new');
+ expect(api.entities.CatalogAuditIntent.create.mock.invocationCallOrder[0]).toBeLessThan(api.entities.TobaccoBlend.updateMany.mock.invocationCallOrder[0]);
+ expect(api.entities.CollectionActivity.create).toHaveBeenCalledWith(expect.objectContaining({recovery_id:'intent'}));
+});
