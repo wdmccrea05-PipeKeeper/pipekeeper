@@ -7,6 +7,7 @@ import {useTranslation} from '@/components/i18n/safeTranslation';
 import {useCurrentUser} from '@/components/hooks/useCurrentUser';
 import {useEnabledModules} from '@/components/hooks/useEnabledModules';
 import {useQueryClient} from '@tanstack/react-query';
+import {persistCatalogSnapshot,loadCatalogSnapshot} from '@/lib/collection/catalogReviewSnapshot';
 import {referenceValue} from '@/lib/collection/referenceComparison';
 import {CATALOG_KINDS,scanCatalog,commitCatalogProposal,loadCatalogCheck,saveCatalogCheck,catalogCheckDue} from '@/lib/collection/catalogEnrichment';
 
@@ -31,6 +32,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
   const [variants,setVariants]=useState({});
   const [approved,setApproved]=useState(false);
   const [outcomes,setOutcomes]=useState(null);
+  const [remotePending,setRemotePending]=useState(null);
   const [check,setCheck]=useState(()=>loadCatalogCheck(storage(),account));
   const busyRef=useRef(false);
   const applyingRef=useRef(false);
@@ -53,7 +55,10 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
       if(!isCurrent())return;
       setResult(next);
       if(!target&&schedule&&next.stats.errors)remember({...loadCatalogCheck(storage(),account),lastRun:0,pending:countPending(next)});
-      if(!target&&schedule&&!next.stats.errors)remember({...loadCatalogCheck(storage(),account),lastRun:next.finishedAt,pending:countPending(next)});
+      if(!target&&schedule&&!next.stats.errors){
+        remember({...loadCatalogCheck(storage(),account),lastRun:next.finishedAt,pending:countPending(next)});
+        if(base44.entities?.CatalogReviewSnapshot)try{await persistCatalogSnapshot(base44,account,kinds,next);if(isCurrent())setRemotePending(countPending(next));}catch{/* local schedule remains usable */}
+      }
     }catch{if(isCurrent()){setResult(null);setIssue('failed');}}
     finally{busyRef.current=false;if(isCurrent())setBusy(false);}
   };
@@ -63,6 +68,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
     const due=()=>{
       if(auto&&schedule&&catalogCheckDue(loadCatalogCheck(storage(),account))&&!openRef.current&&!busyRef.current)void run(true);
     };
+    if(!target&&schedule&&base44.entities?.CatalogReviewSnapshot)void loadCatalogSnapshot(base44,account,kinds).then(snapshot=>{if(isCurrent()&&snapshot)setRemotePending(snapshot.record_ids.length);}).catch(()=>{});
     due();
     const timer=auto?setInterval(due,60*60*1000):null;
     return()=>{mounted.current=false;if(timer)clearInterval(timer);};
@@ -112,7 +118,11 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
     }
     if(!isCurrent()){busyRef.current=false;applyingRef.current=false;return;}
     setResult(prev=>prev?{...prev,proposals:remaining}:prev);
-    if(!target&&schedule)remember({...loadCatalogCheck(storage(),account),lastRun:0,pending:remaining.filter(p=>p.rows.length).length});
+    if(!target&&schedule){
+      remember({...loadCatalogCheck(storage(),account),lastRun:0,pending:remaining.filter(p=>p.rows.length).length});
+      setRemotePending(remaining.filter(p=>p.rows.length).length);
+      // Force a fresh complete scan before publishing another snapshot.
+    }
     busyRef.current=false;applyingRef.current=false;
     setBusy(false);
     if(report.saved)void client.invalidateQueries();
@@ -123,7 +133,7 @@ function CatalogReviewBody({account, kinds, target, onEnriched, auto=false, comp
       <Zap className="w-4 h-4 shrink-0"/>{t('enrichButton.action')}
     </Button>:<div className={compact?'':'rounded-xl border border-[#b48c4b]/30 p-3 bg-[#292c2e] text-[#f5f1e7]'}>
       <Button variant="outline" className="gap-2 w-full sm:w-auto min-h-11 whitespace-normal text-left" onClick={()=>toggleOpen(true)}>
-        <FileCheck2 className="w-4 h-4 shrink-0"/>{t('catalogReview.title')}{(result?countPending(result):check.pending)>0?' · '+(result?countPending(result):check.pending):''}
+        <FileCheck2 className="w-4 h-4 shrink-0"/>{t('catalogReview.title')}{(result?countPending(result):(remotePending??check.pending))>0?' · '+(result?countPending(result):(remotePending??check.pending)):''}
       </Button>
       {!compact&&<p className="text-xs text-[#d8cbb6] mt-2">{t('catalogReview.launcher')}</p>}
     </div>}
