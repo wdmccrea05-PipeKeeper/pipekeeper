@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSpecializationReview } from '@/lib/curator/specializationReview';
+import { buildSpecializationReview, familyOf } from '@/lib/curator/specializationReview';
 
 /**
  * Regression: a family the pipe has actually been smoked with must never be
@@ -88,4 +88,10 @@ describe('specialization review matches the session records', () => {
     expect(review.evidence.dominantFamily).toBe('Burley');
     expect(review.pairingScoresUsed).toBe(false);
   });
+});
+it('uses canonical structural classification rather than contradictory aromatic flags',()=>{
+ expect(familyOf({blend_type:'English',is_aromatic:true})).toBe('English');
+ expect(familyOf({blend_type:'Balkan',is_aromatic:true})).toBe('English/Balkan');
+ expect(familyOf({blend_type:'Lakeland'})).toBe('Lakeland');
+ expect(familyOf({})).toBeNull();
 });

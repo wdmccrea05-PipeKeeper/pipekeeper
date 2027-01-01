@@ -16,23 +16,14 @@
  * as a conclusion.
  */
 
-const FAMILY_RULES = [
-  { family: 'English/Balkan', test: /balkan|latakia/i },
-  { family: 'English', test: /english|scottish/i },
-  { family: 'Virginia/Perique', test: /perique|vaper|v\.?p\b/i },
-  { family: 'Virginia/Burley', test: /virginia\/burley|va\/bur|burley\/virginia/i },
-  { family: 'Virginia/Oriental', test: /virginia\/oriental/i },
-  { family: 'Aromatic', test: /aromatic|danish|cavendish/i },
-  { family: 'Burley', test: /burley|kentucky|dark fired/i },
-  { family: 'Virginia', test: /virginia|flake/i },
-];
+import { normalizeTobaccoForPairing } from '@/components/utils/pairingScoreCanonical';
 
-/** Canonical tobacco family for a blend record, or null. */
+const FAMILY_LABELS={english:'English',balkan:'English/Balkan',vaper:'Virginia/Perique',virginia:'Virginia',burley:'Burley',aromatic:'Aromatic',darkFired:'Dark Fired',lakeland:'Lakeland'};
+
+/** Use the canonical pairing classification without using pairing scores. */
 export function familyOf(blend = {}) {
-  const raw = String(blend.blend_family || blend.blend_type || '').trim();
-  if (!raw) return null;
-  const match = FAMILY_RULES.find((rule) => rule.test.test(raw));
-  return match ? match.family : raw;
+  const family=normalizeTobaccoForPairing(blend).family;
+  return Object.hasOwn(FAMILY_LABELS,family)?FAMILY_LABELS[family]:null;
 }
 
 const CHAMBER_LABELS = {
@@ -114,7 +105,7 @@ function characteristicRationale(family, pipe = {}) {
   const briar = /briar/i.test(String(pipe.bowl_material || ''));
   const notes = [];
 
-  if (family === 'English/Balkan') {
+  if (family === 'English/Balkan' || family === 'English') {
     if (wide) notes.push('its generous chamber lets a Latakia-heavy blend spread and burn cooler');
     else notes.push('English mixtures reward a chamber deep enough to hold a full fill without crowding');
   } else if (family === 'Virginia' || family === 'Virginia/Perique') {
