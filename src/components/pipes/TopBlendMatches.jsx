@@ -6,6 +6,7 @@ import { trackedInvokeLLM } from '@/lib/integrationTelemetry';
 import { Loader2, Sparkles, RefreshCw } from "lucide-react";
 import { useTranslation } from "@/components/i18n/safeTranslation";
 import { filterAiEligibleItems } from "@/components/platform/aiEligibility";
+import { compareCatalogBlendRows, isStockedCatalogBlend } from "@/lib/collection/catalogPairingScope";
 import {
   scorePipeBlend,
   normalizePipeForPairing,
@@ -65,10 +66,10 @@ export default function TopBlendMatches({ pipe, blends, userProfile }) {
 
   // ── Deterministic canonical scoring across the user's own collection ──
   const collectionMatches = useMemo(() => {
-    const eligible = filterAiEligibleItems(blends || []);
+    const eligible = (blends || []).filter(isStockedCatalogBlend);
     return eligible
       .map((blend) => {
-        const { score, why, confidence } = scorePipeBlend(pipe, blend, userProfile);
+        const { score, why, confidence, technicalScore, rawTechnicalScore } = scorePipeBlend(pipe, blend, userProfile);
         return {
           id: blend.id,
           manufacturer: blend.manufacturer,
@@ -76,14 +77,12 @@ export default function TopBlendMatches({ pipe, blends, userProfile }) {
           logo: blend.logo,
           score,
           canonicalScore: score,
+          technicalScore, rawTechnicalScore,
           confidence,
           reasoning: why,
         };
       })
-      .sort((a, b) =>
-        (b.score || 0) - (a.score || 0) ||
-        String(a.blend_name || '').localeCompare(String(b.blend_name || ''))
-      )
+      .sort(compareCatalogBlendRows)
       .slice(0, 3);
   }, [pipe, blends, userProfile]);
 

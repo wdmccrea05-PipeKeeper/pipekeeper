@@ -1855,7 +1855,7 @@ export function buildPairingsForPipes(pipeVariants, blends, userProfile) {
 }
 
 export function rankPipesForBlend(pipes, blend, userProfile, {
-  includeMainWhenBowls = true,
+  includeMainWhenBowls = false,
   collapseToParent = true,
   limit = 3,
 } = {}) {
@@ -1886,7 +1886,9 @@ export function rankPipesForBlend(pipes, blend, userProfile, {
     };
   }).sort((a, b) =>
     compareCatalogScores(a, b) ||
-    String(a.variant_name || "").localeCompare(String(b.variant_name || ""))
+    String(a.variant_name || "").localeCompare(String(b.variant_name || "")) ||
+    String(a.bowl_variant_id ?? "").localeCompare(String(b.bowl_variant_id ?? "")) ||
+    String(a.pipe_id).localeCompare(String(b.pipe_id))
   );
 
   if (!collapseToParent) return scored.slice(0, limit);
@@ -1906,7 +1908,8 @@ export function rankPipesForBlend(pipes, blend, userProfile, {
   return [...bestByPipe.values()]
     .sort((a, b) =>
       compareCatalogScores(a, b) ||
-      String(a.pipe_name || "").localeCompare(String(b.pipe_name || ""))
+      String(a.pipe_name || "").localeCompare(String(b.pipe_name || "")) ||
+      String(a.pipe_id).localeCompare(String(b.pipe_id))
     )
     .slice(0, limit);
 }
