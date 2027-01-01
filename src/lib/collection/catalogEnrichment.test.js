@@ -70,6 +70,13 @@ describe('catalog-first enrichment',()=>{
     const rc=match({name:cigar.name,brand:'Oliva',vitola:'Robusto',line:'Serie V Melanio',ring_gauge:52,length_inches:5,wrapper:'Ecuador'},'5 × 52');
     expect(buildCatalogProposal('cigar',cigar,[rc]).proposal.identity).toBe('confirmVariant');
   });
+  it('requires valid numeric evidence for cigar variants and accepts equivalent decimal representations',()=>{
+    const cigar={...record(),name:'Serie V Melanio Robusto',brand:'Oliva',vitola:'Robusto',ring_gauge:52,length_inches:5.5};
+    const rc=match({name:cigar.name,brand:'Oliva',vitola:'Robusto',line:'Serie V Melanio',ring_gauge:'52',length_inches:'5.50',wrapper:'Ecuador'},'5.5 × 52');
+    expect(buildCatalogProposal('cigar',cigar,[rc]).proposal.identity).toBe('exact');
+    const malformed={...cigar,length_inches:'5-5'};
+    expect(buildCatalogProposal('cigar',malformed,[rc]).proposal.identity).toBe('confirmVariant');
+  });
   it('rejects unsupported fields and enum values, including invented cut',()=>{
     const r=record({cut:'Ribbon'});
     const m=match({cut:'Unsupported',blend_type:'Unrecognized',production_status:'Open'});
