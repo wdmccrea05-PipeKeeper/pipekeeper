@@ -1,3 +1,4 @@
+import { familyOf } from '@/lib/curator/specializationReview';
 import { describeCatalogPreferences,pipePreferenceEvidence,recordedBlendCharacteristics } from "@/lib/collection/pipeCatalogPreferences";
 import { pipeCatalogProfile, catalogDesignations, catalogOverlap } from "@/lib/collection/pipeCatalogProfile";
 import { analyzeBlendCoverage } from "./blendCoverage";
@@ -93,14 +94,14 @@ export function analyzeSpecializations(ctx) {
   const blendProfileRows=blends.map(b=>({name:b.name,characteristics:recordedBlendCharacteristics(rawBlendById.get(b.id)||{}).join("; ")||"Not recorded"}));
   const blendRows = (ctx.pairing?.blendRows || []).map(row => ({
     id: row.blendId, module: "tobacco", detailPath: "/TobaccoDetail?id=" + encodeURIComponent(row.blendId),
-    name: row.name, family: row.type || "Unclassified", best: row.bestPipeName, score: row.score,
+    name: row.name, family: familyOf(rawBlendById.get(row.blendId)||{blend_type:row.type}) || "Unclassified", best: row.bestPipeName, score: row.score,
   }));
   // Compare recorded contents against modeled coverage independently by blend family and cut.
   const bestByBlend = new Map(blendRows.map(row=>[row.id,row]));
   const breakdown = new Map();
   for (const blend of blends) {
     const best = bestByBlend.get(blend.id);
-    for (const [dimension,value] of [["Family",blend.category],["Cut",blend.subCategory]]) {
+    for (const [dimension,value] of [["Canonical family",familyOf(rawBlendById.get(blend.id)||{blend_type:blend.category})],["Cut",blend.subCategory]]) {
       const name=value||"Not recorded",key=dimension+":"+name;
       const row=breakdown.get(key)||{dimension,name,records:0,stocked:0,ounces:0,evaluated:0,strong:0,scores:[]};
       row.records++; row.ounces+=blend.quantity||0;
@@ -136,7 +137,7 @@ export function analyzeSpecializations(ctx) {
       { id: "pipe-coverage", title: "Every pipe: modeled cellar coverage", columns:[col("name","Pipe"),col("evaluated","Pairs scored","number"),col("strong","Strong blends","number"),col("bestScore","Best /10","number"),col("status","Review status")], rows },
       { id: "pipe-matches", title: "Modeled relationships and observed pair history", columns:[col("name","Pipe"),col("topMatches","Top 5 modeled fits"),col("observedBlends","Previously logged owned blends (count)")], rows:rows.filter(row=>row.evaluated || row.observedBlends!=="No linked logs"), note:"Modeled scores are estimates, not observed preferences. Confidence describes record completeness, not certainty of fit. Logged counts cover linked in-scope blend records only." },
       { id: "blend-properties", title: "Recorded blend properties", columns:[col("name","Blend record"),col("characteristics","Recorded family, cut, components, condition and treatment")], rows:blendProfileRows, note:"Documented characteristics are not a prediction of actual combustion behavior." },
-      { id: "cellar-composition", title: "Cellar family and cut coverage", columns:[col("dimension","Dimension"),col("name","Classification"),col("records","Records","number"),col("stocked","Positive stock","number"),col("ounces","Owned oz","number"),col("evaluated","Evaluated","number"),col("strong","Strong fit","number"),col("meanBest","Mean best /10","number")], rows:cellarRows, note:"A blend is represented once in each dimension. Zero or unknown inventory and excluded records are not scored; unknown best scores are blank." },
+      { id: "cellar-composition", title: "Cellar family and cut coverage", columns:[col("dimension","Dimension"),col("name","Classification"),col("records","Records","number"),col("stocked","Positive stock","number"),col("ounces","Owned oz","number"),col("evaluated","Evaluated","number"),col("strong","Strong fit","number"),col("meanBest","Mean best /10","number")], rows:cellarRows, note:"Family uses the canonical analytical classification; original recorded properties are shown separately. A blend is represented once in each dimension. Zero or unknown inventory and excluded records are not scored; unknown best scores are blank." },
       { id: "cellar-gaps", title: "Eligible blend records without a strong modeled pipe fit", columns:[col("name","Blend"),col("family","Family"),col("best","Best modeled pipe"),col("score","Score /10","number")], rows:weakBlends, note:"A low score is a reason to verify classification or measurements; it does not establish a need for another pipe." },
       { id: "unspecialized", title: "Pipes without a specialization", columns:[col("name","Pipe"),col("maker","Maker"),col("shape","Shape"),col("sessions","Linked logs","number")], rows:unspecialized },
       { id: "changes", title: "Recorded specialization changes", columns:[col("name","Pipe"),col("at","Date","date"),col("change","Change"),col("detail","Recorded detail")], rows:changeRows },

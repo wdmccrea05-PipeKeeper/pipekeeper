@@ -76,7 +76,7 @@ export function pipeSessionEvidence(pipe = {}, smokingLogs = [], blends = []) {
   });
 
   const total = logs.length;
-  const ranked = [...familyCounts.entries()].sort((a, b) => b[1] - a[1]);
+  const ranked = [...familyCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const dominant = ranked[0] || null;
   return {
     sessionCount: total,
