@@ -9,7 +9,7 @@
  */
 
 function num(value) {
-  const n = Number(value);
+  const n = typeof value === 'number' || (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim())) ? Number(value) : 0;
   return Number.isFinite(n) ? n : 0;
 }
 
@@ -59,7 +59,7 @@ export function summarizeInfinityBottle(infinity = {}, options = {}) {
     const key = component.distillery || 'Not recorded';
     acc[key] = round((acc[key] || 0) + component.sharePercent, 1);
     return acc;
-  }, {});
+  }, Object.create(null));
 
   const dates = components.map((component) => toDate(component.addedAt)).filter(Boolean);
   const lastAddedAt = dates.length ? new Date(Math.max(...dates.map((date) => date.getTime()))).toISOString() : null;
