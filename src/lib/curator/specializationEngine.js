@@ -15,23 +15,9 @@ import { createRecommendation, computeConfidence, CATEGORY, ACTION_TYPE, MODULE_
 
 // ─── Type Groupings ───────────────────────────────────────────────────────────
 
-const BLEND_TYPE_TO_SPECIALIZATION = {
-  'Virginia':           'Virginia',
-  'Virginia/Perique':   'Virginia/Perique',
-  'Virginia/Burley':    'Virginia/Burley',
-  'Virginia/Oriental':  'Virginia/Oriental',
-  'English':            'English',
-  'Scottish':           'English',
-  'Balkan':             'English/Balkan',
-  'Burley':             'Burley',
-  'Aromatic':           'Aromatic',
-  'Oriental/Turkish':   'Oriental',
-  'Danish':             'Aromatic',
-  'Other':              null,
-};
+import { familyOf } from './specializationReview.js';
 
-// Types that leave oils/flavors that cross-contaminate with non-aromatic blends
-const AROMATIC_TYPES = new Set(['Aromatic', 'Danish']);
+const AROMATIC_TYPES = new Set(['Aromatic', 'Lakeland']);
 
 // ─── Chamber size helpers ─────────────────────────────────────────────────────
 
@@ -166,37 +152,32 @@ export function computePipeSpecializationCandidates(smokingLogs = [], blends = [
   if (!smokingLogs.length || !blends.length) return {};
 
   const blendById = Object.fromEntries(blends.map((b) => [b.id, b]));
-  const typeCounts = {};    // pipeId → { type → count }
-  const blendNames  = {};   // pipeId → { type → Set<name> }
-  const totalSess   = {};   // pipeId → total session count
+  const typeCounts = Object.create(null);    // pipeId → { type → count }
+  const blendNames  = Object.create(null);   // pipeId → { type → Set<name> }
+  const totalSess   = Object.create(null);   // pipeId → total session count
 
   for (const log of smokingLogs) {
-    if (!log.pipe_id || !log.blend_id) continue;
-    const blend = blendById[log.blend_id];
-    if (!blend) continue;
-
-    const rawType = blend.blend_type || blend.blend_family;
-    if (!rawType || rawType === 'Unknown') continue;
-
-    const spec = BLEND_TYPE_TO_SPECIALIZATION[rawType] ?? rawType;
-
+    if (!log.pipe_id) continue;
+    totalSess[log.pipe_id]=(totalSess[log.pipe_id]||0)+1;
+    const blend = Object.hasOwn(blendById,log.blend_id)?blendById[log.blend_id]:null;
+    const spec=blend?familyOf(blend):null;
+    if(!spec)continue;
     if (!typeCounts[log.pipe_id]) {
-      typeCounts[log.pipe_id] = {};
-      blendNames[log.pipe_id] = {};
-      totalSess[log.pipe_id] = 0;
+      typeCounts[log.pipe_id] = Object.create(null);
+      blendNames[log.pipe_id] = Object.create(null);
     }
 
     typeCounts[log.pipe_id][spec] = (typeCounts[log.pipe_id][spec] || 0) + 1;
-    totalSess[log.pipe_id] += 1;
+
 
     if (!blendNames[log.pipe_id][spec]) blendNames[log.pipe_id][spec] = new Set();
     blendNames[log.pipe_id][spec].add(blend.name);
   }
 
-  const result = {};
+  const result = Object.create(null);
   for (const [pipeId, counts] of Object.entries(typeCounts)) {
     const total = totalSess[pipeId] || 1;
-    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     if (!sorted.length) continue;
 
     const [topType, topCount] = sorted[0];
