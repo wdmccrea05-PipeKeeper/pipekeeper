@@ -173,7 +173,7 @@ export async function commitCatalogProposal(api,account,proposal,{keys,confirmed
       module_key:cfg.module, event_type:'updated', summary:'Verified catalog corrections approved',
       detail:JSON.stringify({source:outcome.proposal.reference.sourceName,url:outcome.proposal.reference.sourceUrl,
         verifiedAt:outcome.proposal.reference.verifiedAt,referenceId:outcome.proposal.reference.id,
-        changes:rows.map(row=>({field:row.key,before:row.current??null,after:row.proposed}))}),
+        changes}),
       changed_fields:Object.keys(patch), actor_email:account.email,occurred_at:new Date().toISOString(),
     });
   } catch { auditSaved=false; }

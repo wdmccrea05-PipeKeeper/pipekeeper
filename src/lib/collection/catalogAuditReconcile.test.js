@@ -18,7 +18,10 @@ it('requires matching source and changed fields before marking an audit recorded
  const api={auth:{me:async()=>user},entities:{CatalogAuditIntent:{filter:filter(()=>[intent]),updateMany},CollectionActivity:{filter:filter(()=>[event])}}};
  expect((await reconcileRecordedCatalogAudits(api,user)).conflict).toBe(1);
  expect(updateMany).not.toHaveBeenCalled();
- event={...event,detail:JSON.stringify(reference)};
+ event={...event,detail:JSON.stringify({...reference,changes:[{field:'maker',before:'A',after:'C'}]})};
+ expect((await reconcileRecordedCatalogAudits(api,user)).conflict).toBe(1);
+ expect(updateMany).not.toHaveBeenCalled();
+ event={...event,detail:JSON.stringify({...reference,changes:[{field:'maker',before:'A',after:'B'}]})};
  expect((await reconcileRecordedCatalogAudits(api,user)).recorded).toBe(1);
  expect(intent.status).toBe('recorded');
 });

@@ -16,7 +16,8 @@ export async function reconcileRecordedCatalogAudits(api,user){
    let evidence,detail;
    try{evidence=JSON.parse(intent.evidence);detail=JSON.parse(event.detail);}catch{result.conflict++;continue;}
    const expected=evidence?.changes;
-   if(event.event_type!=='updated'||event.actor_email!==user.email||!Array.isArray(expected)||!expected.length||!Array.isArray(event.changed_fields)||event.changed_fields.length!==expected.length||!expected.every(c=>event.changed_fields.includes(c.field))||detail?.referenceId!==evidence.reference?.referenceId||detail?.url!==evidence.reference?.url||detail?.verifiedAt!==evidence.reference?.verifiedAt){result.conflict++;continue;}
+   const sameChanges=Array.isArray(expected)&&Array.isArray(detail?.changes)&&expected.length===detail.changes.length&&new Set(expected.map(c=>c.field)).size===expected.length&&expected.every(c=>detail.changes.filter(d=>d.field===c.field&&JSON.stringify(d.before)===JSON.stringify(c.before)&&JSON.stringify(d.after)===JSON.stringify(c.after)).length===1);
+   if(!sameChanges||detail?.source!==evidence.reference?.source||event.event_type!=='updated'||event.actor_email!==user.email||!Array.isArray(expected)||!expected.length||!Array.isArray(event.changed_fields)||event.changed_fields.length!==expected.length||!expected.every(c=>event.changed_fields.includes(c.field))||detail?.referenceId!==evidence.reference?.referenceId||detail?.url!==evidence.reference?.url||detail?.verifiedAt!==evidence.reference?.verifiedAt){result.conflict++;continue;}
    await advanceCatalogAudit(api,user,intent.id,'verified','recorded');result.recorded++;
   }catch{result.failed++;}
  }
