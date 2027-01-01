@@ -75,6 +75,11 @@ function moduleLabel(item) {
   return MODULE_LABELS[item?.moduleKey] || item?.moduleKey || '—';
 }
 
+function scarcityLabel(item) {
+  const e=item.productionScarcity;
+  return e?.count===1?'Unique (1 of 1)':e?.limited?'Limited: '+(e.designation||e.count||'run unknown'):e?'No documented limited run':'—';
+}
+
 function dateOnly(value) {
   if (!value) return '—';
   const date = new Date(value);
@@ -142,7 +147,7 @@ export function buildValuationReport(reportId, input = {}) {
           module: moduleLabel(item),
           identifier: [item.serialNumber, item.batchNumber].filter(Boolean).join(' / ') || '—',
           storage: item.storageLocationName || 'Not recorded',
-          scarcity: item.productionScarcity?.count===1?'Unique (1 of 1)':item.productionScarcity?.limited?('Limited: '+(item.productionScarcity.designation||item.productionScarcity.count||'run unknown')):item.productionScarcity?'No documented limited run':'—',
+          scarcity: scarcityLabel(item),
           difficulty: item.productionScarcity?.count===1?'Irreplaceable':item.replacementDifficulty?.label||'—',
           unique: item.productionScarcity?.count===1,
           limited: Boolean(item.productionScarcity?.limited),
@@ -186,6 +191,7 @@ export function buildValuationReport(reportId, input = {}) {
       const rows = items.map((item) => ({
         item: label(item),
         module: moduleLabel(item),
+        scarcity: scarcityLabel(item),
         photos: Array.isArray(item.photos) ? item.photos.length : 0,
         documents: Array.isArray(item.documents) ? item.documents.length : 0,
         condition: item.condition || 'Not recorded',
@@ -197,6 +203,7 @@ export function buildValuationReport(reportId, input = {}) {
         columns: [
           { key: 'item', label: 'Record', width: 3.4 },
           { key: 'module', label: 'Module', width: 2 },
+          { key: 'scarcity', label: 'Production scarcity', width: 2.4 },
           { key: 'photos', label: 'Photographs', width: 1.6, align: 'right' },
           { key: 'documents', label: 'Documents', width: 1.6, align: 'right' },
           { key: 'condition', label: 'Condition', width: 2.4 },
@@ -217,6 +224,7 @@ export function buildValuationReport(reportId, input = {}) {
       const rows = rowsForItems(items, valuations, rates, (item, entries, headline) => ({
         item: label(item),
         module: moduleLabel(item),
+        scarcity: scarcityLabel(item),
         acquired: dateOnly(item.purchaseDate),
         ownerHistory: item.originalOwner || 'Acquired new / not recorded',
         value: headline.known ? headline.amountBase : null,
@@ -229,6 +237,7 @@ export function buildValuationReport(reportId, input = {}) {
         columns: [
           { key: 'item', label: 'Record', width: 3 },
           { key: 'module', label: 'Module', width: 1.9 },
+          { key: 'scarcity', label: 'Production scarcity', width: 2.4 },
           { key: 'acquired', label: 'Acquired', width: 1.7 },
           { key: 'ownerHistory', label: 'Provenance', width: 2.6 },
           { key: 'value', label: 'Documented value', width: 1.9, align: 'right', format: 'currency' },
@@ -250,6 +259,7 @@ export function buildValuationReport(reportId, input = {}) {
       const rows = items.map((item) => ({
         item: label(item),
         module: moduleLabel(item),
+        scarcity: scarcityLabel(item),
         acquired: dateOnly(item.purchaseDate),
         source: item.purchaseSource || 'Not recorded',
         originalOwner: item.originalOwner || 'Not recorded',
@@ -261,6 +271,7 @@ export function buildValuationReport(reportId, input = {}) {
         columns: [
           { key: 'item', label: 'Record', width: 2.8 },
           { key: 'module', label: 'Module', width: 1.8 },
+          { key: 'scarcity', label: 'Production scarcity', width: 2.4 },
           { key: 'acquired', label: 'Acquired', width: 1.6 },
           { key: 'source', label: 'Acquisition source', width: 2.6 },
           { key: 'originalOwner', label: 'Original owner', width: 2.2 },

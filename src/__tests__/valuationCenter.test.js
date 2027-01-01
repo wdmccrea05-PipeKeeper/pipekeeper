@@ -507,3 +507,12 @@ it('includes documented production scarcity in insurance schedules without inven
  expect(model.columns.map(c=>c.key)).toContain('scarcity');
  expect(model.columns.map(c=>c.key)).toContain('difficulty');
 });
+
+it('retains edition identity in estate, photographic and provenance inventories',()=>{
+ const items=buildValuationItems({pipes:[{id:'b',name:'Brigham',edition_number:16,edition_size:125},{id:'m',name:'Maple Leaf',one_of_a_kind:true}]});
+ for(const id of ['estate_inventory','photographic_inventory','provenance_history']){
+  const model=buildValuationReport(id,{items,valuations:[]});
+  expect(model.columns.some(c=>c.key==='scarcity')).toBe(true);
+  expect(model.rows.map(r=>r.scarcity)).toEqual(['Limited: 16 of 125','Unique (1 of 1)']);
+ }
+});
