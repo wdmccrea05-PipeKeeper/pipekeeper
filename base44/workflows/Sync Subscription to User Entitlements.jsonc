@@ -1,6 +1,6 @@
 {
   "name": "Sync Subscription to User Entitlements",
-  "description": "",
+  "description": "Read-only review of the changed subscription against its owner’s contract and module access; does not create, grant or revoke entitlements.",
   "trigger": {
     "condition": null,
     "config": {
@@ -24,15 +24,19 @@
         "run_function": {
           "call": "invoke_backend_function",
           "with": {
-            "function_name": "syncSubscriptionToUserEntitlements",
-            "args": {}
+            "function_name": "auditSubscriptionEntitlement",
+            "args": {
+              "scope": "event",
+              "subscription_id": "${ .trigger.entity_id }"
+            }
           },
-          "then": "end"
+          "then": "end",
+          "x-base44": {
+            "title": "Check entitlement consistency",
+            "description": "Read-only review"
+          }
         }
       }
     ]
-  },
-  "x-base44-migrated-from-automation": {
-    "legacy_payload_function": "syncSubscriptionToUserEntitlements"
   }
 }
