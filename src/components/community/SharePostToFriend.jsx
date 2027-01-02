@@ -36,7 +36,7 @@ export default function SharePostToFriend({ open, onOpenChange, post, friends = 
       await base44.entities.Message.create({
         sender_email: user.email,
         recipient_email: email,
-        content: `${post.author_name || post.author_email} shared a post in the community: "${snippet}"\n\n${link}`,
+        content: `${post.author_name || 'Collector'} shared a post in the community: "${snippet}"\n\n${link}`,
       });
       toast.success(t('communityFeed.sharedWithFriend', 'Post sent to your friend'));
       onOpenChange(false);

@@ -19,7 +19,7 @@ import { Textarea as ReportTextarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { useTranslation } from "@/components/i18n/safeTranslation";
 
-export default function CommentSection({ entityType, entityId, entityOwnerEmail, defaultOpen = false }) {
+export default function CommentSection({ entityType, entityId, entityOwnerEmail, entityIsMine, defaultOpen = false }) {
   const { t } = useTranslation();
   const [showComments, setShowComments] = useState(defaultOpen);
   const [newComment, setNewComment] = useState('');
@@ -85,8 +85,8 @@ export default function CommentSection({ entityType, entityId, entityOwnerEmail,
     });
   };
 
-  const isOwner = user?.email === entityOwnerEmail;
-  const canComment = user && user.email !== entityOwnerEmail;
+  const isOwner = entityType === 'post' ? entityIsMine === true : !!user?.email && user.email === entityOwnerEmail;
+  const canComment = !!user?.email && !isOwner;
 
   return (
     <div>
@@ -145,7 +145,7 @@ export default function CommentSection({ entityType, entityId, entityOwnerEmail,
                       </p>
                     </div>
                     <div className="flex gap-1">
-                      {user && comment.commenter_email !== user.email && (
+                      {user && comment.is_mine !== true && (
                         <Button
                           variant="ghost"
                           size="sm"
@@ -155,7 +155,7 @@ export default function CommentSection({ entityType, entityId, entityOwnerEmail,
                           <Flag className="w-3 h-3" />
                         </Button>
                       )}
-                      {(isOwner || comment.commenter_email === user?.email) && (
+                      {(isOwner || comment.is_mine === true) && (
                         <Button
                           variant="ghost"
                           size="sm"

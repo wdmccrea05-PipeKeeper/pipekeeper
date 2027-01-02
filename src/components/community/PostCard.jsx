@@ -61,7 +61,7 @@ export default function PostCard({ post, currentUser, friends = [], onChanged })
 
   const likeCount = likeData?.total ?? 0;
   const myLike = likeData?.myLike || null;
-  const isMine = post.author_email === currentUser?.email;
+  const isMine = post.is_mine === true;
   const typeInfo = TYPE_LABELS[post.post_type] || TYPE_LABELS.note;
   const moduleInfo = MODULE_LABELS[post.module_type] || MODULE_LABELS.general;
 
@@ -99,13 +99,13 @@ export default function PostCard({ post, currentUser, friends = [], onChanged })
           <Avatar className="w-10 h-10 flex-shrink-0">
             <AvatarImage src={post.author_avatar} />
             <AvatarFallback className="bg-[#705d39] text-[#E0D8C8] text-sm">
-              {(post.author_name || post.author_email)?.[0]?.toUpperCase() || '?'}
+              {post.author_name?.[0]?.toUpperCase() || '?'}
             </AvatarFallback>
           </Avatar>
 
           <div className="flex-1 min-w-0">
             <SafeText as="p" className="font-semibold text-[#E0D8C8] text-sm" truncate>
-              {post.author_name || post.author_email}
+              {post.author_name || t('communityFeed.collector', 'Collector')}
             </SafeText>
             <p className="text-xs text-[#E0D8C8]/55">
               {post.created_date ? moment(post.created_date).fromNow() : ''}
@@ -216,7 +216,7 @@ export default function PostCard({ post, currentUser, friends = [], onChanged })
           <CommentSection
             entityType="post"
             entityId={post.id}
-            entityOwnerEmail={post.author_email}
+            entityIsMine={isMine}
             defaultOpen
           />
         )}

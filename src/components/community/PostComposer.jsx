@@ -36,7 +36,8 @@ export default function PostComposer({ user, profile, onPosted }) {
   const [posting, setPosting] = useState(false);
   const fileRef = useRef(null);
 
-  const displayName = profile?.display_name || user?.full_name || user?.email || '';
+  const candidateName = profile?.display_name || user?.full_name || '';
+  const displayName = candidateName && !/[^\s@]+@[^\s@]+/.test(candidateName) ? candidateName : 'Collector';
 
   const handleUpload = async (event) => {
     const files = Array.from(event.target.files || []);
