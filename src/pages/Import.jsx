@@ -175,13 +175,16 @@ export default function ImportPage() {
   const { accessible, isLoading: modulesLoading } = useEnabledModules(user, user);
 
   // Filter import definitions to only modules the user has access to
+  // The entitlement hook can return an equivalent but freshly allocated access
+  // map on any render. Depend on stable membership, not object identity: otherwise
+  // the batch-recovery effect clears an in-flight file selection or analysis.
+  const availableImportIds = importDefinitionList.filter((def) => {
+    const moduleKey = IMPORT_MODULE_MAP[def.id];
+    return !moduleKey || accessible[moduleKey];
+  }).map(def => def.id).join('|');
   const availableDefinitions = useMemo(
-    () => importDefinitionList.filter((def) => {
-      const moduleKey = IMPORT_MODULE_MAP[def.id];
-      // If no mapping found, show it; if mapped, require module to be accessible
-      return !moduleKey || accessible[moduleKey];
-    }),
-    [accessible]
+    () => availableImportIds ? availableImportIds.split('|').map(id => importDefinitions[id]) : [],
+    [availableImportIds]
   );
 
   const [importType, setImportType] = useState(() => buildImportTypeFromLocation(location.search));
@@ -287,13 +290,16 @@ export default function ImportPage() {
         parseErrors: parsed.parseErrors,
         userEmail: user.email,
       }).then((nextAnalysis) => {
+        if (activeBatchKey.current !== dataKey) return;
         setAnalysis(nextAnalysis);
         setUnresolvedRows(nextAnalysis.rows
           .filter((row) => row.status === 'error' || row.duplicateState !== 'none')
           .map((row) => row.rowNumber));
       }).catch((error) => {
+        if (activeBatchKey.current !== dataKey) return;
         setBatchRecoveryError(`The saved CSV could not be revalidated: ${error.message}`);
       }).finally(() => {
+        if (activeBatchKey.current !== dataKey) return;
         setBatchDataKey(dataKey);
         setBatchReady(true);
       });

@@ -29,7 +29,7 @@ vi.mock('@/components/hooks/useCurrentUser', () => ({
 }));
 vi.mock('@/components/hooks/useEnabledModules', () => ({
   useEnabledModules: () => ({
-    accessible: mocks.accessibleModules,
+    accessible: { ...mocks.accessibleModules },
     isLoading: false,
   }),
 }));
