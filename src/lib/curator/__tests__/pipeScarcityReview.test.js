@@ -54,9 +54,16 @@ describe('Curator factual production-scarcity audit', () => {
     expect(result.recordLinks).toBeUndefined();
   });
   it('does not substitute other collection records for an unknown single-record query', () => {
-    const result = buildPipeScarcityReview('What is the replacement difficulty of my unknown-model pipe?', pipes, modules);
+    const result = buildPipeScarcityReview('What is the replacement difficulty of my unknown-model pipe in my collection?', pipes, modules);
     expect(result.content).toContain('exact collection name');
     expect(result.recordLinks).toBeUndefined();
+  });
+  it('does not confuse one recorded name with another longer model name', () => {
+    const longer = {...pipes[0], id:'edition-2', name:'QA TEST Limited Edition 2', edition_number:2};
+    const result = buildPipeScarcityReview('What is the edition size of QA TEST Limited Edition 2?', [...pipes,longer], modules);
+    expect(result.recordLinks.map(link=>link.to)).toEqual(['/PipeDetail?id=edition-2']);
+    expect(result.content).toContain('2 of 125');
+    expect(result.content).not.toContain('16 of 125');
   });
   it.each(['How do I edit the edition size of my pipe?', 'Update my pipe production classification to standard production', 'What is the scarcity of my whiskey collection?', 'Download an insurance report showing pipe scarcity', 'How do I start an import of pipes?'])('does not divert other feature intents: %s', text => {
     expect(isPipeScarcityQuestion(text,pipes)).toBe(false);

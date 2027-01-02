@@ -7,19 +7,29 @@ const PIPE_SCOPE = /\b(?:pipekeeper|pipes?)\b/i;
 const OTHER_SCOPE = /\b(?:whiskeykeeper|cigarkeeper|winekeeper|cigars?|wines?|whisk(?:e)?y|bottles?|tobacco blends?)\b/i;
 const READ_START = /^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:what|which|identify|list|show|tell|check|review|compare|using|based on|how (?:easy|hard|difficult))\b/i;
 const PROCEDURAL = /^(?:please\s+)?(?:how (?:do|can|to)|where (?:do|can|should)|(?:can|could|would) you\s+(?:please\s+)?(?:set|edit|change|update|mark|assign|record)|set|edit|change|update|mark|assign|record|delete|merge)\b/i;
-const ALL_PIPES = /\b(?:which|what|all|every|each|my|our|owned|your|the)\s+(?:of\s+(?:my|the|your)\s+)?(?:test\s+)?(?:pipe records|pipes|pipe collection)\b|\b(?:my|test|own)\s+collection\b|\bwhich\b[^?\n]{0,80}\bpipes\b/i;
+const ALL_PIPES = /\b(?:which|what|all|every|each|my|our|owned|your|the)\s+(?:of\s+(?:my|the|your)\s+)?(?:test\s+)?(?:pipe records|pipes|pipe collection)\b|\bwhich\b[^?\n]{0,80}\bpipes\b/i;
 const normalize = value => String(value ?? '').normalize('NFKC').toLocaleLowerCase('en').replace(/\s+/g, ' ').trim();
 
 function namedRecords(text, pipes) {
   const q = normalize(text);
-  return (pipes || []).filter(pipe => {
+  const matches = (pipes || []).flatMap(pipe => {
     const name = normalize(pipe?.name);
     // Require the entire recorded name, not a manufacturer substring or a
     // classification term; an unresolved single-record request is not an all-records request.
-    if (!name || SCARCITY.test(name) && /^(?:limited[- ]edition|standard production|one[- ]of[- ]a[- ]kind|unique commission)$/.test(name)) return false;
-    const i = q.indexOf(name);
-    return i >= 0 && (i === 0 || !/[\p{L}\p{N}]/u.test(q[i - 1])) && (!q[i + name.length] || !/[\p{L}\p{N}]/u.test(q[i + name.length]));
+    if (!name || SCARCITY.test(name) && /^(?:limited[- ]edition|standard production|one[- ]of[- ]a[- ]kind|unique commission)$/.test(name)) return [];
+    const matched = [];
+    for (let i = q.indexOf(name); i >= 0; i = q.indexOf(name, i + name.length)) {
+      if ((i === 0 || !/[\p{L}\p{N}]/u.test(q[i - 1])) && (!q[i + name.length] || !/[\p{L}\p{N}]/u.test(q[i + name.length]))) {
+        matched.push({pipe, start:i, end:i+name.length});
+      }
+    }
+    return matched;
   });
+  // If one model name is contained in another, keep only the explicitly
+  // mentioned longer model at that position; separate mentions still count.
+  return [...new Set(matches.filter(m => !matches.some(other =>
+    (other.start <= m.start && other.end >= m.end) && (other.end-other.start > m.end-m.start)
+  )).map(m => m.pipe))];
 }
 
 /** A factual scarcity question, not a usage, purchasing, report-export or mutation request. */
