@@ -2,12 +2,12 @@ import { pipeEditionEvidence, formatProductionScarcity, formatReplacementDifficu
 import { computePipeDifficulty } from '../valuation/replacementDifficulty.js';
 import { recordLink } from './curatorActionPresenter.js';
 
-const SCARCITY = /\b(?:production (?:classification|type|run|count)|edition (?:size|number|count)|limited[- ]edition|numbered edition|one[- ]of[- ]a[- ]kind|unique commission|standard production|replacement difficulty|scarcity|irreplaceable|replaceab(?:le|ility)|(?:easy|hard|difficult) to replace)\b/i;
+const SCARCITY = /\b(?:production (?:classification|type|run|count)|edition (?:sizes?|numbers?|counts?)|limited[- ]editions?|limited runs?|numbered (?:editions?|production)|one[- ]of[- ]a[- ]kind|unique commissions?|standard production|replacement difficulty|scarcity|irreplaceable|replaceab(?:le|ility)|(?:easy|hard|difficult) to replace|how (?:easy|hard|difficult) [^?\n]{0,100}\breplace)\b/i;
 const PIPE_SCOPE = /\b(?:pipekeeper|pipes?)\b/i;
 const OTHER_SCOPE = /\b(?:whiskeykeeper|cigarkeeper|winekeeper|cigars?|wines?|whisk(?:e)?y|bottles?|tobacco blends?)\b/i;
 const READ_START = /^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:what|which|identify|list|show|tell|check|review|compare|using|based on|how (?:easy|hard|difficult))\b/i;
 const PROCEDURAL = /^(?:please\s+)?(?:how (?:do|can|to)|where (?:do|can|should)|(?:can|could|would) you\s+(?:please\s+)?(?:set|edit|change|update|mark|assign|record)|set|edit|change|update|mark|assign|record|delete|merge)\b/i;
-const ALL_PIPES = /\b(?:which|what|all|every|each|my|our|owned|your|the)\s+(?:of\s+(?:my|the|your)\s+)?(?:test\s+)?(?:pipe records|pipes|pipe collection)\b|\b(?:my|test|own)\s+collection\b/i;
+const ALL_PIPES = /\b(?:which|what|all|every|each|my|our|owned|your|the)\s+(?:of\s+(?:my|the|your)\s+)?(?:test\s+)?(?:pipe records|pipes|pipe collection)\b|\b(?:my|test|own)\s+collection\b|\bwhich\b[^?\n]{0,80}\bpipes\b/i;
 const normalize = value => String(value ?? '').normalize('NFKC').toLocaleLowerCase('en').replace(/\s+/g, ' ').trim();
 
 function namedRecords(text, pipes) {
@@ -37,7 +37,7 @@ export function pipeScarcityDescription(pipe) {
   const difficulty = computePipeDifficulty(pipe);
   const classification = formatProductionScarcity(evidence);
   const replacement = formatReplacementDifficulty(evidence, difficulty);
-  const numberNote = evidence.count && !evidence.designation ? '; individual edition number not recorded' : '';
+  const numberNote = evidence.count > 1 && !evidence.designation ? '; individual edition number not recorded' : '';
   return { classification: classification + numberNote, replacement, reason: difficulty.reason };
 }
 
