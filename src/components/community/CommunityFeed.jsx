@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Loader2, RefreshCw, Rss } from "lucide-react";
@@ -6,52 +7,25 @@ import { useTranslation } from "@/components/i18n/safeTranslation";
 import PostComposer from "@/components/community/PostComposer";
 import PostCard from "@/components/community/PostCard";
 
-const PAGE_SIZE = 20;
-
 export default function CommunityFeed({ user, profile, friends = [] }) {
   const { t } = useTranslation();
   const [scope, setScope] = useState('all');
-  const [posts, setPosts] = useState([]);
-  const [cursor, setCursor] = useState(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-
-  const buildQuery = useCallback(
-    () => (scope === 'mine' ? { author_email: user?.email } : { is_hidden: false }),
-    [scope, user?.email]
-  );
-
-  const loadFirstPage = useCallback(async () => {
-    if (!user?.email) return;
-    setLoading(true);
-    const page = await base44.entities.CommunityPost.filter(buildQuery(), {
-      sort: '-created_date',
-      limit: PAGE_SIZE,
-    });
-    setPosts(page?.items || []);
-    setCursor(page?.next_cursor || null);
-    setHasMore(!!page?.has_more);
-    setLoading(false);
-  }, [buildQuery, user?.email]);
-
-  useEffect(() => {
-    loadFirstPage();
-  }, [loadFirstPage]);
-
-  const loadMore = async () => {
-    if (!cursor) return;
-    setLoadingMore(true);
-    const page = await base44.entities.CommunityPost.filter(buildQuery(), {
-      sort: '-created_date',
-      limit: PAGE_SIZE,
-      cursor,
-    });
-    setPosts((prev) => [...prev, ...(page?.items || [])]);
-    setCursor(page?.next_cursor || null);
-    setHasMore(!!page?.has_more);
-    setLoadingMore(false);
-  };
+  const feed = useInfiniteQuery({
+    queryKey: ['community-post-feed', user?.id, user?.email, scope],
+    enabled: !!user?.id && !!user?.email,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const response = await base44.functions.invoke('listCommunityPosts', { scope, cursor: pageParam });
+      const page = response?.data;
+      if (!page || !Array.isArray(page.items) || page.error) throw new Error('feed_unavailable');
+      return page;
+    },
+    getNextPageParam: (lastPage) => lastPage.has_more ? lastPage.next_cursor : undefined,
+  });
+  const posts = [...new Map((feed.data?.pages || []).flatMap(page => page.items).map(post => [post.id, post])).values()];
+  const loading = feed.isPending || (feed.isFetching && !feed.isFetchingNextPage);
+  const loadFirstPage = () => feed.refetch();
+  const loadMore = () => feed.fetchNextPage();
 
   return (
     <div className="space-y-5">
@@ -91,6 +65,10 @@ export default function CommunityFeed({ user, profile, friends = [] }) {
         <div className="flex items-center justify-center py-12">
           <Loader2 className="w-6 h-6 animate-spin text-[#D4A574]" />
         </div>
+      ) : feed.isError ? (
+        <div role="alert" className="rounded-lg p-5 text-sm text-[#E0D8C8]">
+          {t('communityFeed.loadFailed', 'Could not load community posts. Please refresh to try again.')}
+        </div>
       ) : posts.length === 0 ? (
         <div
           className="rounded-lg p-8 text-center"
@@ -114,15 +92,14 @@ export default function CommunityFeed({ user, profile, friends = [] }) {
               onChanged={loadFirstPage}
             />
           ))}
-
-          {hasMore && (
-            <div className="flex justify-center pt-2">
-              <Button variant="outline" onClick={loadMore} disabled={loadingMore}>
-                {loadingMore && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                {t('common.loadMore', 'Load more')}
-              </Button>
-            </div>
-          )}
+        </div>
+      )}
+      {!loading && !feed.isError && feed.hasNextPage && (
+        <div className="flex justify-center pt-2">
+          <Button variant="outline" onClick={loadMore} disabled={feed.isFetchingNextPage}>
+            {feed.isFetchingNextPage && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+            {t('common.loadMore', 'Load more')}
+          </Button>
         </div>
       )}
     </div>
