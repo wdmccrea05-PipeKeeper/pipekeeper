@@ -7,7 +7,8 @@ import {useCurrentUser} from '@/components/hooks/useCurrentUser';
 import {useEnabledModules} from '@/components/hooks/useEnabledModules';
 import {listOwnedPrivateLabelSheetItems,resolvePrivateLabel} from '@/lib/collection/privateLabelReference';
 import {preparePrivateQrSheet} from '@/lib/collection/privateLabelQr';
-import {printTobaccoLabels,downloadTobaccoLabels} from '@/lib/collection/tobaccoLabels';
+import {printTobaccoLabels} from '@/lib/collection/tobaccoLabels';
+import {downloadPrivateQrSheet} from '@/lib/collection/privateLabelQrPdf';
 
 const TYPES={pipe:['pipekeeper','Pipe'],blend:['pipekeeper','Tobacco blend'],cigar:['cigarkeeper','Cigar'],bottle:['whiskeykeeper','Whiskey'],wine:['winekeeper','Wine']};
 export default function CrossModulePrivateLabels(){
@@ -53,6 +54,6 @@ function PrivateLabelSheetSession({user,kinds}){
   {!visible.length&&<p className="text-sm">{t('intakeQr.noLabels')}</p>}
   <ul className="divide-y divide-[#B48C4B]/30">{visible.slice(0,limit).map(row=><li key={row.reference}><label className="flex min-h-11 items-start gap-3 py-2 text-sm"><input type="checkbox" className="mt-1 shrink-0" checked={selected.includes(row.reference)} disabled={busy||(!selected.includes(row.reference)&&selected.length>=120)} onChange={e=>setSelected(old=>e.target.checked?[...old,row.reference]:old.filter(v=>v!==row.reference))}/><span className="min-w-0 break-words"><span className="block font-medium">{row.name}</span><span className="text-[#E0D8C8]/85">{t('intakeQr.'+row.kind)}{row.created?' · '+row.created.slice(0,10):''}{selected.includes(row.reference)?' · '+t('intakeQr.position',{count:selected.indexOf(row.reference)+1}):''}</span></span></label></li>)}</ul>
   {visible.length>limit&&<Button type="button" variant="outline" disabled={busy} onClick={()=>setLimit(n=>n+30)}>{t('intakeQr.more')}</Button>}
-  {selected.length>0&&<div className="flex flex-wrap gap-2"><Button type="button" disabled={busy} onClick={()=>output(printTobaccoLabels)}>{t('intakeQr.printSelected',{count:selected.length})}</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>output(downloadTobaccoLabels)}>{t('intakeQr.saveSheet')}</Button><Button variant="ghost" type="button" disabled={busy} onClick={()=>setSelected([])}>{t('intakeQr.clear')}</Button></div>}</>}
+  {selected.length>0&&<div className="flex flex-wrap gap-2"><Button type="button" disabled={busy} onClick={()=>output(printTobaccoLabels)}>{t('intakeQr.printSelected',{count:selected.length})}</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>output(downloadPrivateQrSheet)}>{t('intakeQr.saveSheet')} (PDF)</Button><Button variant="ghost" type="button" disabled={busy} onClick={()=>setSelected([])}>{t('intakeQr.clear')}</Button></div>}</>}
  </details>;
 }

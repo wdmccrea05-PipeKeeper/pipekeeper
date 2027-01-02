@@ -9,7 +9,8 @@ vi.mock('@/components/hooks/useCurrentUser',()=>({useCurrentUser:()=>({authAccou
 vi.mock('@/components/hooks/useEnabledModules',()=>({useEnabledModules:()=>({enabledModuleKeys:['pipekeeper','winekeeper'],isLoading:false})}));
 vi.mock('@/lib/collection/privateLabelReference',()=>({listOwnedPrivateLabelSheetItems:mocks.list,resolvePrivateLabel:mocks.resolve}));
 vi.mock('@/lib/collection/privateLabelQr',()=>({preparePrivateQrSheet:mocks.prepare}));
-vi.mock('@/lib/collection/tobaccoLabels',()=>({printTobaccoLabels:mocks.print,downloadTobaccoLabels:mocks.download}));
+vi.mock('@/lib/collection/tobaccoLabels',()=>({printTobaccoLabels:mocks.print}));
+vi.mock('@/lib/collection/privateLabelQrPdf',()=>({downloadPrivateQrSheet:mocks.download}));
 const pipe={reference:'ck:v2:'+'a'.repeat(48),recordId:'p',kind:'pipe',name:'Pipe One',created:''};
 const wine={reference:'ck:v2:'+'b'.repeat(48),recordId:'w',kind:'wine',name:'Wine One',created:''};
 beforeEach(()=>{
@@ -51,4 +52,11 @@ it('refuses printing if the signed-in account changes during validation',async()
  fireEvent.click(screen.getByRole('button',{name:'Print selected (2)'}));
  await screen.findByRole('alert');
  expect(mocks.print).not.toHaveBeenCalled();
+});
+
+it('downloads one verified mixed-module PDF sheet',async()=>{
+ await choose();
+ fireEvent.click(screen.getByRole('button',{name:'Save printable sheet (PDF)'}));
+ await waitFor(()=>expect(mocks.download).toHaveBeenCalledWith('<html>QR sheet</html>'));
+ expect(mocks.resolve).toHaveBeenCalledTimes(2);
 });
