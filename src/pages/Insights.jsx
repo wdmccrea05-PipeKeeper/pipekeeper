@@ -551,7 +551,7 @@ function HighlightCard({
             {onStory && (
               <button
                 onClick={onStory}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wide transition-all duration-200 opacity-0 group-hover:opacity-100 active:opacity-100"
+                className="flex min-h-9 shrink-0 items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wide transition-all duration-200 focus-visible:outline focus-visible:outline-2"
                 style={{
                   background: `${accent}30`,
                   border: `1px solid ${accent}50`,

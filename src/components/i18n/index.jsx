@@ -66,6 +66,7 @@ import { catalogReviewTranslations } from './locales/catalogReview.jsx';
 import { catalogComparisonTranslations } from './locales/catalogComparison.jsx';
 import { quickAccessTranslations } from './locales/quickAccess.jsx';
 import { productionIntakeTranslations } from './locales/productionIntake.jsx';
+import { releaseInterfaceTranslations } from './locales/releaseInterface.jsx';
 
 const GENERATED_PACKS = {
   fr: frGenerated,
@@ -250,7 +251,8 @@ export const translations = Object.fromEntries(Object.entries(rawLocales).map(([
   // Collector appreciation campaign copy, applied last in every language.
   const withAppreciation = deepOverride(withProTrial, appreciationTranslations[lang] || {});
   const withBeginnerUI = deepOverride(lang === 'en' ? deepMerge(withAppreciation, enMigratedFallbacks) : withAppreciation, beginnerUI[lang] || {});
-  return [lang, deepOverride(deepOverride(withBeginnerUI, quickAccessTranslations[lang] || {}),productionIntakeTranslations[lang] || {})];
+  const withProductionIntake = deepOverride(deepOverride(withBeginnerUI, quickAccessTranslations[lang] || {}), productionIntakeTranslations[lang] || {});
+  return [lang, deepOverride(withProductionIntake, releaseInterfaceTranslations[lang] || {})];
 }));
 
 const I18nContext = createContext(null);
