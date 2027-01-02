@@ -66,6 +66,6 @@ describe('Curator factual production-scarcity audit', () => {
   });
   it('does not send subordinate where-clauses to help, but retains explicit navigation', () => {
     expect(appGuidance('List the recorded pipe details where documented.')).toBeNull();
-    expect(appGuidance('Where can I find the FAQ?').recordLinks[0].toBe('/FAQFull');
+    expect(appGuidance('Where can I find the FAQ?').recordLinks[0].to).toBe('/FAQFull');
   });
 });
