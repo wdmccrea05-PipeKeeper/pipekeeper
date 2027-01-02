@@ -97,7 +97,7 @@ export function appGuidance(text, enabledModules = {}, context = {}) {
     };
   }
 
-  if (/\b(how\s+(do|can|to)|where|steps?|help|start)\b/i.test(question)) {
+  if (/\b(how\s+(do|can|to)|steps?|help|start)\b/i.test(question) || /^(?:please\s+)?where\b/i.test(question)) {
     return {
       content: 'Open the how-to guides for verified instructions. If the task needs a specific form or setting, tell me which feature and I will link to that screen when available.',
       recordLinks: [{ to: '/HowTo', label: 'Open how-to guides' }],

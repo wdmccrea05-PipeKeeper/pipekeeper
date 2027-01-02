@@ -23,6 +23,7 @@ import {
 } from './curatorRecordChanges.js';
 import { recordLink, storageAlternatives } from './curatorActionPresenter.js';
 import { appGuidance } from './curatorAppGuidance.js';
+import { isPipeScarcityQuestion, buildPipeScarcityReview } from './pipeScarcityReview.js';
 
 const TAG_READ = /^(?:please\s+)?(?:what tags(?: are(?: currently)? saved)?|which tags(?: are(?: currently)? saved)?|(?:show|list)(?: me)?(?: the)?(?: current| saved)? tags)\s+(?:for|on|of)\s+(.+?)(?:[?!.](?:\s|$)|$)/i;
 
@@ -91,6 +92,9 @@ export function routeCuratorRequest({
 
   const boundary = detectPurchaseBoundaryRequest(text);
   if (boundary) return { kind: 'message', content: BOUNDARY_REFUSAL, boundary: true };
+
+  const pipes = collections.Pipe || context.pipes || [];
+  if (isPipeScarcityQuestion(text, pipes)) return buildPipeScarcityReview(text, pipes, enabledModules);
 
   const guidance = appGuidance(text, enabledModules, context);
   if (guidance) return { kind: 'message', ...guidance };

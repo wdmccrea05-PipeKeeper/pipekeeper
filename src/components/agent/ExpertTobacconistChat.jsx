@@ -47,6 +47,8 @@ import { buildReportContext, runReport } from '@/lib/reports/reportCatalog';
 import { collectionClassificationScope, buildCollectionClassificationReview } from '@/lib/curator/collectionClassificationReview.js';
 import { detectPurchaseBoundaryRequest } from '@/lib/curator/curatorGrounding.js';
 import { loadStrategyRecords } from '@/lib/reports/strategyData.js';
+import { fetchAllEntities } from '@/lib/base44/fetchAllEntities';
+import { isPipeScarcityQuestion, buildPipeScarcityReview, pipeScarcityDescription } from '@/lib/curator/pipeScarcityReview.js';
 import { buildGroundingBlock, buildConversationalReport } from '@/lib/curator/curatorGrounding.js';
 import { describeCuratorFailure, invokeCuratorWithTimeout as invokeCuratorRequest } from '@/lib/curator/curatorInvocation.js';
 
@@ -594,7 +596,8 @@ function buildLLMPrompt(userMessage, context = {}, history = [], entityContext =
 
   const pipeLines = pipes.slice(0, 60).map((p) => {
     const sessions = pipeUsage[p.id] || 0;
-    return `- ${p.name}${p.maker ? ` by ${p.maker}` : ''}${p.shape ? ` [${p.shape}]` : ''}${p.bowl_material ? ` ${p.bowl_material}` : ''}${p.focus?.length ? ` focus:${p.focus.join(',')}` : ''}${p.is_favorite ? ' ★FAV' : ''}${sessions > 0 ? ` sessions:${sessions}` : ' UNSMOKED'}${p.estimated_value ? ` est.value:$${p.estimated_value}` : ''}`;
+    const scarcity = pipeScarcityDescription(p);
+    return `- ${p.name}${p.maker ? ` by ${p.maker}` : ''}${p.shape ? ` [${p.shape}]` : ''}${p.bowl_material ? ` ${p.bowl_material}` : ''}${p.focus?.length ? ` focus:${p.focus.join(',')}` : ''}${p.is_favorite ? ' ★FAV' : ''}${sessions > 0 ? ` sessions:${sessions}` : ' UNSMOKED'}${p.estimated_value ? ` est.value:$${p.estimated_value}` : ''} | production: ${scarcity.classification}; replacement assessment: ${scarcity.replacement} (${scarcity.reason})`;
   });
 
   const bottleLines = bottles.slice(0, 60).map((b) => {
@@ -1924,6 +1927,24 @@ export default function ExpertTobacconistChat({
         }
 
         setMessages((prev) => [...prev, { id: replyId, role: 'assistant', content: reference.message }]);
+        return;
+      }
+
+      // Scarcity facts are a record read, never a usage recommendation or an LLM guess.
+      // Fetch the complete current owner-scoped pipe list before answering.
+      if (isPipeScarcityQuestion(text, collectionContext?.pipes || []) && !detectPurchaseBoundaryRequest(text)) {
+        try {
+          const account = await base44.auth.me();
+          if (!account?.email) throw new Error('No authenticated collector');
+          const pipes = activeModules?.pipekeeper
+            ? await fetchAllEntities(base44.entities.Pipe, {created_by: account.email}, '-updated_date', 5000, 200, undefined, {strict: true})
+            : [];
+          if (cancelRef.current) return;
+          const review = buildPipeScarcityReview(text, pipes, activeModules);
+          setMessages(prev => [...prev, {id: `assistant-${Date.now()}`, role: 'assistant', content: review.content, recordLinks: review.recordLinks || []}]);
+        } catch {
+          if (!cancelRef.current) setMessages(prev => [...prev, {id: `assistant-${Date.now()}`, role: 'assistant', content: 'I could not retrieve the current pipe records. Please retry; I will not guess at production counts or replacement difficulty.', retryText: text}]);
+        }
         return;
       }
 
